@@ -355,7 +355,16 @@ async function runTest() {
     console.log('  ✅ Marcador "Início" ativo e posicionado nas coordenadas de Palhoça!');
 
     // 4.4 Teste do Seletor Flutuante de Camadas do Mapa (Ruas / Logística, Satélite, Dark / Noturno)
-    console.log('\n[Passo 4.4] Testando Seletor de Camadas no RouteMap:');
+    console.log('\n[Passo 4.4] Testando Seletor de Camadas do mapa (Visão geral):');
+    // O seletor de camadas fica no mapa da Visão geral; a tela Nova rota não o exibe.
+    const clickMenu = async (label) => {
+      await page.evaluate((text) => {
+        const btn = Array.from(document.querySelectorAll('aside button')).find(b => b.innerText && b.innerText.trim() === text);
+        if (btn) btn.click();
+      }, label);
+      await new Promise(r => setTimeout(r, 1200));
+    };
+    await clickMenu('Visão geral');
     const stylesFound = await page.evaluate(async () => {
       const buttons = Array.from(document.querySelectorAll('[data-testid^="map-style-"]'));
       const found = buttons.map(b => ({
@@ -385,7 +394,8 @@ async function runTest() {
     if (!stylesFound || stylesFound.length < 3) {
       throw new Error('Menos de 3 estilos de camada encontrados no mapa.');
     }
-    console.log('  ✅ 3 estilos visuais (Ruas / Logística, Satélite, Dark / Noturno) alternados com sucesso sem desmontar marcadores!');
+    console.log('  ✅ 3 estilos visuais (Mapa, Satélite, Noturno) alternados com sucesso sem desmontar marcadores!');
+    await clickMenu('Nova rota');
 
     // 4.5 Alternar switch Rota Inteligente
     const toggleSwitchResult = await page.evaluate(() => {
