@@ -12,7 +12,9 @@ export default function EntregaCondoPresentation() {
     <main className="min-h-screen bg-[#FAF8F5] text-slate-900">
       <div className="mx-auto max-w-5xl px-5 py-6 sm:px-8 sm:py-8">
         <header className="flex flex-wrap items-center justify-between gap-4">
-          <EntregaCondoLogo height={36} wordmarkColor="#0F1B2D" />
+          <a href="/" aria-label="EntregaCondo · página inicial" className="rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700">
+            <EntregaCondoLogo height={36} wordmarkColor="#0F1B2D" />
+          </a>
           <a href="/#/cadastro" className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700">
             Testar grátis
           </a>

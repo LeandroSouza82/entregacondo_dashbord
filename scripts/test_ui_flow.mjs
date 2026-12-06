@@ -3,13 +3,14 @@ import puppeteer from 'puppeteer-core';
 
 function getBrowserPath() {
   const candidates = [
+    process.env.CHROME_PATH,
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
   ];
   for (const p of candidates) {
-    if (fs.existsSync(p)) return p;
+    if (p && fs.existsSync(p)) return p;
   }
   throw new Error('Nenhum executável de navegador (Chrome ou Edge) foi localizado.');
 }
@@ -69,12 +70,13 @@ async function runTest() {
     // 2. Navegação completa pelo menu lateral
     const menuTabs = [
       { id: 'overview', label: 'Visão geral' },
-      { id: 'new_route', label: 'Nova rota de entregas' },
-      { id: 'routing', label: 'Comparador de Rotas' },
-      { id: 'deliveries', label: 'Gestão de entregas' },
-      { id: 'approvals', label: 'Aprovações de Acesso' },
+      { id: 'new_route', label: 'Nova rota' },
+      { id: 'deliveries', label: 'Entregas' },
       { id: 'drivers', label: 'Motoristas' },
-      { id: 'condos', label: 'Endereços salvos' },
+      { id: 'condos', label: 'Endereços' },
+      { id: 'approvals', label: 'Aprovações' },
+      { id: 'proofs', label: 'Comprovantes' },
+      { id: 'history', label: 'Relatórios e histórico' },
       { id: 'settings', label: 'Configurações' },
     ];
 
@@ -118,7 +120,7 @@ async function runTest() {
     // Retorna para a tela de Nova Rota
     await page.evaluate(() => {
       const buttons = Array.from(document.querySelectorAll('aside button'));
-      const btn = buttons.find(b => b.innerText && b.innerText.includes('Nova rota de entregas'));
+      const btn = buttons.find(b => b.innerText && b.innerText.trim() === 'Nova rota');
       if (btn) btn.click();
     });
     await new Promise(r => setTimeout(r, 800));
@@ -157,7 +159,7 @@ async function runTest() {
 
     // 3.4 Preenchimento do Endereço
     console.log('  👉 Preenchendo endereço: "Rua Fúlvio Aducci, 627, Estreito, Florianópolis"...');
-    const inputEndereco = await page.$('input[placeholder*="Google Places"]');
+    const inputEndereco = await page.$('input[placeholder*="Digite o endereço"]');
     if (!inputEndereco) {
       throw new Error('Campo de endereço / Google Places não encontrado.');
     }
@@ -200,9 +202,11 @@ async function runTest() {
       const bodyText = document.body.innerText;
       
       // Procura erro vermelho
+      // O aviso de assinatura não tem banco no modo demonstração; ele não faz parte do fluxo de rota.
       const redAlerts = Array.from(document.querySelectorAll('.bg-red-50, .text-red-600, .text-red-700, .text-red-800, [role="alert"]'))
+        .filter(el => !el.closest('[aria-label="Assinatura da empresa"]'))
         .map(el => (el instanceof HTMLElement ? el.innerText : ''))
-        .filter(t => t.trim().length > 0 && !t.includes('Sair da conta'));
+        .filter(t => t.trim().length > 0);
 
       const hasRedError = redAlerts.length > 0;
 
@@ -260,7 +264,7 @@ async function runTest() {
     console.log('  👉 Retornando para "Nova rota de entregas"...');
     await page.evaluate(() => {
       const buttons = Array.from(document.querySelectorAll('aside button, nav button'));
-      const btn = buttons.find(b => b.innerText && b.innerText.includes('Nova rota de entregas'));
+      const btn = buttons.find(b => b.innerText && b.innerText.trim() === 'Nova rota');
       if (btn) btn.click();
     });
     await new Promise(r => setTimeout(r, 900));
@@ -351,7 +355,16 @@ async function runTest() {
     console.log('  ✅ Marcador "Início" ativo e posicionado nas coordenadas de Palhoça!');
 
     // 4.4 Teste do Seletor Flutuante de Camadas do Mapa (Ruas / Logística, Satélite, Dark / Noturno)
-    console.log('\n[Passo 4.4] Testando Seletor de Camadas no RouteMap:');
+    console.log('\n[Passo 4.4] Testando Seletor de Camadas do mapa (Visão geral):');
+    // O seletor de camadas fica no mapa da Visão geral; a tela Nova rota não o exibe.
+    const clickMenu = async (label) => {
+      await page.evaluate((text) => {
+        const btn = Array.from(document.querySelectorAll('aside button')).find(b => b.innerText && b.innerText.trim() === text);
+        if (btn) btn.click();
+      }, label);
+      await new Promise(r => setTimeout(r, 1200));
+    };
+    await clickMenu('Visão geral');
     const stylesFound = await page.evaluate(async () => {
       const buttons = Array.from(document.querySelectorAll('[data-testid^="map-style-"]'));
       const found = buttons.map(b => ({
@@ -381,7 +394,8 @@ async function runTest() {
     if (!stylesFound || stylesFound.length < 3) {
       throw new Error('Menos de 3 estilos de camada encontrados no mapa.');
     }
-    console.log('  ✅ 3 estilos visuais (Ruas / Logística, Satélite, Dark / Noturno) alternados com sucesso sem desmontar marcadores!');
+    console.log('  ✅ 3 estilos visuais (Mapa, Satélite, Noturno) alternados com sucesso sem desmontar marcadores!');
+    await clickMenu('Nova rota');
 
     // 4.5 Alternar switch Rota Inteligente
     const toggleSwitchResult = await page.evaluate(() => {
@@ -407,7 +421,7 @@ async function runTest() {
 
     const overviewMapCheck = await page.evaluate(() => {
       const text = document.body.innerText;
-      const hasOperationalMapTitle = text.includes('Mapa Operacional em Tempo Real');
+      const hasOperationalMapTitle = text.includes('Rotas em tempo real');
       const hasStartingPointBadge = text.includes('Ponto de partida:');
       const mapContainer = document.querySelector('.mapboxgl-map, [class*="mapbox"]');
       return {
@@ -418,22 +432,22 @@ async function runTest() {
     });
 
     if (!overviewMapCheck.hasOperationalMapTitle) {
-      throw new Error('Título "Mapa Operacional em Tempo Real" não encontrado em Visão Geral.');
+      throw new Error('Título "Rotas em tempo real" não encontrado em Visão Geral.');
     }
-    console.log('  ✅ Seção "Mapa Operacional em Tempo Real" renderizada na Visão Geral.');
+    console.log('  ✅ Seção "Rotas em tempo real" renderizada na Visão Geral.');
     console.log('  ✅ Resumo do Ponto de Partida e dados sincronizados confirmados no rodapé do mapa.');
 
     // 6. Relatório final de integridade do console e rede
     console.log('\n================================================================');
     console.log('📊 RELATÓRIO DE EXECUÇÃO QA:');
     console.log('================================================================');
-    console.log(`• Telas testadas: 8/8 navegadas e renderizadas.`);
+    console.log(`• Telas testadas: ${menuTabs.length}/${menuTabs.length} navegadas e renderizadas.`);
     console.log(`• Formulário de rotas: Testado com sucesso (motorista, cliente, endereço, chip e salvamento).`);
     console.log(`• Parada adicionada: Confirmada na lista de rotas ("Condomínio Cambirella").`);
     console.log(`• Ponto de Partida: Autocomplete e fixação testados com sucesso.`);
     console.log(`• Rota Inteligente: Switch e recálculo testados com sucesso.`);
     console.log(`• Visão Geral: Mapa Operacional integrado com rotas e paradas de hoje.`);
-    console.log(`• Telas testadas: 8/8 navegadas e renderizadas.`);
+    console.log(`• Telas testadas: ${menuTabs.length}/${menuTabs.length} navegadas e renderizadas.`);
     console.log(`• Formulário de rotas: Testado com sucesso (motorista, cliente, endereço, chip e salvamento).`);
     console.log(`• Parada adicionada: Confirmada na lista de rotas ("Condomínio Cambirella").`);
     console.log(`• Page Crash Errors: ${pageErrors.length}`);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const source=fs.readFileSync('public/site/interesse.js','utf8').replace(/^import .*;\n/,'');
+const source=fs.readFileSync('public/site/interesse.js','utf8').replace(/^import .*;\r?\n/,'');
 const values={nome:'Motorista Exemplo',email:'exemplo@example.invalid',cidade:'Palhoça',uf:'SC',veiculo:'moto',website:''};
 const status={dataset:{},textContent:''},button={disabled:false,textContent:''};
 let callback, valid=false, requests=[],responseMode='error';
