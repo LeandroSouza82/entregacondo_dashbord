@@ -18,6 +18,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
+    v_tempo_valido BOOLEAN;
     v_user_id UUID := auth.uid();
     v_motorista_id UUID;
     v_entrega RECORD;
@@ -91,6 +92,11 @@ BEGIN
         v_tempo_total := GREATEST(1, ROUND(EXTRACT(EPOCH FROM (v_conclusao - v_chegada)) / 60));
     END IF;
 
+    -- Um atendimento esquecido aberto (chegada marcada dias antes) não pode estourar
+    -- as colunas numeric(6,2) do histórico nem distorcer a média do local. Acima de
+    -- 240 min (o mesmo teto do tempo previsto) o tempo fica fora da média.
+    v_tempo_valido := v_tempo_total <= 240;
+
     v_novo_status := CASE WHEN p_sucesso THEN 'entregue' ELSE 'tentativa_falha' END;
 
     -- Atualiza status da entrega
@@ -116,9 +122,9 @@ BEGIN
         v_entrega.id,
         v_entrega.cliente_endereco_id,
         COALESCE(v_entrega.motorista_id, v_motorista_id),
-        COALESCE(p_tempo_portaria, 0),
-        COALESCE(p_tempo_deslocamento, 0),
-        v_tempo_total,
+        LEAST(COALESCE(p_tempo_portaria, 0), 9999.99),
+        LEAST(COALESCE(p_tempo_deslocamento, 0), 9999.99),
+        LEAST(v_tempo_total, 9999.99),
         v_chegada,
         v_conclusao,
         p_sucesso,
@@ -129,10 +135,10 @@ BEGIN
     -- Recalcula tempo médio de atendimento do local
     UPDATE public.clientes_enderecos
     SET total_entregas_realizadas = total_entregas_realizadas + 1,
-        tempo_medio_minutos = ROUND(
+        tempo_medio_minutos = CASE WHEN v_tempo_valido THEN ROUND(
             ((tempo_medio_minutos * total_entregas_realizadas) + v_tempo_total) / (total_entregas_realizadas + 1),
             2
-        ),
+        ) ELSE tempo_medio_minutos END,
         updated_at = timezone('utc'::text, now())
     WHERE id = v_entrega.cliente_endereco_id;
 
