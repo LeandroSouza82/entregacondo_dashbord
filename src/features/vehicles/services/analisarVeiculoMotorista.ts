@@ -10,6 +10,11 @@ export interface RespostaAnaliseVeiculo {
   revisao_atual?: number;
 }
 
+export class ErroAnaliseVeiculo extends Error {
+  readonly codigo?: string;
+  constructor(message: string, codigo?: string) { super(message); this.name = 'ErroAnaliseVeiculo'; this.codigo = codigo; }
+}
+
 export async function analisarVeiculoMotorista(
   veiculoId: string,
   aprovar: boolean,
@@ -40,13 +45,13 @@ export async function analisarVeiculoMotorista(
   }
 
   const res = (data as unknown) as RespostaAnaliseVeiculo;
-  if (!res || !res.sucesso) {
+  if (!res || res.sucesso !== true) {
     if (res?.codigo === 'REVISAO_DESATUALIZADA') {
-      throw new Error(
-        'O cadastro ou evidências do veículo foram alterados durante a sua conferência. A página precisa ser atualizada para verificar a nova versão antes de decidir.'
+      throw new ErroAnaliseVeiculo(
+        'O cadastro ou evidências do veículo foram alterados durante a sua conferência. A página precisa ser atualizada para verificar a nova versão antes de decidir.', res.codigo
       );
     }
-    throw new Error(res?.mensagem || 'Falha ao processar análise do veículo.');
+    throw new ErroAnaliseVeiculo(res?.mensagem || 'Falha ao processar análise do veículo.', res?.codigo);
   }
 
   return res;

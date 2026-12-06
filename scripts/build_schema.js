@@ -57,6 +57,7 @@ const FILE_ORDER = [
   // 3. Segurança e Grants
   path.join(MODULES_DIR, '05_rls_policies.sql'),
   path.join(MODULES_DIR, '06_grants.sql'),
+  path.join(FUNCTIONS_DIR, 'consultar_convite_motorista.sql'),
   path.join(MODULES_DIR, '09_customer_tracking.sql'),
   path.join(FUNCTIONS_DIR, 'obter_comprovante_publico.sql'),
   path.join(MODULES_DIR, '10_receipt_sharing.sql'),

@@ -1,3 +1,4 @@
+import { SavedAddressPicker } from './SavedAddressPicker';
 import { coordenadasValidas, erroLocalizacaoEndereco } from '../../features/routes/services/addressCoordinates';
 import { geocodificarEndereco } from '../../features/routes/services/routeOptimization';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -170,6 +171,7 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
 
   // Busca debounced "Banco Primeiro, Google Depois"
   const executarBusca = useCallback(async (termo: string) => {
+    const revision = selectionRevisionRef.current;
     if (!termo.trim() || termo.length < 1) {
       setSugestoesLocais([]);
       setSugestoesGoogle([]);
@@ -182,6 +184,7 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
     try {
       // 1. PRIORIDADE MÁXIMA: Consulta no Banco Local da Empresa
       const resultadosLocais = await buscarClientesEnderecos(termo, empresaId);
+      if (revision !== selectionRevisionRef.current) return;
       setSugestoesLocais(resultadosLocais);
       setIsOpen(true);
       setIndiceFocado(-1);
@@ -193,11 +196,12 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
         setSugestoesGoogle([]);
       }
     } catch (err) {
+      if (revision !== selectionRevisionRef.current) return;
       console.warn('Erro na busca inteligente de clientes:', err);
       setSugestoesLocais([]);
       setSugestoesGoogle([]);
     } finally {
-      setCarregando(false);
+      if (revision === selectionRevisionRef.current) setCarregando(false);
     }
   }, [empresaId, buscarGooglePlaces]);
 
@@ -227,6 +231,12 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
   // Seleção de item da base local (0 custo de API)
   const handleSelectLocal = (item: ClienteEnderecoItem) => {
     selectionRevisionRef.current++;
+    if (debounceTimerRef.current) window.clearTimeout(debounceTimerRef.current);
+    setCarregando(false);
+    if (!coordenadasValidas({ lat: Number(item.latitude), lng: Number(item.longitude) })) {
+      setErroLocalizacao(erroLocalizacaoEndereco); return;
+    }
+    setErroLocalizacao(null);
     onSelectClienteEndereco(item);
     setSelecionadoManual(true);
     setIsOpen(false);
@@ -382,10 +392,10 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           disabled={disabled}
-          className="w-full h-11 border border-[#CBD5E1] rounded-[10px] pl-3.5 pr-10 text-sm text-[#0F1B2D] bg-white font-medium placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20 focus:border-[#1D4ED8] transition-all shadow-2xs"
+          className="w-full h-11 border border-[#CBD5E1] rounded-[10px] pl-3.5 pr-20 text-sm text-[#0F1B2D] bg-white font-medium placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20 focus:border-[#1D4ED8] transition-all shadow-2xs"
         />
 
-        <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center pointer-events-none text-slate-400">
+        <div className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex items-center gap-2 text-slate-400">
           {carregando ? (
             <Loader2 className="w-4 h-4 animate-spin text-[#1D4ED8]" />
           ) : selecionadoManual ? (
@@ -393,6 +403,12 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
           ) : (
             <Search className="w-4 h-4" />
           )}
+          <SavedAddressPicker campo="nome" empresaId={empresaId} disabled={disabled}
+            onOpen={() => {
+              selectionRevisionRef.current++;
+              if (debounceTimerRef.current) window.clearTimeout(debounceTimerRef.current);
+              setCarregando(false); setIsOpen(false); setSugestoesGoogle([]);
+            }} onSelect={handleSelectLocal} />
         </div>
       </div>
 

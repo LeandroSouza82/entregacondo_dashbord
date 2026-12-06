@@ -1099,6 +1099,7 @@ export const NewRouteView: React.FC = () => {
                   blocoApto=""
                   showSaveButton={true}
                   onAddressSelect={handleAddressSelect}
+                  onSavedAddressSelect={handleSelectClienteCondominio}
                   onSalvoComSucesso={(labelSalvo) => {
                     setMensagemSucesso(`Endereço "${labelSalvo}" salvo no banco para futuras buscas.`);
                     setTimeout(() => setMensagemSucesso(null), 4000);

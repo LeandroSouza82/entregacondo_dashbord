@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS public.motoristas (
     nome VARCHAR(255) NOT NULL,
     telefone VARCHAR(30) NOT NULL,
     email VARCHAR(255),
-    veiculo_modelo VARCHAR(100) NOT NULL,
+    veiculo_tipo TEXT,
+    veiculo_modelo TEXT NOT NULL,
     veiculo_placa VARCHAR(20) NOT NULL,
     status VARCHAR(30) NOT NULL DEFAULT 'disponivel'
         CHECK (status IN ('disponivel', 'em_rota', 'pausado', 'offline')),

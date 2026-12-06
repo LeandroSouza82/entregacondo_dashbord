@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DriverInviteShare } from './drivers/DriverInviteShare';
 import { requireCompanyId } from '../lib/company';
 import { supabase } from '../lib/supabase';
 import { notifyCompanyNameChanged } from '../lib/companyIdentity';
@@ -46,5 +47,6 @@ export function CompanySettings() {
     {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
     {saved ? <p role="status" className="text-sm text-green-700">Nome da empresa salvo.</p> : null}
     <button disabled={busy || !companyId} className="rounded-lg bg-blue-700 px-4 py-3 text-white disabled:opacity-50">{busy ? 'Aguarde…' : 'Salvar nome'}</button>
+    <DriverInviteShare/>
   </form>;
 }

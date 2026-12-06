@@ -7,6 +7,8 @@ export interface SharedReceipt {
   destinatario_nome: string;
   endereco?: string | null;
   empresa_nome: string;
+  tipo_tarefa?: string | null;
+  motivo_falha?: string | null;
   recebedor_tipo: string;
   recebedor_nome?: string | null;
   observacao?: string | null;
@@ -18,6 +20,9 @@ export interface SharedReceipt {
   servidor_em: string;
 }
 type Receipt = Database['public']['Tables']['entrega_comprovantes']['Row'];
+export const RECEIPT_SHARE_DAYS = 30;
+// Include signing/request time and the server's five-minute margin.
+export const RECEIPT_MEDIA_TTL_SECONDS = RECEIPT_SHARE_DAYS * 86400 + 600;
 export const receiptShareTokenValid = (token: string): boolean => /^[0-9a-f]{64}$/.test(token);
 
 export function createReceiptShareToken(): string {
@@ -66,7 +71,7 @@ export async function shareReceipt(client: SupabaseClient<Database>, receipt: Re
   async function sign(path: string | null): Promise<string | null> {
     if (!path) return null;
     if (path.split('/')[0]!==receipt.empresa_id || path.split('/')[2]!==receipt.entrega_id) throw new Error('Imagem fora deste comprovante.');
-    const result=await bounded(client.storage.from('entregas-comprovantes').createSignedUrl(path,3600),15000);
+    const result=await bounded(client.storage.from('entregas-comprovantes').createSignedUrl(path,RECEIPT_MEDIA_TTL_SECONDS),15000);
     const url=safeReceiptMedia(result.data?.signedUrl,apiUrl);
     if (result.error || !url) throw new Error('Não foi possível preparar a imagem do comprovante.');
     return url;

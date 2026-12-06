@@ -1,15 +1,18 @@
 import { ReceiptsView } from './components/dashboard/ReceiptsView';
+import { AttendanceHistoryView } from './components/dashboard/AttendanceHistoryView';
 import { lazy, Suspense, useState, useEffect } from 'react';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import type { ActiveTab } from './components/layout/Sidebar';
 import { OverviewView } from './components/dashboard/OverviewView';
 import { NewRouteView } from './components/routing/NewRouteView';
 import { DriverApprovalsView } from './components/drivers/DriverApprovalsView';
+import { DriversView } from './components/drivers/DriversView';
 import { AuthGate } from './components/AuthGate';
 import { CompanySettings } from './components/CompanySettings';
 import { CustomerTrackingView } from './components/public/CustomerTrackingView';
 import { CompanyRecords } from './components/CompanyRecords';
 import { PublicReceiptView } from './components/public/PublicReceiptView';
+import { DriverInviteView } from './components/public/DriverInviteView';
 
 const EmailActionView = lazy(() => import('./components/EmailActionView'));
 const EntregaCondoPresentation = lazy(() => import('./components/public/EntregaCondoPresentation'));
@@ -52,6 +55,9 @@ export function App() {
     return <Suspense fallback={<main role="status" className="p-6">Carregando apresentação…</main>}><EntregaCondoPresentation /></Suspense>;
   }
 
+  const inviteMatch = currentPath.hash.match(/^#\/?convite\/([^/?#]+)$/)?.[1] || currentPath.pathname.match(/^\/convite\/([^/?#]+)\/?$/)?.[1];
+  if (inviteMatch) return <DriverInviteView token={inviteMatch}/>;
+
   const trackingMatch = currentPath.hash.match(/^#\/?acompanhar\/(.*)$/);
   if (trackingMatch) return <CustomerTrackingView token={trackingMatch[1]} />;
 
@@ -82,12 +88,12 @@ export function App() {
 
       {activeTab === 'deliveries' && <CompanyRecords table="entregas" title="Entregas" />}
 
-      {activeTab === 'drivers' && <CompanyRecords table="motoristas" title="Motoristas" />}
+      {activeTab === 'drivers' && <DriversView />}
 
       {activeTab === 'condos' && <CompanyRecords table="clientes_enderecos" title="Clientes e endereços" />}
 
       {activeTab === 'proofs' && <ReceiptsView />}
-      {activeTab === 'history' && <ReceiptsView title="Histórico de atendimentos" />}
+      {activeTab === 'history' && <AttendanceHistoryView />}
 
       {activeTab === 'settings' && <CompanySettings />}
 

@@ -20,6 +20,7 @@ interface ListaSolicitacoesProps {
   onAbrirModalRejeitar: (item: SolicitacaoAcessoItem) => void;
   onAbrirModalSuspender: (item: SolicitacaoAcessoItem) => void;
   onReativar: (item: SolicitacaoAcessoItem) => void;
+  onAnalisarVeiculo: (item: SolicitacaoAcessoItem) => void;
   onVerDocumentos: (item: SolicitacaoAcessoItem) => void;
 }
 
@@ -30,6 +31,7 @@ export const ListaSolicitacoes: React.FC<ListaSolicitacoesProps> = ({
   onAbrirModalRejeitar,
   onAbrirModalSuspender,
   onReativar,
+  onAnalisarVeiculo,
   onVerDocumentos,
 }) => {
   return (
@@ -111,6 +113,7 @@ export const ListaSolicitacoes: React.FC<ListaSolicitacoesProps> = ({
                           Papel: {item.papel_solicitado}
                         </span>
 
+                        <span className="text-[11px] text-slate-600">Vínculo do motorista:</span>
                         {item.status === 'pendente' && (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold w-fit">
                             <Clock className="w-3 h-3" />
@@ -187,8 +190,9 @@ export const ListaSolicitacoes: React.FC<ListaSolicitacoesProps> = ({
 
                     {/* Ações da Gestão */}
                     <td className="py-3.5 px-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        {item.status === 'pendente' && (
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {item.veiculo_declarado && <button type="button" onClick={() => onAnalisarVeiculo(item)} className="min-h-10 rounded-lg bg-blue-700 px-3 text-xs font-bold text-white hover:bg-blue-800">Analisar veículo</button>}
+                        {item.status === 'pendente' && item.solicitacao_id !== null && (
                           <>
                             <button
                               type="button"
@@ -232,7 +236,7 @@ export const ListaSolicitacoes: React.FC<ListaSolicitacoesProps> = ({
                           </button>
                         )}
 
-                        {item.status === 'rejeitado' && (
+                        {item.status === 'rejeitado' && item.solicitacao_id !== null && (
                           <button
                             type="button"
                             onClick={() => onAbrirModalAprovar(item)}
