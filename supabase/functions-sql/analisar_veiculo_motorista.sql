@@ -108,6 +108,18 @@ BEGIN
         updated_at = timezone('utc'::text, now())
     WHERE veiculo_id = v_veiculo.id;
 
+    IF p_aprovar THEN
+        -- A frota só muda após a decisão humana, na mesma transação.
+        UPDATE public.motoristas
+        SET veiculo_tipo = v_veiculo.tipo_veiculo,
+            veiculo_modelo = v_veiculo.marca || ' ' || v_veiculo.modelo,
+            veiculo_placa = v_veiculo.placa,
+            updated_at = timezone('utc'::text, now())
+        WHERE empresa_id = v_veiculo.empresa_id AND user_id = v_veiculo.user_id
+          AND ROW(veiculo_tipo, veiculo_modelo, veiculo_placa) IS DISTINCT FROM
+              ROW(v_veiculo.tipo_veiculo::text, (v_veiculo.marca || ' ' || v_veiculo.modelo)::text, v_veiculo.placa::text);
+    END IF;
+
     -- 6. Auditoria detalhada com registro da revisão
     INSERT INTO public.auditoria_acessos (
         empresa_id,

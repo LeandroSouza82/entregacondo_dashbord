@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "platform": "android",
+  "application_id": "br.com.entregacondo.entregacondo",
+  "version_name": "0.1.34",
+  "version_code": 36,
+  "apk_url": "https://entregacondo.com.br/downloads/entregacondo-0.1.34.apk",
+  "sha256": "8773e52505dd4551566d25ad0889be8d4fc16ec7fe628142956bcc0687990343",
+  "size_bytes": 63245933,
+  "published_at": "2026-10-31T00:42:31.623Z"
+}

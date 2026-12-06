@@ -1,3 +1,4 @@
+import { VehicleReviewDialog } from '../../features/vehicles/components/VehicleReviewDialog';
 import React, { useState, useEffect, useCallback } from 'react';
 import { 
   UserCheck, 
@@ -44,6 +45,7 @@ export const DriverApprovalsView: React.FC = () => {
     buscaTexto,
     setBuscaTexto,
     totalPendentes,
+    totalVeiculosPendentes,
     totalAprovados,
     totalSuspensos,
     carregarDados,
@@ -52,6 +54,8 @@ export const DriverApprovalsView: React.FC = () => {
     suspender,
     reativar,
   } = useAccessApprovals();
+
+  const [veiculoAnalisar, setVeiculoAnalisar] = useState<SolicitacaoAcessoItem | null>(null);
 
   // Estados dos Modais
   const [modalAprovarItem, setModalAprovarItem] = useState<SolicitacaoAcessoItem | null>(null);
@@ -164,7 +168,7 @@ export const DriverApprovalsView: React.FC = () => {
     setProcessandoAcao(true);
     setAlertaErroLocal(null);
     try {
-      await reativar(item.id);
+      await reativar(item.membro_id ?? item.id);
     } catch (err) {
       setAlertaErroLocal(err instanceof Error ? err.message : 'Falha na reativação.');
     } finally {
@@ -348,7 +352,7 @@ export const DriverApprovalsView: React.FC = () => {
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-amber-600">Aguardando Análise</span>
             <div className="text-3xl font-extrabold text-[#0F1B2D] mt-1">{totalPendentes}</div>
-            <span className="text-[11px] text-[#516074] mt-0.5 block">Contas com vínculo e veículo pendentes</span>
+            <span className="text-[11px] text-[#516074] mt-0.5 block">Vínculos ou veículos pendentes de análise</span>
           </div>
           <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
             <Clock className="w-6 h-6" />
@@ -357,9 +361,9 @@ export const DriverApprovalsView: React.FC = () => {
 
         <div className="bg-white border border-gray-300 rounded-2xl p-5 shadow-card flex items-center justify-between">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">Motoristas Aprovados</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">Vínculos aprovados</span>
             <div className="text-3xl font-extrabold text-[#0F1B2D] mt-1">{totalAprovados}</div>
-            <span className="text-[11px] text-[#516074] mt-0.5 block">Acesso operacional liberado no app</span>
+            <span className="text-[11px] text-[#516074] mt-0.5 block">O veículo possui análise independente</span>
           </div>
           <div className="w-12 h-12 rounded-2xl bg-[#DDF3E4] text-[#14532D] flex items-center justify-center">
             <UserCheck className="w-6 h-6" />
@@ -378,6 +382,11 @@ export const DriverApprovalsView: React.FC = () => {
         </div>
       </div>
 
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm">
+        <strong>Veículos pendentes: {totalVeiculosPendentes}</strong>
+        <span className="ml-2">Inclui motoristas com vínculo já aprovado.</span>
+      </div>
+
       {/* Barra de Filtros e Busca */}
       <FiltrosSolicitacoes
         filtroStatus={filtroStatus}
@@ -385,6 +394,7 @@ export const DriverApprovalsView: React.FC = () => {
         buscaTexto={buscaTexto}
         onMudarBusca={setBuscaTexto}
         totalPendentes={totalPendentes}
+        totalVeiculosPendentes={totalVeiculosPendentes}
         totalAprovados={totalAprovados}
         totalSuspensos={totalSuspensos}
         totalGeral={todasSolicitacoes.length}
@@ -398,12 +408,17 @@ export const DriverApprovalsView: React.FC = () => {
         onAbrirModalRejeitar={setModalRejeitarItem}
         onAbrirModalSuspender={setModalSuspenderItem}
         onReativar={handleReativar}
+        onAnalisarVeiculo={item => { setAlertaSucesso(null); setVeiculoAnalisar(item); }}
         onVerDocumentos={(item) => {
           if (item.documentos && item.documentos.length > 0) {
             setDocumentoVisualizar(item.documentos[0]);
           }
         }}
       />
+
+      {veiculoAnalisar && <VehicleReviewDialog item={veiculoAnalisar} onClose={() => setVeiculoAnalisar(null)} onReviewed={message => {
+        setVeiculoAnalisar(null); setAlertaSucesso(message); void carregarDados();
+      }}/>}
 
       {/* MODAIS DE AÇÃO */}
       {modalAprovarItem && (

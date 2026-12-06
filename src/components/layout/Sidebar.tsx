@@ -16,6 +16,7 @@ import {
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { EntregaCondoLogo } from '../common/EntregaCondoLogo';
 import { useCompanyIdentity } from '../../lib/companyIdentity';
+import { useVehicleReviewNotifications } from '../../features/vehicles/hooks/useVehicleReviewNotifications';
 
 interface UserProfile {
   nome: string;
@@ -65,6 +66,7 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
   const company = useCompanyIdentity();
+  const vehicleNotice = useVehicleReviewNotifications(company.id);
   const [perfil, setPerfil] = useState<UserProfile>({
     nome: 'Gestor',
     email: '',
@@ -138,7 +140,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
       id: 'drivers' as ActiveTab,
       label: 'Motoristas',
       icon: Truck,
-      badge: null,
+      badge: vehicleNotice.unavailable ? '!' : vehicleNotice.count > 0 ? String(vehicleNotice.count) : null,
+      highlight: true,
     },
     {
       id: 'condos' as ActiveTab,
@@ -176,6 +179,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
           return (
             <button
               key={item.id}
+              aria-label={item.id === 'drivers' ? vehicleNotice.unavailable ? 'Motoristas · não foi possível conferir os veículos pendentes' : vehicleNotice.count > 0 ? 'Motoristas · ' + vehicleNotice.count + ' veículos para analisar' : 'Motoristas' : undefined}
               onClick={() => onTabChange(item.id)}
               className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium transition-all group duration-150 ${
                 isActive

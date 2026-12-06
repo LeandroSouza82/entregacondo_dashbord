@@ -1,3 +1,4 @@
+import { SavedAddressPicker } from './SavedAddressPicker';
 import { coordenadasValidas, erroLocalizacaoEndereco } from '../../features/routes/services/addressCoordinates';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { MapPin, Building, Loader2, Sparkles, Search, Globe, Bookmark, Check } from 'lucide-react';
@@ -41,6 +42,7 @@ interface PlacesAutocompleteInputProps {
   blocoApto?: string;
   showSaveButton?: boolean;
   onSalvoComSucesso?: (item: ClienteEnderecoItem) => void;
+  onSavedAddressSelect?: (item: ClienteEnderecoItem) => void;
 }
 
 export interface PlacePredictionItem {
@@ -65,6 +67,7 @@ export const PlacesAutocompleteInput: React.FC<PlacesAutocompleteInputProps> = (
   blocoApto,
   showSaveButton = false,
   onSalvoComSucesso,
+  onSavedAddressSelect,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const debounceTimerRef = useRef<number | null>(null);
@@ -340,6 +343,8 @@ export const PlacesAutocompleteInput: React.FC<PlacesAutocompleteInputProps> = (
   // Seleção direta de item vindo do banco: usa diretamente as coordenadas sem gastar API
   const handleSelectDoBanco = (item: ClienteEnderecoItem) => {
     selectionRevisionRef.current++;
+    if (debounceTimerRef.current) window.clearTimeout(debounceTimerRef.current);
+    setIsLoading(false);
     setErroSalvar(null);
     onChange(item.endereco_completo);
     setIsOpen(false);
@@ -353,6 +358,8 @@ export const PlacesAutocompleteInput: React.FC<PlacesAutocompleteInputProps> = (
       return;
     }
     internalCoordsRef.current = coords;
+    lastSelectedPlaceIdRef.current = item.place_id || null;
+    if (onSavedAddressSelect) { onSavedAddressSelect(item); return; }
 
     onAddressSelect({
       enderecoCompleto: item.endereco_completo,
@@ -447,9 +454,9 @@ export const PlacesAutocompleteInput: React.FC<PlacesAutocompleteInputProps> = (
               }
             }
           }}
-          placeholder={placeholder || "Digite o endereço ou condomínio no Google Places..."}
+          placeholder={placeholder || "Digite o endereço ou escolha um cadastro salvo..."}
           className={`h-11 border-2 border-[#1D4ED8] rounded-[10px] pl-3.5 ${
-            canShowSaveButton ? 'pr-28' : 'pr-10'
+            canShowSaveButton ? 'pr-36' : 'pr-20'
           } text-sm text-[#0F1B2D] bg-white w-full font-medium focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20 shadow-sm transition-all`}
         />
 
@@ -500,6 +507,12 @@ export const PlacesAutocompleteInput: React.FC<PlacesAutocompleteInputProps> = (
               <Search className="w-4 h-4 text-slate-400" />
             )}
           </div>
+          <SavedAddressPicker campo="endereco" empresaId={empresaId}
+            onOpen={() => {
+              selectionRevisionRef.current++;
+              if (debounceTimerRef.current) window.clearTimeout(debounceTimerRef.current);
+              setIsLoading(false); setIsOpen(false); setPredictions([]);
+            }} onSelect={handleSelectDoBanco} />
         </div>
       </div>
 

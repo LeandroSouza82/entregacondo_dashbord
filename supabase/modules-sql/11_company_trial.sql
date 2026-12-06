@@ -173,7 +173,7 @@ WITH CHECK(public.fn_usuario_e_gestor_empresa(id,auth.uid()));
 DO $$ DECLARE f record; BEGIN
  FOR f IN SELECT p.oid::regprocedure AS signature, p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
   WHERE n.nspname='public' AND p.prosecdef AND has_function_privilege('anon',p.oid,'EXECUTE')
-   AND p.proname NOT IN ('obter_acompanhamento_cliente','obter_comprovante_compartilhado') LOOP
+   AND p.proname NOT IN ('obter_acompanhamento_cliente','obter_comprovante_compartilhado','consultar_convite_motorista') LOOP
   EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC,anon',f.signature);
   IF f.proname NOT IN ('rls_auto_enable','bootstrap_primeiro_gestor') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated',f.signature); END IF;
  END LOOP;

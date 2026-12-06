@@ -42,7 +42,7 @@ DECLARE
     v_motorista_final_id UUID;
     v_nome_final TEXT;
     v_telefone_final VARCHAR(30);
-    v_modelo_final VARCHAR(100);
+    v_modelo_final TEXT;
     v_placa_final VARCHAR(20);
     v_validacao_veic JSONB;
 BEGIN
@@ -294,6 +294,16 @@ BEGIN
             motivo_rejeicao = NULL,
             updated_at = timezone('utc'::text, now())
         WHERE veiculo_id = v_veiculo.id AND empresa_id = v_solicitacao.empresa_id;
+
+        -- A frota só muda após a decisão humana, na mesma transação.
+        UPDATE public.motoristas
+        SET veiculo_tipo = v_veiculo.tipo_veiculo,
+            veiculo_modelo = v_veiculo.marca || ' ' || v_veiculo.modelo,
+            veiculo_placa = v_veiculo.placa,
+            updated_at = timezone('utc'::text, now())
+        WHERE id = v_motorista_final_id AND empresa_id = v_solicitacao.empresa_id AND user_id = v_solicitacao.user_id
+          AND ROW(veiculo_tipo, veiculo_modelo, veiculo_placa) IS DISTINCT FROM
+              ROW(v_veiculo.tipo_veiculo::text, (v_veiculo.marca || ' ' || v_veiculo.modelo)::text, v_veiculo.placa::text);
     END IF;
 
     -- --------------------------------------------------------------------------

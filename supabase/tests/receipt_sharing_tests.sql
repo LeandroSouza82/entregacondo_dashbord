@@ -11,6 +11,9 @@ BEGIN
  END;
  PERFORM pg_temp.assert_receipt(blocked,label);
 END $$;
+CREATE FUNCTION pg_temp.receipt_media_token(lifetime interval, signature text) RETURNS text LANGUAGE sql AS $$
+ SELECT 'test.'||rtrim(translate(encode(convert_to(jsonb_build_object('exp',floor(extract(epoch FROM now()+lifetime)))::text,'UTF8'),'base64'),'+/','-_'),'=')||'.'||signature;
+$$;
 DO $$
 DECLARE company uuid:='11111111-1111-1111-1111-111111111111'; driver uuid:='c1000000-0000-0000-0000-000000000001';
  p uuid:='da100000-0000-0000-0000-000000000001'; q uuid:='da200000-0000-0000-0000-000000000001'; foreign_task uuid:=gen_random_uuid(); addr uuid;
@@ -40,14 +43,14 @@ BEGIN
  INSERT INTO public.entrega_comprovantes(entrega_id,empresa_id,registrado_por,recebedor_tipo,recebedor_nome,foto_path,assinatura_path,chegada_em,concluida_em,duracao_segundos)
  VALUES(p,company,'cccccccc-cccc-cccc-cccc-cccccccccccc','porteiro','Pessoa A',photo,signature,now()-interval '2 minutes',now(),120),
  (q,company,'cccccccc-cccc-cccc-cccc-cccccccccccc','zelador','Pessoa B',NULL,NULL,now()-interval '3 minutes',now(),180);
- photo_url:='https://test.supabase.co/storage/v1/object/sign/entregas-comprovantes/'||photo||'?token=synthetic.photo';
- signature_url:='https://test.supabase.co/storage/v1/object/sign/entregas-comprovantes/'||signature||'?token=synthetic.signature';
+ photo_url:='https://test.supabase.co/storage/v1/object/sign/entregas-comprovantes/'||photo||'?token='||pg_temp.receipt_media_token(interval '31 days','photo');
+ signature_url:='https://test.supabase.co/storage/v1/object/sign/entregas-comprovantes/'||signature||'?token='||pg_temp.receipt_media_token(interval '31 days','signature');
  PERFORM pg_temp.assert_receipt((SELECT public=false FROM storage.buckets WHERE id='entregas-comprovantes'),'bucket is private');
  PERFORM pg_temp.assert_receipt(NOT EXISTS(SELECT FROM pg_policies WHERE schemaname='storage' AND policyname='comprovante_publico_download'),'no public bucket policy');
  PERFORM pg_temp.assert_receipt(NOT has_function_privilege('anon','public.obter_comprovante_publico(uuid)','EXECUTE'),'UUID endpoint is not anonymous');
  PERFORM pg_temp.assert_receipt(NOT has_schema_privilege('authenticated','ec_private','USAGE') AND NOT has_table_privilege('anon','ec_private.receipt_shares','SELECT'),'share secrets are private');
  result:=public.criar_compartilhamento_comprovante(p,repeat('a',64),photo_url,signature_url);
- PERFORM pg_temp.assert_receipt(result->>'sucesso'='true' AND (result->>'expira_em')::timestamptz BETWEEN now()+interval '54 minutes' AND now()+interval '56 minutes','manager creates limited lifetime share');
+ PERFORM pg_temp.assert_receipt(result->>'sucesso'='true' AND (result->>'expira_em')::timestamptz BETWEEN now()+interval '29 days 23 hours 59 minutes' AND now()+interval '30 days 1 minute','manager creates 30-day limited lifetime share');
  PERFORM pg_temp.assert_receipt((SELECT token_hash=sha256(convert_to(repeat('a',64),'UTF8')) AND octet_length(token_hash)=32 FROM ec_private.receipt_shares WHERE entrega_id=p),'only token hash is persisted');
  result:=public.obter_comprovante_compartilhado(repeat('a',64));
  PERFORM pg_temp.assert_receipt(result->>'destinatario_nome'='CLIENT-A' AND result->>'recebedor_nome'='Pessoa A' AND result->>'foto_url'=photo_url AND result->>'assinatura_url'=signature_url,'share returns chosen receipt and exact media');
@@ -87,13 +90,40 @@ BEGIN
  UPDATE public.entrega_comprovantes SET foto_path=photo WHERE entrega_id=p;
  PERFORM public.revogar_compartilhamento_comprovante(p);
  PERFORM pg_temp.assert_receipt(public.obter_comprovante_compartilhado(repeat('c',64))->>'sucesso'='false' AND public.obter_comprovante_compartilhado(repeat('b',64))->>'sucesso'='true','revocation is limited to chosen receipt');
+ -- Old clients signing media for one hour keep a safe, shorter share deadline.
+ PERFORM pg_temp.assert_receipt(ec_private.receipt_media_expiry('not-a-signed-token') IS NULL,'invalid media expiry is rejected safely');
+ result:=public.criar_compartilhamento_comprovante(p,repeat('f',64),split_part(photo_url,'?token=',1)||'?token='||pg_temp.receipt_media_token(interval '1 hour','photo'),signature_url);
+ PERFORM pg_temp.assert_receipt((result->>'expira_em')::timestamptz BETWEEN now()+interval '54 minutes' AND now()+interval '56 minutes','legacy one-hour media bounds share expiry');
+ PERFORM pg_temp.reject_receipt(format('SELECT public.criar_compartilhamento_comprovante(%L,%L,%L,%L)',p,repeat('f',64),split_part(photo_url,'?token=',1)||'?token='||pg_temp.receipt_media_token(interval '-1 hour','photo'),signature_url),'expiraram','expired media cannot create a share');
+ PERFORM pg_temp.reject_receipt(format('SELECT public.criar_compartilhamento_comprovante(%L,%L,%L,%L)',p,repeat('f',64),split_part(photo_url,'?token=',1)||'?token=invalid.payload.signature',signature_url),'novamente','invalid media expiry cannot create a share');
  -- Fresh token for the actual anonymous-role check below.
  PERFORM public.criar_compartilhamento_comprovante(p,repeat('d',64),photo_url,signature_url);
+END $$;
+-- The failure reason is read from the existing immutable history, never another attendance.
+DO $$
+DECLARE company uuid:='11111111-1111-1111-1111-111111111111';
+ task uuid:=gen_random_uuid(); other_task uuid:='da200000-0000-0000-0000-000000000001'; addr uuid; result jsonb;
+BEGIN
+ SELECT cliente_endereco_id INTO addr FROM public.entregas WHERE id=other_task;
+ INSERT INTO public.entregas(id,empresa_id,motorista_id,cliente_endereco_id,codigo_rastreio,destinatario_nome,status)
+ VALUES(task,company,'c1000000-0000-0000-0000-000000000001',addr,'SHARE-FAIL','CLIENT-FAIL','tentativa_falha');
+ INSERT INTO public.entrega_comprovantes(entrega_id,empresa_id,registrado_por,recebedor_tipo,chegada_em,concluida_em,duracao_segundos)
+ VALUES(task,company,'cccccccc-cccc-cccc-cccc-cccccccccccc','tentativa_falha',now(),now(),0);
+ PERFORM set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',true);
+ PERFORM public.criar_compartilhamento_comprovante(task,repeat('e',64));
+ PERFORM pg_temp.assert_receipt(public.obter_comprovante_compartilhado(repeat('e',64))->>'motivo_falha' IS NULL,'legacy failure without history does not invent a reason');
+ INSERT INTO public.historico_atendimentos(entrega_id,cliente_endereco_id,motorista_id,tempo_total_minutos,data_hora_chegada,data_hora_conclusao,sucesso,motivo_falha)
+ VALUES(task,addr,'c1000000-0000-0000-0000-000000000001',1,now(),now(),false,'Portaria fechada'),
+ (other_task,addr,'c1000000-0000-0000-0000-000000000001',1,now(),now(),false,'Outro atendimento');
+ result:=public.obter_comprovante_compartilhado(repeat('e',64));
+ PERFORM pg_temp.assert_receipt(result->>'motivo_falha'='Portaria fechada' AND result->>'recebedor_tipo'='tentativa_falha','failure reason belongs only to shared attendance');
+ PERFORM pg_temp.assert_receipt(public.obter_comprovante_compartilhado(repeat('b',64))->>'motivo_falha' IS NULL,'successful receipt never exposes a failure reason');
 END $$;
 GRANT SELECT ON storage.objects TO anon; -- Test RLS even if Storage grants table access.
 SELECT set_config('request.jwt.claim.sub','',true);
 SET LOCAL ROLE anon;
 DO $$ BEGIN
+ IF public.obter_comprovante_compartilhado(repeat('e',64))->>'motivo_falha'<>'Portaria fechada' THEN RAISE EXCEPTION 'Anonymous failure reason missing';END IF;
  IF public.obter_comprovante_compartilhado(repeat('d',64))->>'destinatario_nome'<>'CLIENT-A' THEN RAISE EXCEPTION 'Anonymous token reader failed';END IF;
  IF EXISTS(SELECT FROM storage.objects WHERE bucket_id='entregas-comprovantes') THEN RAISE EXCEPTION 'Anonymous can list receipt images';END IF;
  BEGIN PERFORM public.obter_comprovante_publico('da100000-0000-0000-0000-000000000001');RAISE EXCEPTION 'Anonymous UUID endpoint executed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;

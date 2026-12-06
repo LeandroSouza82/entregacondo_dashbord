@@ -5,8 +5,26 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "entregacondo.com.br"
+        }
+      ],
+      "destination": "/site/index.html"
+    },
+    {
+      "source": "/privacidade",
+      "destination": "/site/privacidade.html"
+    },
+    {
+      "source": "/termos",
+      "destination": "/site/termos.html"
+    },
+    {
       "source": "/(.*)",
-      "destination": "/index.html"
+      "destination": "/dashboard.html"
     }
   ],
   "headers": [
@@ -20,12 +38,112 @@
         {
           "key": "Referrer-Policy",
           "value": "no-referrer"
-        },
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "missing": [
+        {
+          "type": "host",
+          "value": "entregacondo.com.br"
+        }
+      ],
+      "headers": [
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
         }
       ]
+    },
+    {
+      "source": "/comprovante/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/convite/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/downloads/android/latest.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0"
+        },
+        {
+          "key": "Content-Type",
+          "value": "application/json; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "source": "/downloads/android/latest.apk",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0"
+        }
+      ]
+    },
+    {
+      "source": "/downloads/entregacondo-0.1.34.apk",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/vnd.android.package-archive"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"entregacondo-0.1.34.apk\""
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, immutable"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/privacidade.html",
+      "destination": "https://entregacondo.com.br/privacidade",
+      "permanent": true
+    },
+    {
+      "source": "/termos.html",
+      "destination": "https://entregacondo.com.br/termos",
+      "permanent": true
+    },
+    {
+      "source": "/login",
+      "destination": "https://dashboard.entregacondo.com.br/#/login",
+      "permanent": false
+    },
+    {
+      "source": "/cadastro",
+      "destination": "https://dashboard.entregacondo.com.br/#/cadastro",
+      "permanent": false
+    },
+    {
+      "source": "/downloads/android/latest.apk",
+      "destination": "/downloads/entregacondo-0.1.34.apk",
+      "permanent": false
+    },
+    {
+      "source": "/downloads/entregacondo-0.1.33.apk",
+      "destination": "/downloads/android/latest.apk",
+      "permanent": false
     }
   ]
 }

@@ -20,7 +20,7 @@ export const ModalSuspenderAcesso: React.FC<ModalSuspenderAcessoProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!motivo.trim()) return;
-    await onConfirmar(solicitacao.id, motivo.trim());
+    await onConfirmar(solicitacao.membro_id ?? solicitacao.id, motivo.trim());
   };
 
   return (

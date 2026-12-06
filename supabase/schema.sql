@@ -53,7 +53,8 @@ CREATE TABLE IF NOT EXISTS public.motoristas (
     nome VARCHAR(255) NOT NULL,
     telefone VARCHAR(30) NOT NULL,
     email VARCHAR(255),
-    veiculo_modelo VARCHAR(100) NOT NULL,
+    veiculo_tipo TEXT,
+    veiculo_modelo TEXT NOT NULL,
     veiculo_placa VARCHAR(20) NOT NULL,
     status VARCHAR(30) NOT NULL DEFAULT 'disponivel'
         CHECK (status IN ('disponivel', 'em_rota', 'pausado', 'offline')),
@@ -1709,7 +1710,7 @@ DECLARE
     v_motorista_final_id UUID;
     v_nome_final TEXT;
     v_telefone_final VARCHAR(30);
-    v_modelo_final VARCHAR(100);
+    v_modelo_final TEXT;
     v_placa_final VARCHAR(20);
     v_validacao_veic JSONB;
 BEGIN
@@ -1961,6 +1962,16 @@ BEGIN
             motivo_rejeicao = NULL,
             updated_at = timezone('utc'::text, now())
         WHERE veiculo_id = v_veiculo.id AND empresa_id = v_solicitacao.empresa_id;
+
+        -- A frota só muda após a decisão humana, na mesma transação.
+        UPDATE public.motoristas
+        SET veiculo_tipo = v_veiculo.tipo_veiculo,
+            veiculo_modelo = v_veiculo.marca || ' ' || v_veiculo.modelo,
+            veiculo_placa = v_veiculo.placa,
+            updated_at = timezone('utc'::text, now())
+        WHERE id = v_motorista_final_id AND empresa_id = v_solicitacao.empresa_id AND user_id = v_solicitacao.user_id
+          AND ROW(veiculo_tipo, veiculo_modelo, veiculo_placa) IS DISTINCT FROM
+              ROW(v_veiculo.tipo_veiculo::text, (v_veiculo.marca || ' ' || v_veiculo.modelo)::text, v_veiculo.placa::text);
     END IF;
 
     -- --------------------------------------------------------------------------
@@ -3417,6 +3428,18 @@ BEGIN
         analisado_em = timezone('utc'::text, now()),
         updated_at = timezone('utc'::text, now())
     WHERE veiculo_id = v_veiculo.id;
+
+    IF p_aprovar THEN
+        -- A frota só muda após a decisão humana, na mesma transação.
+        UPDATE public.motoristas
+        SET veiculo_tipo = v_veiculo.tipo_veiculo,
+            veiculo_modelo = v_veiculo.marca || ' ' || v_veiculo.modelo,
+            veiculo_placa = v_veiculo.placa,
+            updated_at = timezone('utc'::text, now())
+        WHERE empresa_id = v_veiculo.empresa_id AND user_id = v_veiculo.user_id
+          AND ROW(veiculo_tipo, veiculo_modelo, veiculo_placa) IS DISTINCT FROM
+              ROW(v_veiculo.tipo_veiculo::text, (v_veiculo.marca || ' ' || v_veiculo.modelo)::text, v_veiculo.placa::text);
+    END IF;
 
     -- 6. Auditoria detalhada com registro da revisão
     INSERT INTO public.auditoria_acessos (
@@ -5613,6 +5636,25 @@ DROP FUNCTION IF EXISTS public.aprovar_solicitacao_motorista(UUID, UUID);
 REVOKE EXECUTE ON FUNCTION public.bootstrap_primeiro_gestor(TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 
 -- ------------------------------------------------------------------------------
+-- MÓDULO: supabase/functions-sql/consultar_convite_motorista.sql
+-- ------------------------------------------------------------------------------
+
+-- The invitation only identifies a company. All registration/vehicle approval remains mandatory.
+CREATE OR REPLACE FUNCTION public.consultar_convite_motorista(p_codigo_convite text)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE company_name text; matches bigint;
+BEGIN
+ IF p_codigo_convite IS NULL OR length(btrim(p_codigo_convite)) NOT BETWEEN 1 AND 50
+  OR p_codigo_convite ~ '[[:cntrl:]]' THEN RETURN '{"sucesso":false}'::jsonb; END IF;
+ SELECT count(*),min(c.nome) INTO matches,company_name FROM public.empresas c
+ WHERE upper(btrim(c.codigo_convite))=upper(btrim(p_codigo_convite)) AND c.ativa;
+ IF matches<>1 THEN RETURN '{"sucesso":false}'::jsonb; END IF;
+ RETURN jsonb_build_object('sucesso',true,'empresa_nome',company_name);
+END $$;
+REVOKE ALL ON FUNCTION public.consultar_convite_motorista(text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.consultar_convite_motorista(text) TO anon,authenticated;
+
+-- ------------------------------------------------------------------------------
 -- MÓDULO: supabase/modules-sql/09_customer_tracking.sql
 -- ------------------------------------------------------------------------------
 
@@ -5797,10 +5839,27 @@ LANGUAGE sql IMMUTABLE SET search_path='' AS $$
 $$;
 REVOKE ALL ON FUNCTION ec_private.receipt_url_matches(text,text) FROM PUBLIC,anon,authenticated;
 
+-- Read the signed media deadline so legacy clients cannot create links outliving their images.
+CREATE OR REPLACE FUNCTION ec_private.receipt_media_expiry(p_url text) RETURNS timestamptz
+LANGUAGE plpgsql IMMUTABLE SET search_path='' AS $$
+DECLARE payload text; claims jsonb; seconds numeric;
+BEGIN
+ IF p_url IS NULL THEN RETURN NULL; END IF;
+ payload:=split_part(split_part(p_url,'?token=',2),'.',2);
+ payload:=translate(payload,'-_','+/');
+ payload:=rpad(payload,length(payload)+(4-length(payload)%4)%4,'=');
+ claims:=convert_from(decode(payload,'base64'),'UTF8')::jsonb;
+ seconds:=(claims->>'exp')::numeric;
+ IF seconds IS NULL OR seconds<=0 OR seconds>253402300799 THEN RETURN NULL; END IF;
+ RETURN to_timestamp(seconds::double precision);
+EXCEPTION WHEN data_exception THEN RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION ec_private.receipt_media_expiry(text) FROM PUBLIC,anon,authenticated;
+
 CREATE OR REPLACE FUNCTION public.criar_compartilhamento_comprovante(
  p_entrega_id uuid,p_token text,p_foto_url text DEFAULT NULL,p_assinatura_url text DEFAULT NULL
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE cp public.entrega_comprovantes%ROWTYPE; e public.entregas%ROWTYPE; expires timestamptz;
+DECLARE cp public.entrega_comprovantes%ROWTYPE; e public.entregas%ROWTYPE; expires timestamptz; media_expires timestamptz; media_url text;
 BEGIN
  SELECT * INTO cp FROM public.entrega_comprovantes WHERE entrega_id=p_entrega_id FOR UPDATE;
  IF auth.uid() IS NULL OR NOT FOUND OR public.fn_usuario_e_gestor_empresa(cp.empresa_id,auth.uid()) IS NOT TRUE THEN
@@ -5813,7 +5872,15 @@ BEGIN
  IF (cp.foto_path IS NULL AND p_foto_url IS NOT NULL) OR (cp.foto_path IS NOT NULL AND NOT ec_private.receipt_url_matches(p_foto_url,cp.foto_path))
   OR (cp.assinatura_path IS NULL AND p_assinatura_url IS NOT NULL) OR (cp.assinatura_path IS NOT NULL AND NOT ec_private.receipt_url_matches(p_assinatura_url,cp.assinatura_path)) THEN
   RAISE EXCEPTION 'Gere as imagens temporárias deste comprovante antes de compartilhar.'; END IF;
- expires:=clock_timestamp()+interval '55 minutes';
+ expires:=clock_timestamp()+interval '30 days';
+ FOREACH media_url IN ARRAY ARRAY[p_foto_url,p_assinatura_url] LOOP
+  IF media_url IS NOT NULL THEN
+   media_expires:=ec_private.receipt_media_expiry(media_url);
+   IF media_expires IS NULL THEN RAISE EXCEPTION 'Gere novamente as imagens temporárias do comprovante.'; END IF;
+   expires:=LEAST(expires,media_expires-interval '5 minutes');
+  END IF;
+ END LOOP;
+ IF expires<=clock_timestamp() THEN RAISE EXCEPTION 'As imagens expiraram. Gere um novo compartilhamento.'; END IF;
  INSERT INTO ec_private.receipt_shares(entrega_id,empresa_id,criado_por,token_hash,expires_at,foto_url,assinatura_url)
  VALUES(cp.entrega_id,cp.empresa_id,auth.uid(),sha256(convert_to(p_token,'UTF8')),expires,p_foto_url,p_assinatura_url)
  ON CONFLICT(entrega_id) DO UPDATE SET criado_por=EXCLUDED.criado_por,token_hash=EXCLUDED.token_hash,expires_at=EXCLUDED.expires_at,
@@ -5831,6 +5898,10 @@ BEGIN
  SELECT jsonb_build_object('sucesso',true,'entrega_id',cp.entrega_id,'destinatario_nome',e.destinatario_nome,
   'endereco',COALESCE(to_jsonb(e)->>'endereco',a.endereco_completo),'empresa_nome',c.nome,'tipo_tarefa',e.tipo_tarefa,
   'recebedor_tipo',cp.recebedor_tipo,'recebedor_nome',cp.recebedor_nome,'observacao',cp.observacao,
+  'motivo_falha',CASE WHEN cp.recebedor_tipo='tentativa_falha' THEN (
+   SELECT NULLIF(btrim(h.motivo_falha),'') FROM public.historico_atendimentos h
+   WHERE h.entrega_id=cp.entrega_id AND h.sucesso=false
+   ORDER BY h.data_hora_conclusao DESC,h.id DESC LIMIT 1) END,
   'concluida_em',cp.concluida_em,'duracao_segundos',cp.duracao_segundos,
   'foto_url',s.foto_url,'assinatura_url',s.assinatura_url,'expira_em',s.expires_at,'servidor_em',now()) INTO result
  FROM ec_private.receipt_shares s
@@ -6039,7 +6110,7 @@ WITH CHECK(public.fn_usuario_e_gestor_empresa(id,auth.uid()));
 DO $$ DECLARE f record; BEGIN
  FOR f IN SELECT p.oid::regprocedure AS signature, p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
   WHERE n.nspname='public' AND p.prosecdef AND has_function_privilege('anon',p.oid,'EXECUTE')
-   AND p.proname NOT IN ('obter_acompanhamento_cliente','obter_comprovante_compartilhado') LOOP
+   AND p.proname NOT IN ('obter_acompanhamento_cliente','obter_comprovante_compartilhado','consultar_convite_motorista') LOOP
   EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC,anon',f.signature);
   IF f.proname NOT IN ('rls_auto_enable','bootstrap_primeiro_gestor') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated',f.signature); END IF;
  END LOOP;
@@ -6177,6 +6248,270 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.obter_contexto_pagamento_assinatura(text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.obter_contexto_pagamento_assinatura(text) TO service_role;
+
+-- ------------------------------------------------------------------------------
+-- MÓDULO: supabase/modules-sql/13_trial_registration.sql
+-- ------------------------------------------------------------------------------
+
+-- Private registration data is never copied into auth metadata or public companies.
+-- The document ledger intentionally survives account/company deletion.
+CREATE TABLE IF NOT EXISTS ec_private.documentos_teste (
+ tipo_pessoa text NOT NULL CHECK(tipo_pessoa IN ('pf','pj')),
+ documento text NOT NULL,
+ empresa_id uuid REFERENCES public.empresas(id) ON DELETE SET NULL,
+ titular_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+ teste_inicio timestamptz NOT NULL DEFAULT now(),
+ teste_fim timestamptz NOT NULL DEFAULT (now()+interval '30 days'),
+ PRIMARY KEY(tipo_pessoa,documento),
+ CHECK(teste_fim=teste_inicio+interval '30 days')
+);
+CREATE TABLE IF NOT EXISTS ec_private.cadastros_empresas (
+ empresa_id uuid PRIMARY KEY REFERENCES public.empresas(id) ON DELETE CASCADE,
+ tipo_pessoa text NOT NULL,
+ documento text NOT NULL,
+ nome_responsavel text NOT NULL CHECK(length(nome_responsavel) BETWEEN 3 AND 120),
+ razao_social text,
+ nome_fantasia text,
+ celular text NOT NULL CHECK(celular ~ '^[1-9][0-9]9[0-9]{8}$'),
+ email text NOT NULL,
+ cadastrado_em timestamptz NOT NULL DEFAULT now(),
+ FOREIGN KEY(tipo_pessoa,documento) REFERENCES ec_private.documentos_teste(tipo_pessoa,documento),
+ CHECK(tipo_pessoa='pf' OR length(razao_social) BETWEEN 2 AND 120)
+);
+ALTER TABLE ec_private.documentos_teste ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ec_private.cadastros_empresas ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON ec_private.documentos_teste,ec_private.cadastros_empresas FROM PUBLIC,anon,authenticated;
+
+-- CPF and numeric/alphanumeric CNPJ check digits. This validates format, NOT ownership.
+CREATE OR REPLACE FUNCTION ec_private.documento_valido(p_tipo text,p_documento text)
+RETURNS boolean LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path='' AS $$
+DECLARE doc text:=upper(regexp_replace(coalesce(p_documento,''),'[./[:space:]-]','','g'));
+ total integer; digit integer; i integer; pass integer; base integer; weights integer[];
+BEGIN
+ IF doc ~ '^(.)\1+$' THEN RETURN false; END IF;
+ IF p_tipo='pf' THEN
+  IF doc !~ '^[0-9]{11}$' THEN RETURN false; END IF;
+  FOR pass IN 1..2 LOOP
+   total:=0; base:=8+pass;
+   FOR i IN 1..base LOOP total:=total+substr(doc,i,1)::integer*(base+2-i); END LOOP;
+   digit:=(total*10)%11; IF digit=10 THEN digit:=0; END IF;
+   IF digit<>substr(doc,base+1,1)::integer THEN RETURN false; END IF;
+  END LOOP;
+ ELSIF p_tipo='pj' THEN
+  IF doc !~ '^[A-Z0-9]{12}[0-9]{2}$' THEN RETURN false; END IF;
+  FOR pass IN 1..2 LOOP
+   weights:=CASE WHEN pass=1 THEN ARRAY[5,4,3,2,9,8,7,6,5,4,3,2] ELSE ARRAY[6,5,4,3,2,9,8,7,6,5,4,3,2] END;
+   total:=0; base:=11+pass;
+   FOR i IN 1..base LOOP total:=total+(ascii(substr(doc,i,1))-48)*weights[i]; END LOOP;
+   digit:=CASE WHEN total%11<2 THEN 0 ELSE 11-total%11 END;
+   IF digit<>substr(doc,base+1,1)::integer THEN RETURN false; END IF;
+  END LOOP;
+ ELSE RETURN false;
+ END IF;
+ RETURN true;
+END;
+$$;
+REVOKE ALL ON FUNCTION ec_private.documento_valido(text,text) FROM PUBLIC,anon,authenticated;
+
+-- Keep the old RPC only as an idempotent lookup for existing managers.
+-- Older frontends and direct RPC calls cannot create a trial without registration.
+CREATE OR REPLACE FUNCTION public.iniciar_teste_empresa(p_nome_empresa text DEFAULT NULL)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE m public.empresa_membros%ROWTYPE;
+BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Entre na sua conta.' USING ERRCODE='42501'; END IF;
+ SELECT * INTO m FROM public.empresa_membros WHERE user_id=auth.uid() ORDER BY created_at DESC,id LIMIT 1;
+ IF FOUND AND m.status='aprovado' AND m.papel IN ('admin','gestor') THEN
+  RETURN jsonb_build_object('sucesso',true,'empresa_id',m.empresa_id,'existente',true);
+ END IF;
+ RAISE EXCEPTION 'Complete o cadastro de pessoa física ou jurídica para iniciar o teste.' USING ERRCODE='42501';
+END;
+$$;
+REVOKE ALL ON FUNCTION public.iniciar_teste_empresa(text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.iniciar_teste_empresa(text) TO authenticated;
+
+-- Definer is required to atomically provision membership and write private tables.
+-- Identity comes only from auth.uid(); client-supplied dates, IDs and roles are ignored.
+CREATE OR REPLACE FUNCTION public.registrar_teste_empresa(p_cadastro jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE u auth.users%ROWTYPE; m public.empresa_membros%ROWTYPE; company uuid;
+ kind text:=p_cadastro->>'tipo_pessoa';
+ doc text:=upper(regexp_replace(coalesce(p_cadastro->>'documento',''),'[./[:space:]-]','','g'));
+ person text:=btrim(coalesce(p_cadastro->>'nome_responsavel',''));
+ legal_name text:=btrim(coalesce(p_cadastro->>'razao_social',''));
+ trade_name text:=btrim(coalesce(p_cadastro->>'nome_fantasia',''));
+ phone text:=regexp_replace(coalesce(p_cadastro->>'celular',''),'[()[:space:]-]','','g');
+ company_name text; claimed integer;
+BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Entre na sua conta.' USING ERRCODE='42501'; END IF;
+ SELECT * INTO u FROM auth.users WHERE id=auth.uid() FOR UPDATE;
+ IF NOT FOUND OR u.email_confirmed_at IS NULL OR coalesce(u.is_anonymous,false) THEN
+  RAISE EXCEPTION 'Confirme seu e-mail para iniciar o teste grátis.' USING ERRCODE='42501'; END IF;
+ SELECT * INTO m FROM public.empresa_membros WHERE user_id=u.id ORDER BY created_at DESC,id LIMIT 1;
+ IF FOUND THEN
+  IF m.status<>'aprovado' OR m.papel NOT IN ('admin','gestor') THEN
+   RAISE EXCEPTION 'Sua conta já possui um vínculo empresarial. Consulte a gestão.' USING ERRCODE='42501'; END IF;
+  RETURN jsonb_build_object('sucesso',true,'empresa_id',m.empresa_id,'existente',true);
+ END IF;
+ IF EXISTS(SELECT 1 FROM public.solicitacoes_acesso WHERE user_id=u.id)
+ OR EXISTS(SELECT 1 FROM ec_private.assinaturas_empresas WHERE titular_id=u.id)
+ OR EXISTS(SELECT 1 FROM ec_private.documentos_teste WHERE titular_id=u.id) THEN
+  RAISE EXCEPTION 'Esta conta já possui cadastro. Entre na conta original ou contate o suporte para recuperar o acesso.' USING ERRCODE='42501'; END IF;
+ IF NOT ec_private.documento_valido(kind,doc) THEN
+  RAISE EXCEPTION 'Informe um CPF ou CNPJ válido para o tipo de cadastro selecionado.' USING ERRCODE='22023'; END IF;
+ IF length(person) NOT BETWEEN 3 AND 120 OR length(trade_name)>120
+ OR (kind='pj' AND length(legal_name) NOT BETWEEN 2 AND 120)
+ OR phone !~ '^[1-9][0-9]9[0-9]{8}$' THEN
+  RAISE EXCEPTION 'Confira o nome, os dados da empresa e o celular com DDD.' USING ERRCODE='22023'; END IF;
+ -- Unique index serializes simultaneous registrations, including different accounts.
+ -- Avoid returning a constraint error containing the document value.
+ INSERT INTO ec_private.documentos_teste(tipo_pessoa,documento,titular_id)
+ VALUES(kind,doc,u.id) ON CONFLICT DO NOTHING;
+ GET DIAGNOSTICS claimed=ROW_COUNT;
+ IF claimed=0 THEN
+  RAISE EXCEPTION 'Não foi possível liberar um novo teste com este documento. Entre na conta original ou contate o suporte para recuperar o acesso.' USING ERRCODE='42501'; END IF;
+ company_name:=coalesce(nullif(trade_name,''),CASE WHEN kind='pj' THEN legal_name ELSE person END);
+ INSERT INTO public.empresas(nome,codigo_convite,ativa)
+ VALUES(company_name,'EC-'||upper(replace(gen_random_uuid()::text,'-','')),true) RETURNING id INTO company;
+ INSERT INTO public.perfis_usuarios(id,email,nome) VALUES(u.id,u.email,person)
+ ON CONFLICT(id) DO UPDATE SET nome=excluded.nome,email=excluded.email;
+ INSERT INTO public.empresa_membros(empresa_id,user_id,papel,status,aprovado_em)
+ VALUES(company,u.id,'admin','aprovado',now());
+ INSERT INTO ec_private.assinaturas_empresas(empresa_id,titular_id) VALUES(company,u.id);
+ UPDATE ec_private.documentos_teste SET empresa_id=company WHERE tipo_pessoa=kind AND documento=doc;
+ INSERT INTO ec_private.cadastros_empresas(empresa_id,tipo_pessoa,documento,nome_responsavel,razao_social,nome_fantasia,celular,email)
+ VALUES(company,kind,doc,person,CASE WHEN kind='pj' THEN legal_name ELSE NULL END,nullif(trade_name,''),phone,u.email);
+ RETURN jsonb_build_object('sucesso',true,'empresa_id',company,'existente',false,'teste_fim',now()+interval '30 days');
+END;
+$$;
+REVOKE ALL ON FUNCTION public.registrar_teste_empresa(jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.registrar_teste_empresa(jsonb) TO authenticated;
+
+-- ------------------------------------------------------------------------------
+-- MÓDULO: supabase/modules-sql/13_early_subscription.sql
+-- ------------------------------------------------------------------------------
+
+-- Allow contracting during the trial without shortening it or charging early.
+ALTER TABLE ec_private.checkouts_assinatura
+ ADD COLUMN IF NOT EXISTS inicio_cobranca timestamptz,
+ ADD COLUMN IF NOT EXISTS estado_provedor text NOT NULL DEFAULT 'pending',
+ ADD COLUMN IF NOT EXISTS atualizado_provedor_em timestamptz,
+ ADD COLUMN IF NOT EXISTS proxima_cobranca timestamptz,
+ ADD COLUMN IF NOT EXISTS ativo boolean NOT NULL DEFAULT true;
+ALTER TABLE ec_private.checkouts_assinatura DROP CONSTRAINT IF EXISTS checkouts_assinatura_empresa_id_key;
+CREATE UNIQUE INDEX IF NOT EXISTS checkout_ativo_empresa ON ec_private.checkouts_assinatura(empresa_id) WHERE ativo;
+
+CREATE OR REPLACE FUNCTION public.preparar_checkout_assinatura(p_empresa_id uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE a ec_private.assinaturas_empresas%ROWTYPE; c ec_private.checkouts_assinatura%ROWTYPE; email text;
+BEGIN
+ IF auth.uid() IS NULL OR public.fn_usuario_e_gestor_empresa(p_empresa_id,auth.uid()) IS NOT TRUE THEN
+  RAISE EXCEPTION 'Acesso de gestão obrigatório.' USING ERRCODE='42501'; END IF;
+ SELECT * INTO a FROM ec_private.assinaturas_empresas WHERE empresa_id=p_empresa_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Esta empresa não possui uma assinatura comercial.' USING ERRCODE='22023'; END IF;
+ IF a.suspensa THEN RAISE EXCEPTION 'Assinatura suspensa. Consulte o suporte.' USING ERRCODE='42501'; END IF;
+ IF a.pago_ate>now() THEN RAISE EXCEPTION 'Sua assinatura paga já está ativa.' USING ERRCODE='22023'; END IF;
+ SELECT u.email INTO email FROM auth.users u WHERE u.id=auth.uid() AND u.email_confirmed_at IS NOT NULL;
+ IF email IS NULL THEN RAISE EXCEPTION 'Confirme seu e-mail.' USING ERRCODE='42501'; END IF;
+ SELECT * INTO c FROM ec_private.checkouts_assinatura WHERE empresa_id=p_empresa_id AND ativo;
+ IF FOUND AND c.estado_provedor='cancelled' THEN
+  UPDATE ec_private.checkouts_assinatura SET ativo=false WHERE id=c.id;
+  c:=NULL;
+ END IF;
+ IF c.id IS NULL THEN
+  INSERT INTO ec_private.checkouts_assinatura(empresa_id,inicio_cobranca)
+  VALUES(p_empresa_id,CASE WHEN a.teste_fim>now() THEN a.teste_fim ELSE NULL END)
+  RETURNING * INTO c;
+ END IF;
+ RETURN jsonb_build_object('id',c.id,'email',email,'url',c.url,'preapproval_id',c.preapproval_id,
+  'valor',a.valor_mensal,'ambiente',a.ambiente_pagamento,'inicio_cobranca',c.inicio_cobranca,
+  'estado_provedor',c.estado_provedor,'servidor_em',now());
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.vincular_checkout_assinatura(p_checkout_id uuid,p_preapproval_id text,p_url text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF auth.role() IS DISTINCT FROM 'service_role' THEN RAISE EXCEPTION 'Operação exclusiva do servidor.' USING ERRCODE='42501'; END IF;
+ IF p_checkout_id IS NULL OR p_preapproval_id IS NULL OR p_url IS NULL OR p_preapproval_id !~ '^[A-Za-z0-9_-]{1,100}$' OR p_url !~ '^https://(www\.)?mercadopago\.com\.br/' THEN
+  RAISE EXCEPTION 'Resposta de checkout inválida.' USING ERRCODE='22023'; END IF;
+ UPDATE ec_private.checkouts_assinatura SET preapproval_id=p_preapproval_id,url=p_url
+ WHERE id=p_checkout_id AND ativo AND (preapproval_id IS NULL OR preapproval_id=p_preapproval_id);
+ RETURN FOUND;
+END;
+$$;
+
+-- Status never grants paid coverage. Only a verified approved payment can do so.
+CREATE OR REPLACE FUNCTION public.sincronizar_assinatura_provedor(
+ p_checkout_id uuid,p_preapproval_id text,p_status text,p_atualizado_em timestamptz,
+ p_inicio_cobranca timestamptz,p_proxima_cobranca timestamptz,p_ambiente text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE c ec_private.checkouts_assinatura%ROWTYPE; a ec_private.assinaturas_empresas%ROWTYPE;
+BEGIN
+ IF auth.role() IS DISTINCT FROM 'service_role' THEN RAISE EXCEPTION 'Operação exclusiva do servidor.' USING ERRCODE='42501'; END IF;
+ IF p_status IS NULL OR p_status NOT IN ('pending','authorized','paused','cancelled')
+ OR p_atualizado_em IS NULL OR p_atualizado_em>now()+interval '5 minutes' THEN
+  RAISE EXCEPTION 'Estado da assinatura inválido.' USING ERRCODE='22023'; END IF;
+ SELECT * INTO c FROM ec_private.checkouts_assinatura WHERE id=p_checkout_id;
+ IF NOT FOUND THEN RETURN false; END IF;
+ SELECT * INTO a FROM ec_private.assinaturas_empresas WHERE empresa_id=c.empresa_id FOR UPDATE;
+ SELECT * INTO c FROM ec_private.checkouts_assinatura WHERE id=p_checkout_id FOR UPDATE;
+ IF c.preapproval_id IS DISTINCT FROM p_preapproval_id OR a.ambiente_pagamento IS DISTINCT FROM p_ambiente THEN
+  RAISE EXCEPTION 'Assinatura não vinculada a esta empresa.' USING ERRCODE='42501'; END IF;
+ IF c.inicio_cobranca IS NOT NULL AND (p_inicio_cobranca IS NULL OR p_inicio_cobranca<c.inicio_cobranca-interval '1 second') THEN
+  RAISE EXCEPTION 'A cobrança não pode antecipar o fim do teste.' USING ERRCODE='22023'; END IF;
+ IF c.atualizado_provedor_em IS NOT NULL AND c.atualizado_provedor_em>=p_atualizado_em THEN RETURN true; END IF;
+ UPDATE ec_private.checkouts_assinatura SET estado_provedor=p_status,
+  atualizado_provedor_em=p_atualizado_em,proxima_cobranca=p_proxima_cobranca WHERE id=c.id;
+ RETURN true;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.preparar_checkout_assinatura(uuid),public.vincular_checkout_assinatura(uuid,text,text),
+ public.sincronizar_assinatura_provedor(uuid,text,text,timestamptz,timestamptz,timestamptz,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.preparar_checkout_assinatura(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.vincular_checkout_assinatura(uuid,text,text),
+ public.sincronizar_assinatura_provedor(uuid,text,text,timestamptz,timestamptz,timestamptz,text) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.obter_minha_assinatura(p_empresa_id uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE a ec_private.assinaturas_empresas%ROWTYPE; c ec_private.checkouts_assinatura%ROWTYPE; used integer; active_drivers integer;
+BEGIN
+ IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.empresa_membros m WHERE m.empresa_id=p_empresa_id
+  AND m.user_id=auth.uid() AND m.status='aprovado') THEN
+  RAISE EXCEPTION 'Acesso negado a esta empresa.' USING ERRCODE='42501'; END IF;
+ SELECT * INTO a FROM ec_private.assinaturas_empresas WHERE empresa_id=p_empresa_id;
+ IF NOT FOUND THEN RETURN jsonb_build_object('legado',true,'operacional',true,'servidor_em',now()); END IF;
+ SELECT * INTO c FROM ec_private.checkouts_assinatura WHERE empresa_id=p_empresa_id AND ativo;
+ SELECT coalesce(atendimentos,0) INTO used FROM ec_private.uso_plano
+ WHERE empresa_id=p_empresa_id AND mes=date_trunc('month',now() AT TIME ZONE 'America/Sao_Paulo')::date;
+ SELECT count(*) INTO active_drivers FROM public.motoristas WHERE empresa_id=p_empresa_id AND ativo;
+ RETURN jsonb_build_object('legado',false,'operacional',ec_private.empresa_assinatura_liberada(p_empresa_id),
+  'estado',CASE WHEN a.suspensa THEN 'suspensa' WHEN a.pago_ate>now() THEN 'ativa' WHEN a.teste_fim>now() THEN 'teste' ELSE 'expirada' END,
+  'teste_fim',a.teste_fim,'pago_ate',a.pago_ate,'servidor_em',now(),
+  'dias_restantes',greatest(0,ceil(extract(epoch FROM (greatest(a.teste_fim,a.pago_ate)-now()))/86400)),
+  'valor_mensal',a.valor_mensal,'limite_motoristas',a.limite_motoristas,'limite_atendimentos',a.limite_atendimentos,
+  'atendimentos_mes',coalesce(used,0),'motoristas_ativos',active_drivers,
+  'checkout_estado',c.estado_provedor,'checkout_pendente',c.preapproval_id IS NOT NULL AND c.estado_provedor='pending',
+  'cobranca_inicio',c.inicio_cobranca,'proxima_cobranca',c.proxima_cobranca);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.obter_minha_assinatura(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.obter_minha_assinatura(uuid) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.consultar_checkout_assinatura(p_empresa_id uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE c ec_private.checkouts_assinatura%ROWTYPE; a ec_private.assinaturas_empresas%ROWTYPE;
+BEGIN
+ IF auth.uid() IS NULL OR public.fn_usuario_e_gestor_empresa(p_empresa_id,auth.uid()) IS NOT TRUE THEN
+  RAISE EXCEPTION 'Acesso de gestão obrigatório.' USING ERRCODE='42501'; END IF;
+ SELECT * INTO a FROM ec_private.assinaturas_empresas WHERE empresa_id=p_empresa_id;
+ SELECT * INTO c FROM ec_private.checkouts_assinatura WHERE empresa_id=p_empresa_id AND ativo;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ RETURN jsonb_build_object('id',c.id,'preapproval_id',c.preapproval_id,'ambiente',a.ambiente_pagamento);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.consultar_checkout_assinatura(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.consultar_checkout_assinatura(uuid) TO authenticated;
 
 -- ------------------------------------------------------------------------------
 -- PUBLICAÇÃO REALTIME

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /site/interessados.html
+Disallow: /comprovante/
+Disallow: /*?*
+
+Sitemap: https://entregacondo.com.br/sitemap.xml

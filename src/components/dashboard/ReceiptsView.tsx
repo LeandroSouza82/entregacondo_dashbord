@@ -90,20 +90,23 @@ export function ReceiptsView({ title = "Comprovantes" }: { title?: string }) {
         .filter(Boolean)
         .join(" · ") + (r.observacao ? ` (${r.observacao})` : "");
 
+    const failed = r.recebedor_tipo === 'tentativa_falha';
     const texto = [
-      "📦 *Comprovante de Atendimento*",
+      failed ? "📋 *Registro de tentativa de atendimento*" : "📦 *Comprovante de Atendimento*",
+      `*Status:* ${failed ? 'Atendimento não realizado' : 'Atendimento concluído'}`,
       `👤 *Cliente:* ${r.entregas?.destinatario_nome || "Cliente"}`,
-      `🤝 *Recebedor:* ${recebedorFormatado || "Não informado"}`,
+      ...(failed ? [] : [`🤝 *Recebedor:* ${recebedorFormatado || "Não informado"}`]),
       `🕒 *Data/Hora:* ${dataFormatada} às ${horaFormatada}`,
       `⏱️ *Tempo de atendimento:* ${tempoFormatado}`,
       "",
-      "📎 *Evidência:*",
+      "📎 *Ver registro e evidências disponíveis:*",
       publicUrl,
+      `Link temporário: acesso até ${new Date(shared.expiresAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })} (horário de Brasília).`,
     ].join("\n");
 
     await navigator.clipboard.writeText(texto);
     setCopiedId(r.entrega_id);
-    setCopyNotice('Comprovante copiado com link válido por 55 minutos. Um novo link substitui o anterior.');
+    setCopyNotice(`Comprovante copiado. Link disponível até ${new Date(shared.expiresAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })} (Brasília). Um novo link substitui o anterior.`);
     setTimeout(() => setCopiedId(curr=>curr===r.entrega_id?null:curr),2000);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível copiar o comprovante.');

@@ -1,0 +1,11 @@
+.env*
+node_modules
+dist
+docs
+supabase
+scripts/test_*
+
+# BEGIN ENTREGA_CONDO_ANDROID_RELEASE
+public/downloads/*.apk
+!public/downloads/entregacondo-0.1.34.apk
+# END ENTREGA_CONDO_ANDROID_RELEASE
