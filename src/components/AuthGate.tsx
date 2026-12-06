@@ -30,7 +30,7 @@ export function AuthGate({ children, initialMode = 'login' }: { children: ReactN
   const [successMessage, setSuccessMessage] = useState(() => window.location.hash.includes('ativado=1') ? 'Acesso ativado! Entre com seu e-mail e senha para começar.' : window.location.hash.includes('senha=definida') ? 'Senha definida! Entre com seu e-mail e a nova senha.' : '');
   const [busy, setBusy] = useState(false);
   const [confirmationEmail, setConfirmationEmail] = useState('');
-  const [demoAtivo, setDemoAtivo] = useState<boolean>(() => {
+  const [demoAtivo] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !import.meta.env.DEV) return false;
     const fromQuery = new URLSearchParams(window.location.search).get('demo') === 'true';
     const fromStorage = localStorage.getItem('ec_demo_auth') === 'true';
@@ -237,31 +237,10 @@ export function AuthGate({ children, initialMode = 'login' }: { children: ReactN
   }
 
   if ((session && allowed) || demoAtivo) {
-    const userEmail = currentUser?.email || session?.user.email || 'gestor.demo@entregacondo.com.br';
+    // A conta e o botão de sair ficam no menu do topo do painel (Header).
     return (
       <>
-        <div className="flex justify-end items-center gap-4 p-2 bg-[#E4E5E9] text-sm border-b border-gray-300">
-          <span className="font-medium text-slate-700">{userEmail}</span>
-          <button
-            className="text-slate-500 hover:text-red-700 transition-colors cursor-pointer"
-            onClick={() => {
-              localStorage.removeItem('ec_demo_auth');
-              localStorage.removeItem('ec_active_company_id');
-              if (typeof window !== 'undefined' && window.location.search.includes('demo=')) {
-                const url = new URL(window.location.href);
-                url.searchParams.delete('demo');
-                window.history.replaceState({}, '', url.pathname + url.search);
-              }
-              setDemoAtivo(false);
-              setSession(null);
-              setAuthorizedUserId(null);
-              void supabase.auth.signOut();
-            }}
-          >
-            Sair da conta
-          </button>
-          {error && <span role="alert" className="text-amber-600 text-xs">{error}</span>}
-        </div>
+        {error && <p role="alert" className="bg-amber-50 px-4 py-2 text-center text-xs font-semibold text-amber-800">{error}</p>}
         {children}
       </>
     );

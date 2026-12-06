@@ -1,297 +1,163 @@
-import React, { useEffect, useState } from 'react';
-import { 
-  LayoutDashboard, 
-  Route, 
-  PackageCheck, 
-  Truck, 
-  Building2, 
-  History, 
-  Settings, 
-  ChevronRight, 
-  Sparkles,
-  Database as DatabaseIcon,
-  UserCheck,
-  LogOut
+import React from 'react';
+import {
+  LayoutDashboard,
+  Route,
+  PackageCheck,
+  Truck,
+  MapPin,
+  ShieldCheck,
+  FileCheck2,
+  BarChart3,
+  Settings,
+  X,
 } from 'lucide-react';
-import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { EntregaCondoLogo } from '../common/EntregaCondoLogo';
 import { useCompanyIdentity } from '../../lib/companyIdentity';
 import { useVehicleReviewNotifications } from '../../features/vehicles/hooks/useVehicleReviewNotifications';
-
-interface UserProfile {
-  nome: string;
-  email: string;
-  iniciais: string;
-}
-
-function extrairPerfil(user: any): UserProfile {
-  if (!user) {
-    return {
-      nome: 'Gestor',
-      email: '',
-      iniciais: 'GL',
-    };
-  }
-
-  const meta = user.user_metadata || {};
-  const nomeCompleto =
-    meta.name ||
-    meta.full_name ||
-    user.email?.split('@')[0] ||
-    'Gestor';
-
-  let iniciais = 'GL';
-  const partes = nomeCompleto.trim().split(/\s+/);
-  if (partes.length >= 2) {
-    iniciais = `${partes[0][0]}${partes[partes.length - 1][0]}`.toUpperCase();
-  } else if (nomeCompleto.length >= 2) {
-    iniciais = nomeCompleto.substring(0, 2).toUpperCase();
-  } else if (nomeCompleto.length === 1) {
-    iniciais = nomeCompleto.toUpperCase();
-  }
-
-  return {
-    nome: nomeCompleto,
-    email: user.email || '',
-    iniciais,
-  };
-}
+import { trialProgress, useSubscriptionSummary } from '../../lib/subscriptionSummary';
 
 export type ActiveTab = 'overview' | 'new_route' | 'deliveries' | 'drivers' | 'approvals' | 'condos' | 'history' | 'settings' | 'proofs';
+
+export const TAB_LABELS: Record<ActiveTab, { group: string; label: string }> = {
+  overview: { group: 'Operação', label: 'Visão geral' },
+  new_route: { group: 'Operação', label: 'Nova rota' },
+  deliveries: { group: 'Operação', label: 'Entregas' },
+  drivers: { group: 'Operação', label: 'Motoristas' },
+  condos: { group: 'Operação', label: 'Endereços' },
+  approvals: { group: 'Gestão', label: 'Aprovações' },
+  proofs: { group: 'Gestão', label: 'Comprovantes' },
+  history: { group: 'Gestão', label: 'Relatórios e histórico' },
+  settings: { group: 'Conta', label: 'Configurações' },
+};
 
 interface SidebarProps {
   activeTab: ActiveTab;
   onTabChange: (tab: ActiveTab) => void;
+  open?: boolean;
+  onClose?: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
+type Item = { id: ActiveTab; icon: React.ComponentType<{ className?: string }>; badge?: string | null; badgeLabel?: string };
+
+function initialsOf(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return (parts.length >= 2 ? parts[0][0] + parts[parts.length - 1][0] : name.slice(0, 2)).toUpperCase() || 'EC';
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange, open = false, onClose }) => {
   const company = useCompanyIdentity();
   const vehicleNotice = useVehicleReviewNotifications(company.id);
-  const [perfil, setPerfil] = useState<UserProfile>({
-    nome: 'Gestor',
-    email: '',
-    iniciais: 'GL',
-  });
+  const subscription = useSubscriptionSummary();
+  const driverBadge = vehicleNotice.unavailable ? '!' : vehicleNotice.count > 0 ? String(vehicleNotice.count) : null;
 
-  useEffect(() => {
-    let active = true;
-
-    supabase.auth.getUser().then(({ data }) => {
-      if (active && data?.user) {
-        setPerfil(extrairPerfil(data.user));
-      }
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active) {
-        setPerfil(extrairPerfil(session?.user ?? null));
-      }
-    });
-
-    return () => {
-      active = false;
-      subscription.unsubscribe();
-    };
-  }, []);
-
-  async function handleLogout() {
-    localStorage.removeItem('ec_demo_auth');
-    localStorage.removeItem('ec_active_company_id');
-    await supabase.auth.signOut();
-    if (typeof window !== 'undefined' && window.location.search.includes('demo=')) {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('demo');
-      window.location.href = url.pathname + url.search;
-    } else {
-      window.location.reload();
-    }
-  }
-
-  const menuItems = [
+  const groups: { title: string; items: Item[] }[] = [
     {
-      id: 'overview' as ActiveTab,
-      label: 'Visão geral',
-      icon: LayoutDashboard,
-      badge: null,
+      title: 'Operação',
+      items: [
+        { id: 'overview', icon: LayoutDashboard },
+        { id: 'new_route', icon: Route },
+        { id: 'deliveries', icon: PackageCheck },
+        {
+          id: 'drivers', icon: Truck, badge: driverBadge,
+          badgeLabel: vehicleNotice.unavailable ? 'não foi possível conferir os veículos pendentes' : `${vehicleNotice.count} veículos para analisar`,
+        },
+        { id: 'condos', icon: MapPin },
+      ],
     },
     {
-      id: 'new_route' as ActiveTab,
-      label: 'Nova Rota',
-      icon: Route,
-      badge: null,
-      highlight: true,
-    },
-    {
-      id: 'deliveries' as ActiveTab,
-      label: 'Gestão de entregas',
-      icon: PackageCheck,
-      badge: null,
-    },
-    {
-      id: 'approvals' as ActiveTab,
-      label: 'Aprovações de Acesso',
-      icon: UserCheck,
-      badge: null,
-      highlight: true,
-    },
-    {
-      id: 'drivers' as ActiveTab,
-      label: 'Motoristas',
-      icon: Truck,
-      badge: vehicleNotice.unavailable ? '!' : vehicleNotice.count > 0 ? String(vehicleNotice.count) : null,
-      highlight: true,
-    },
-    {
-      id: 'condos' as ActiveTab,
-      label: 'Endereços salvos',
-      icon: Building2,
-      badge: null,
-    },
-    {id:'proofs' as ActiveTab, label:'Comprovantes', icon:PackageCheck, badge:null},
-    {
-      id: 'history' as ActiveTab,
-      label: 'Relatórios & Histórico',
-      icon: History,
-      badge: null,
+      title: 'Gestão',
+      items: [
+        { id: 'approvals', icon: ShieldCheck },
+        { id: 'proofs', icon: FileCheck2 },
+        { id: 'history', icon: BarChart3 },
+      ],
     },
   ];
 
-  return (
-    <aside className="w-[248px] bg-[#0F1B2D] text-slate-200 flex flex-col flex-shrink-0 border-r border-navy-700/70 select-none h-screen sticky top-0 z-30 transition-all">
-      {/* Brand Header */}
-      <div className="min-h-20 flex flex-col justify-center px-6 py-4 border-b border-navy-700/60 bg-navy-850/60 backdrop-blur">
-        <p className="text-xs text-slate-400">Painel da empresa</p>
-        <h1 data-company-identity className="mt-1 break-words text-lg font-bold text-white">{company.name || 'Sua empresa'}</h1>
-      </div>
+  const go = (tab: ActiveTab) => { onTabChange(tab); onClose?.(); };
+  const trial = subscription && !subscription.legado && subscription.estado === 'teste' ? subscription : null;
+  const dias = trial?.dias_restantes ?? 0;
 
-      {/* Main Navigation */}
-      <div className="flex-1 py-6 px-3 space-y-1.5 overflow-y-auto">
-        <div className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-          Navegação Principal
-        </div>
-
-        {menuItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id;
-
-          return (
-            <button
-              key={item.id}
-              aria-label={item.id === 'drivers' ? vehicleNotice.unavailable ? 'Motoristas · não foi possível conferir os veículos pendentes' : vehicleNotice.count > 0 ? 'Motoristas · ' + vehicleNotice.count + ' veículos para analisar' : 'Motoristas' : undefined}
-              onClick={() => onTabChange(item.id)}
-              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium transition-all group duration-150 ${
-                isActive
-                  ? 'bg-slate-800/50 text-white font-semibold'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <Icon
-                  className={`w-5 h-5 transition-colors ${
-                    isActive ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'
-                  }`}
-                />
-                <span>{item.label}</span>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                {item.badge && (
-                  <span
-                    className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
-                      isActive
-                        ? 'bg-white/20 text-white'
-                        : item.highlight
-                        ? 'bg-terracotta-500/20 text-terracotta-300 border border-terracotta-500/30'
-                        : 'bg-navy-700 text-slate-300'
-                    }`}
-                  >
-                    {item.highlight && <Sparkles className="w-2.5 h-2.5 inline mr-1" />}
-                    {item.badge}
-                  </span>
-                )}
-                {isActive && <ChevronRight className="w-4 h-4 text-white/80" />}
-              </div>
-            </button>
-          );
-        })}
-
-        <div className="pt-6 px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-          Sistema & Conexões
-        </div>
-
-        <button
-          onClick={() => onTabChange('settings')}
-          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all group ${
-            activeTab === 'settings'
-              ? 'bg-slate-800/50 text-white font-semibold'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            <Settings
-              className={`w-5 h-5 transition-colors ${
-                activeTab === 'settings' ? 'text-white' : 'text-slate-500 group-hover:text-slate-300'
-              }`}
-            />
-            <span>Configurações</span>
-          </div>
-        </button>
-      </div>
-
-      {/* Database Connection Status Card */}
-      <div className="p-3 mx-3 mb-4 rounded-xl bg-navy-850 border border-navy-700/70 text-xs">
-        <div className="flex items-center justify-between mb-1.5">
-          <div className="flex items-center gap-2 font-semibold text-slate-200">
-            <DatabaseIcon className="w-3.5 h-3.5 text-terracotta-400" />
-            <span>Banco Supabase</span>
-          </div>
-          <span className="flex h-2 w-2 relative">
-            <span
-              className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                isSupabaseConfigured ? 'bg-emerald-400' : 'bg-amber-400'
-              }`}
-            />
-            <span
-              className={`relative inline-flex rounded-full h-2 w-2 ${
-                isSupabaseConfigured ? 'bg-emerald-500' : 'bg-amber-500'
-              }`}
-            />
+  const renderItem = ({ id, icon: Icon, badge, badgeLabel }: Item) => {
+    const isActive = activeTab === id;
+    return (
+      <button
+        key={id}
+        type="button"
+        onClick={() => go(id)}
+        aria-current={isActive ? 'page' : undefined}
+        aria-label={badge ? `${TAB_LABELS[id].label} · ${badgeLabel}` : undefined}
+        className={`group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[13.5px] font-semibold transition-colors ${
+          isActive ? 'bg-terracotta-600 text-white shadow-sm shadow-black/20' : 'text-[#A9B6CB] hover:bg-[#16243A] hover:text-white'
+        }`}
+      >
+        <Icon className={`h-[18px] w-[18px] shrink-0 ${isActive ? 'text-white' : 'text-[#7D8CA6] group-hover:text-white'}`} />
+        <span className="truncate">{TAB_LABELS[id].label}</span>
+        {badge && (
+          <span className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-bold ${isActive ? 'bg-white/25 text-white' : 'bg-terracotta-600 text-white'}`}>
+            {badge}
           </span>
-        </div>
-        <p className="text-[11px] text-slate-400 leading-tight">
-          {isSupabaseConfigured
-            ? 'Conexão Supabase configurada'
-            : 'Conexão não configurada'}
-        </p>
-      </div>
+        )}
+      </button>
+    );
+  };
 
-      <div className="px-6 pb-3"><EntregaCondoLogo height={24} subtitle="Tecnologia para sua operação" /></div>
-
-      {/* User Footer Dinâmico com Perfil Real e Logout */}
-      <div className="p-3.5 border-t border-navy-700/60 bg-navy-850/90 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-3 min-w-0 flex-1">
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-terracotta-600 to-terracotta-500 border border-terracotta-400/40 flex items-center justify-center font-bold text-xs text-white shadow-sm shrink-0">
-            {perfil.iniciais}
-          </div>
-          <div className="flex flex-col min-w-0">
-            <span className="text-xs font-semibold text-slate-200 truncate" title={perfil.nome}>
-              {perfil.nome}
-            </span>
-            <span className="text-[10px] text-slate-400 font-medium">Gestor de Logística</span>
-          </div>
+  return (
+    <>
+      {open && <button type="button" aria-label="Fechar menu" onClick={onClose} className="fixed inset-0 z-30 bg-navy-950/50 lg:hidden" />}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-[256px] flex-shrink-0 select-none flex-col bg-[#0F1B2D] text-slate-200 transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+          open ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="flex items-center justify-between px-5 pb-4 pt-5">
+          <EntregaCondoLogo height={26} />
+          <button type="button" onClick={onClose} aria-label="Fechar menu" className="rounded-lg p-1.5 text-[#A9B6CB] hover:bg-[#16243A] lg:hidden">
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
-        <button
-          onClick={handleLogout}
-          className="p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0"
-          title="Sair da conta"
-          type="button"
-        >
-          <LogOut className="w-4 h-4" />
-        </button>
-      </div>
-    </aside>
+        <div className="mx-3 flex items-center gap-3 rounded-xl border border-[#22324D] bg-[#16243A] p-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-navy-600 text-xs font-bold text-white">
+            {initialsOf(company.name || 'EC')}
+          </span>
+          <div className="min-w-0">
+            <p data-company-identity className="truncate text-[13px] font-bold text-white">{company.name || 'Sua empresa'}</p>
+            <p className="truncate text-[11.5px] text-[#A9B6CB]">Painel da empresa</p>
+          </div>
+        </div>
+
+        <nav aria-label="Menu principal" className="flex-1 space-y-5 overflow-y-auto px-3 py-5">
+          {groups.map(group => (
+            <div key={group.title} className="space-y-0.5">
+              <p className="px-3 pb-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#7D8CA6]">{group.title}</p>
+              {group.items.map(renderItem)}
+            </div>
+          ))}
+        </nav>
+
+        <div className="space-y-2 px-3 pb-4">
+          {trial && (
+            <div className="space-y-2.5 rounded-xl border border-[#22324D] bg-[#16243A] p-3.5">
+              <p className="text-[12.5px] font-bold text-white">
+                Teste grátis · {dias} {dias === 1 ? 'dia restante' : 'dias restantes'}
+              </p>
+              <div className="h-1.5 rounded-full bg-navy-600" role="progressbar" aria-label="Tempo de teste usado" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(trialProgress(dias) * 100)}>
+                <div className="h-1.5 rounded-full bg-terracotta-400" style={{ width: `${trialProgress(dias) * 100}%` }} />
+              </div>
+              <p className="text-[11.5px] leading-snug text-[#A9B6CB]">Assine para manter as operações depois do teste.</p>
+              <button
+                type="button"
+                onClick={() => { document.getElementById('assinatura')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); onClose?.(); }}
+                className="w-full rounded-lg bg-white py-2 text-[12.5px] font-bold text-navy-800 hover:bg-slate-100"
+              >
+                Ver plano e assinar
+              </button>
+            </div>
+          )}
+          {renderItem({ id: 'settings', icon: Settings })}
+        </div>
+      </aside>
+    </>
   );
 };
