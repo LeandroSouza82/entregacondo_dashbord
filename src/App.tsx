@@ -7,6 +7,7 @@ import { OverviewView } from './components/dashboard/OverviewView';
 import { NewRouteView } from './components/routing/NewRouteView';
 import { DriverApprovalsView } from './components/drivers/DriverApprovalsView';
 import { DriversView } from './components/drivers/DriversView';
+import { DeliveriesView } from './components/deliveries/DeliveriesView';
 import { AuthGate } from './components/AuthGate';
 import { CompanySettings } from './components/CompanySettings';
 import { CustomerTrackingView } from './components/public/CustomerTrackingView';
@@ -79,6 +80,7 @@ export function App() {
         <OverviewView 
           onGoToOptimizer={() => setActiveTab('new_route')}
           onOpenNewDelivery={() => setActiveTab('new_route')}
+          onNavigate={setActiveTab}
         />
       )}
 
@@ -86,7 +88,9 @@ export function App() {
         <DriverApprovalsView />
       )}
 
-      {activeTab === 'deliveries' && <CompanyRecords table="entregas" title="Entregas" />}
+      {activeTab === 'deliveries' && (
+        <DeliveriesView onOpenNewDelivery={() => setActiveTab('new_route')} />
+      )}
 
       {activeTab === 'drivers' && <DriversView />}
 

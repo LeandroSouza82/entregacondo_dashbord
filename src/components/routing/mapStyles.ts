@@ -3,9 +3,10 @@ import { Map as MapIcon, Globe, Moon } from 'lucide-react';
 export const MAP_STYLES = [
   {
     id: 'streets',
-    label: 'Ruas / Logística',
+    label: 'Mapa',
     icon: MapIcon,
-    styleUrl: 'mapbox://styles/mapbox/streets-v12',
+    // Estilo de navegação: ruas legíveis e menos pontos comerciais que o streets-v12.
+    styleUrl: 'mapbox://styles/mapbox/navigation-day-v1',
   },
   {
     id: 'satellite',
@@ -15,7 +16,7 @@ export const MAP_STYLES = [
   },
   {
     id: 'dark',
-    label: 'Dark / Noturno',
+    label: 'Noturno',
     icon: Moon,
     styleUrl: 'mapbox://styles/mapbox/navigation-night-v1',
   },

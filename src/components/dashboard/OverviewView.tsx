@@ -1,6 +1,10 @@
 import { receiptLabel } from "./receiptLabels";
 import { useEffect, useState } from "react";
-import { Plus, RotateCw, Search } from "lucide-react";
+import { CheckCircle2, MapPin, Plus, Route, RotateCw, Search, Truck } from "lucide-react";
+import { useUserProfile } from "../../lib/userProfile";
+import { dataPorExtenso } from "../layout/Header";
+import type { ActiveTab } from "../layout/Sidebar";
+import { greeting, lastSevenDays, type DayBar } from "../../features/deliveries/deliveryList";
 import { DriversPanel } from "./DriversPanel";
 import { TodayDeliveriesTable, deliveryStatus } from "./TodayDeliveriesTable";
 import { supabase } from "../../lib/supabase";
@@ -36,12 +40,16 @@ type RotaPlanejada = Database["public"]["Tables"]["rotas_planejadas"]["Row"] & {
 interface OverviewViewProps {
   onGoToOptimizer?: () => void;
   onOpenNewDelivery?: () => void;
+  onNavigate?: (tab: ActiveTab) => void;
 }
 
 export function OverviewView({
   onGoToOptimizer,
   onOpenNewDelivery,
+  onNavigate,
 }: OverviewViewProps) {
+  const perfil = useUserProfile();
+  const [week, setWeek] = useState<DayBar[] | null>(null);
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [rotasPlanejadas, setRotasPlanejadas] = useState<RotaPlanejada[]>([]);
   const [paradasMapa, setParadasMapa] = useState<PontoParada[]>([]);
@@ -78,7 +86,9 @@ export function OverviewView({
         const companyId = await requireCompanyId();
         const today = new Date();
         today.setHours(0, 0, 0, 0);
-        const [deliveryResult, routeResult, driverResult] = await Promise.all([
+        const weekStart = new Date(today);
+        weekStart.setDate(weekStart.getDate() - 6);
+        const [deliveryResult, routeResult, driverResult, weekResult] = await Promise.all([
           supabase
             .from("entregas")
             .select("*,clientes_enderecos(*)")
@@ -96,8 +106,14 @@ export function OverviewView({
             .select("*")
             .eq("empresa_id", companyId)
             .eq("ativo", true),
+          supabase
+            .from("entregas")
+            .select("created_at,status")
+            .eq("empresa_id", companyId)
+            .gte("created_at", weekStart.toISOString())
+            .limit(5000),
         ]);
-        for (const result of [deliveryResult, routeResult, driverResult])
+        for (const result of [deliveryResult, routeResult, driverResult, weekResult])
           if (result.error) throw result.error;
         const entregasCarregadas = deliveryResult.data as Delivery[];
         const rotasCarregadas = routeResult.data as RotaPlanejada[];
@@ -246,6 +262,7 @@ export function OverviewView({
           setReceivers(received);
           setLoadError("");
           setVeiculosAtivos(veiculosLista);
+          setWeek(lastSevenDays((weekResult.data || []) as { created_at: string; status: string }[]));
         }
       } catch (err) {
         console.warn("[OverviewView] Falha ao consultar operação:", err);
@@ -353,54 +370,41 @@ export function OverviewView({
       .filter((r) => !driverFilter || r.motorista_id === driverFilter)
       .map((r) => r.id),
   );
-  const kpis = [
-    ["Entregas hoje", deliveries.length, "Tarefas cadastradas hoje"],
-    [
-      "Concluídas",
-      entregasConcluidas,
-      `${deliveries.length ? Math.round((entregasConcluidas / deliveries.length) * 100) : 0}% do total do dia`,
-    ],
-    [
-      "Em rota agora",
-      entregasEmTransito,
-      `${progress.filter((p) => p.active).length} motoristas em rota`,
-    ],
-    [
-      "Km economizados",
-      `${savedKm.toFixed(1).replace(".", ",")} km`,
-      "pela rota inteligente",
-    ],
-    [
-      "Ocorrências",
-      occurrences,
-      occurrences ? "exigem sua atenção" : "Nenhuma ocorrência registrada",
-    ],
+  const weekTotal = week?.reduce((sum, day) => sum + day.total, 0) ?? 0;
+  const weekMax = Math.max(1, ...(week || []).map((day) => day.total));
+  const showOnboarding = !loading && !loadError && week !== null && weekTotal === 0;
+  const pct = deliveries.length ? Math.round((entregasConcluidas / deliveries.length) * 100) : 0;
+  const activeDrivers = progress.filter((p) => p.active).length;
+  const kpis: { label: string; value: string | number; caption: string; tone?: "danger" | "ok" }[] = [
+    { label: "Entregas hoje", value: deliveries.length, caption: deliveries.length ? "tarefas cadastradas hoje" : "nenhuma tarefa cadastrada hoje" },
+    { label: "Concluídas", value: entregasConcluidas, caption: `${pct}% do total do dia`, tone: pct > 0 ? "ok" : undefined },
+    { label: "Em rota agora", value: entregasEmTransito, caption: activeDrivers === 1 ? "1 motorista em rota" : `${activeDrivers} motoristas em rota` },
+    { label: "Km economizados", value: `${savedKm.toFixed(1).replace(".", ",")} km`, caption: "pela rota inteligente" },
+    { label: "Ocorrências", value: occurrences, caption: occurrences ? "exigem sua atenção" : "nenhuma ocorrência hoje", tone: occurrences ? "danger" : undefined },
   ];
+  const card = "rounded-2xl border border-[#E5E9F0] bg-white";
   return (
-    <div className="space-y-6 text-[#0F1B2D]">
-      <header className="flex flex-wrap justify-between items-center gap-4">
+    <div className="space-y-6 text-navy-800">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-extrabold tracking-tight">
-            Visão geral
-          </h1>
-          <p className="text-sm text-[#516074] mt-1 capitalize">
-            {new Date().toLocaleDateString("pt-BR", {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-            })}{" "}
-            · {refreshing ? "atualizando" : "atualização automática"}
+          <p className="text-[13px] font-semibold text-slate-500">
+            {dataPorExtenso()}
+            <span className="mx-1.5 text-slate-300">·</span>
+            <span className={refreshing ? "text-terracotta-700" : ""}>{refreshing ? "atualizando…" : "atualização automática"}</span>
           </p>
+          <h1 className="mt-1 text-[26px] font-extrabold tracking-tight">
+            {greeting(new Date().getHours())}, {perfil.primeiroNome}
+          </h1>
         </div>
-        <div className="flex items-center gap-3 flex-wrap">
-          <label className="flex items-center gap-2 border border-slate-300 rounded-xl bg-white px-3 py-3">
-            <Search size={18} className="text-slate-500" />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 focus-within:border-terracotta-600 focus-within:ring-2 focus-within:ring-terracotta-500/20">
+            <Search size={16} className="text-slate-400" />
             <input
               aria-label="Buscar entregas"
               placeholder="Buscar cliente, endereço ou pedido"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="outline-none text-sm w-56"
+              className="w-56 bg-transparent text-[13px] outline-none"
             />
           </label>
           <button
@@ -408,105 +412,138 @@ export function OverviewView({
             onClick={() => setRevision((r) => r + 1)}
             aria-label="Atualizar operação"
             disabled={refreshing}
-            className="p-3 rounded-xl border bg-white"
+            className="rounded-lg border border-slate-200 bg-white p-2.5 text-slate-600 hover:bg-slate-50 disabled:opacity-60"
           >
             <RotateCw size={18} className={refreshing ? "animate-spin" : ""} />
           </button>
           <button
+            type="button"
             onClick={onOpenNewDelivery || onGoToOptimizer}
-            className="bg-[#C2410C] text-white rounded-xl px-5 py-3 flex items-center gap-2 font-bold text-sm"
+            className="flex items-center gap-2 rounded-lg bg-terracotta-600 px-4 py-2.5 text-[13px] font-bold text-white shadow-sm hover:bg-terracotta-700"
           >
-            <Plus size={18} />
+            <Plus size={17} />
             Nova entrega
           </button>
         </div>
       </header>
       {loadError && (
-        <p role="alert" className="p-4 rounded-xl bg-red-50 text-red-800">
+        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           {loadError}
         </p>
       )}
-      <div className="grid grid-cols-2 xl:grid-cols-5 xl:divide-x divide-gray-200 bg-white border border-gray-300 rounded-2xl overflow-hidden max-xl:[&>*:nth-child(even)]:border-l max-xl:[&>*:nth-child(n+3)]:border-t max-xl:[&>*]:border-gray-200">
-        {kpis.map(([label, value, caption], i) => (
-          <section key={label} className="p-5">
-            <h2 className="text-sm font-semibold text-[#516074]">{label}</h2>
-            <strong
-              className={`block text-3xl font-extrabold mt-2 ${i === 4 ? "text-red-800" : ""}`}
-            >
-              {loading ? "—" : value}
+
+      {showOnboarding && (
+        <section aria-label="Primeiros passos" className={`${card} p-5`}>
+          <h2 className="text-[15.5px] font-bold">Primeiros passos</h2>
+          <p className="mt-1 text-[13px] text-slate-500">Três passos para colocar a primeira rota na rua.</p>
+          <ol className="mt-4 grid gap-3 md:grid-cols-3">
+            {[
+              { n: 1, icon: Truck, title: "Convide um motorista", text: "Envie o código da empresa para o motorista instalar o app e pedir acesso.", tab: "drivers" as ActiveTab, done: drivers.length > 0 },
+              { n: 2, icon: MapPin, title: "Cadastre os endereços", text: "Salve os condomínios e clientes atendidos com frequência.", tab: "condos" as ActiveTab, done: false },
+              { n: 3, icon: Route, title: "Crie a primeira rota", text: "Adicione as paradas e a rota inteligente organiza a ordem.", tab: "new_route" as ActiveTab, done: false },
+            ].map((step) => (
+              <li key={step.n}>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.(step.tab)}
+                  className="flex h-full w-full items-start gap-3 rounded-xl border border-slate-200 p-4 text-left hover:border-terracotta-300 hover:bg-terracotta-50/40"
+                >
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${step.done ? "bg-emerald-50 text-emerald-700" : "bg-terracotta-50 text-terracotta-700"}`}>
+                    {step.done ? <CheckCircle2 size={18} /> : <step.icon size={18} />}
+                  </span>
+                  <span>
+                    <span className="block text-[13.5px] font-bold">{step.n}. {step.title}</span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">{step.text}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        {kpis.map((kpi, i) => (
+          <section key={kpi.label} className={`${card} p-4 ${i === 4 ? "col-span-2 md:col-span-1" : ""}`}>
+            <h2 className="text-[12.5px] font-semibold text-slate-500">{kpi.label}</h2>
+            <strong className={`mt-2 block text-[28px] font-extrabold leading-none tracking-tight ${kpi.tone === "danger" ? "text-red-700" : ""}`}>
+              {loading ? "—" : kpi.value}
             </strong>
             {i === 1 && (
-              <div className="h-1.5 bg-slate-200 rounded-full mt-2 overflow-hidden">
-                <div
-                  className="h-full bg-green-700"
-                  style={{
-                    width: `${deliveries.length ? (entregasConcluidas / deliveries.length) * 100 : 0}%`,
-                  }}
-                />
+              <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div className="h-full rounded-full bg-emerald-600" style={{ width: `${pct}%` }} />
               </div>
             )}
-            <p
-              className={`text-xs mt-2 ${i === 4 && occurrences ? "text-red-700" : "text-slate-500"}`}
-            >
-              {caption}
+            <p className={`mt-2 text-xs font-medium ${kpi.tone === "danger" ? "text-red-700" : kpi.tone === "ok" ? "text-emerald-700" : "text-slate-500"}`}>
+              {kpi.caption}
             </p>
           </section>
         ))}
       </div>
-      <div className="grid grid-cols-1 xl:grid-cols-[1.62fr_1fr] gap-6">
-        <section className="bg-white border border-gray-300 rounded-2xl p-5">
-          <div className="flex flex-wrap items-center gap-2 mb-4">
-            <h2 className="font-extrabold text-lg">
-              Rotas em tempo real
-            </h2>
-            <MapStyleSelector
-              value={estiloMapa}
-              onChange={setEstiloMapa}
-              className="mr-auto"
-            />
-            <button
-              onClick={() => setDriverFilter("")}
-              aria-pressed={!driverFilter}
-              className={`px-3 py-2 text-xs rounded-full border font-bold ${!driverFilter ? "bg-[#0F1B2D] text-white" : ""}`}
-            >
-              Todos
-            </button>
-            {drivers.map((d) => (
-              <button
-                key={d.id}
-                onClick={() => setDriverFilter(d.id)}
-                aria-pressed={driverFilter === d.id}
-                className={`text-xs rounded-full border px-3 py-2 font-bold ${driverFilter === d.id ? "bg-[#0F1B2D] text-white" : ""}`}
-              >
-                {d.nome.split(" ")[0]}
-              </button>
-            ))}
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.62fr_1fr]">
+        <section className={`${card} p-5`}>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <h2 className="text-[15.5px] font-bold">Rotas em tempo real</h2>
+            {activeDrivers > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {activeDrivers === 1 ? "1 motorista em rota" : `${activeDrivers} motoristas em rota`}
+              </span>
+            )}
+            <MapStyleSelector value={estiloMapa} onChange={setEstiloMapa} className="ml-auto" />
           </div>
-          <RouteMap
-            estiloMapa={estiloMapa}
-            showStartPoint={false}
-            routeOrigins={Object.fromEntries(
-              rotasPlanejadas.map((r) => [
-                r.id,
-                r.configuracao_navegacao || {},
-              ]),
-            )}
-            pontoPartida={pontoPartida}
-            paradas={paradasMapa.filter(
-              (p) => !driverFilter || (p.rotaId && routeIds.has(p.rotaId)),
-            )}
-            veiculosAtivos={veiculosAtivos.filter(
-              (v) => !driverFilter || v.id === driverFilter,
-            )}
-            otimizado
-          />
-          <p className="text-xs text-slate-500 mt-4">
-            ● Azul: pendente · ● Verde: concluída · ● Vermelho: falha
-          </p>
-          <p className="text-xs text-slate-500 mt-2">
-            Veículos: GPS recebido nos últimos 5 minutos.{" "}
-            {totalKmHoje > 0 ? `${totalKmHoje.toFixed(1)} km planejados.` : ""}
-          </p>
+          {drivers.length > 1 && (
+            <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por motorista">
+              <button
+                type="button"
+                onClick={() => setDriverFilter("")}
+                aria-pressed={!driverFilter}
+                className={`rounded-full border px-3 py-1.5 text-xs font-bold ${!driverFilter ? "border-navy-800 bg-navy-800 text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
+              >
+                Todos
+              </button>
+              {drivers.map((d) => (
+                <button
+                  type="button"
+                  key={d.id}
+                  onClick={() => setDriverFilter(d.id)}
+                  aria-pressed={driverFilter === d.id}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-bold ${driverFilter === d.id ? "border-navy-800 bg-navy-800 text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
+                >
+                  {d.nome.split(" ")[0]}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="overflow-hidden rounded-xl">
+            <RouteMap
+              estiloMapa={estiloMapa}
+              showStartPoint={false}
+              routeOrigins={Object.fromEntries(
+                rotasPlanejadas.map((r) => [
+                  r.id,
+                  r.configuracao_navegacao || {},
+                ]),
+              )}
+              pontoPartida={pontoPartida}
+              paradas={paradasMapa.filter(
+                (p) => !driverFilter || (p.rotaId && routeIds.has(p.rotaId)),
+              )}
+              veiculosAtivos={veiculosAtivos.filter(
+                (v) => !driverFilter || v.id === driverFilter,
+              )}
+              otimizado
+            />
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-slate-600">
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-blue-700" />Pendente</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-green-700" />Concluída</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-red-600" />Ocorrência</span>
+            <span className="font-medium text-slate-400 sm:ml-auto">
+              Veículos com GPS dos últimos 5 minutos{totalKmHoje > 0 ? ` · ${totalKmHoje.toFixed(1).replace(".", ",")} km planejados` : ""}
+            </span>
+          </div>
         </section>
         <DriversPanel
           rows={progress.filter(
@@ -515,36 +552,64 @@ export function OverviewView({
           onAssign={onOpenNewDelivery || onGoToOptimizer}
         />
       </div>
-      <section className="bg-white border border-gray-300 rounded-2xl p-5">
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          <h2 className="text-lg font-extrabold mr-auto">Entregas de hoje</h2>
-          {["Todas", "Em rota", "Entregue", "Ocorrência"].map((status) => (
-            <button
-              key={status}
-              onClick={() => setStatusFilter(status)}
-              aria-pressed={status === statusFilter}
-              className={`px-3 py-2 rounded-full border font-bold text-xs ${status === statusFilter ? "bg-[#0F1B2D] text-white" : ""}`}
-            >
-              {status}{" "}
-              {status === "Todas"
-                ? deliveries.length
-                : deliveries.filter((d) => deliveryStatus(d.status) === status)
-                    .length}
-            </button>
-          ))}
-        </div>
-        {loading ? (
-          <p className="p-12 text-center text-slate-500">
-            Carregando dados da empresa…
-          </p>
-        ) : (
-          <TodayDeliveriesTable
-            rows={filtered}
-            drivers={Object.fromEntries(drivers.map((d) => [d.id, d.nome]))}
-            receivers={receivers}
-          />
-        )}
-      </section>
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_1.62fr]">
+        <section className={`${card} p-5`}>
+          <div className="mb-4 flex items-baseline justify-between gap-3">
+            <h2 className="text-[15.5px] font-bold">Últimos 7 dias</h2>
+            <span className="text-xs font-semibold text-slate-500">{week ? `${weekTotal} ${weekTotal === 1 ? "tarefa" : "tarefas"}` : "—"}</span>
+          </div>
+          <div className="flex h-44 items-end gap-2.5" role="img" aria-label={week ? `Tarefas por dia: ${week.map((d) => `${d.label} ${d.total}`).join(", ")}` : "Carregando"}>
+            {(week || []).map((day) => (
+              <div key={day.key} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+                <span className="text-[11px] font-bold text-slate-600">{day.total}</span>
+                <div
+                  className={`w-full max-w-9 rounded-t-md rounded-b-sm ${day.isToday ? "bg-terracotta-600" : "bg-slate-200"}`}
+                  style={{ height: `${Math.max(2, (day.total / weekMax) * 100)}%` }}
+                  title={`${day.delivered} entregues de ${day.total}`}
+                />
+                <span className={`text-[11.5px] ${day.isToday ? "font-bold text-navy-800" : "text-slate-500"}`}>{day.label}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className={`${card} overflow-hidden`}>
+          <div className="flex flex-wrap items-center gap-2 p-5 pb-4">
+            <h2 className="mr-auto text-[15.5px] font-bold">Entregas de hoje</h2>
+            {["Todas", "Em rota", "Entregue", "Ocorrência"].map((status) => (
+              <button
+                type="button"
+                key={status}
+                onClick={() => setStatusFilter(status)}
+                aria-pressed={status === statusFilter}
+                className={`rounded-full border px-3 py-1.5 text-xs font-bold ${status === statusFilter ? "border-navy-800 bg-navy-800 text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
+              >
+                {status === "Em rota" ? "Em trânsito" : status}{" "}
+                <span className={status === statusFilter ? "text-white/70" : "text-slate-400"}>
+                  {status === "Todas"
+                    ? deliveries.length
+                    : deliveries.filter((d) => deliveryStatus(d.status) === status).length}
+                </span>
+              </button>
+            ))}
+            {onNavigate && (
+              <button type="button" onClick={() => onNavigate("deliveries")} className="ml-1 text-[13px] font-bold text-terracotta-700 hover:text-terracotta-800">
+                Ver todas
+              </button>
+            )}
+          </div>
+          {loading ? (
+            <p className="p-12 text-center text-sm text-slate-500">Carregando dados da empresa…</p>
+          ) : (
+            <TodayDeliveriesTable
+              rows={filtered}
+              drivers={Object.fromEntries(drivers.map((d) => [d.id, d.nome]))}
+              receivers={receivers}
+            />
+          )}
+        </section>
+      </div>
     </div>
   );
 }
