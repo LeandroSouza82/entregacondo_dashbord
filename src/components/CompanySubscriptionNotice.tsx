@@ -100,28 +100,40 @@ export function CompanySubscriptionNotice() {
   const authorized = subscription.checkout_estado === 'authorized';
   const paused = subscription.checkout_estado === 'paused';
   const canSubscribe = !paid && !suspended && !authorized && !paused;
-  return <section id="assinatura" aria-label="Assinatura da empresa" className="border-b border-amber-200 bg-amber-50 px-4 py-4 text-sm text-slate-800 sm:px-8">
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <div className="max-w-3xl">
-        <p className="font-semibold">{trial ? `Teste grátis: ${subscription.dias_restantes} dias restantes` : paid ? 'Assinatura ativa' : suspended ? 'Assinatura suspensa' : 'Seu período de acesso terminou'}</p>
-        <p className="mt-1">Plano de R$ 149,90/mês por empresa · até 3 motoristas ativos e 1.000 atendimentos por mês.</p>
-        {trial && <p className="mt-2">Seu teste vai até {dateTime(subscription.teste_fim)} (horário de Brasília). Você pode assinar agora: mantém os dias grátis e a primeira mensalidade fica prevista para o fim do teste. Depois, a cobrança é mensal pelo Mercado Pago.</p>}
-        {authorized && <p className="mt-2 font-medium">Contratação confirmada no Mercado Pago.{trial ? ` Primeira cobrança prevista para ${dateTime(subscription.cobranca_inicio || subscription.teste_fim)}.` : ' Aguardando confirmação da mensalidade para liberar o período pago.'}</p>}
-        {subscription.checkout_pendente && !authorized && <p className="mt-2">Contratação iniciada, ainda pendente. Continue no Mercado Pago para confirmar o meio de pagamento.</p>}
-        {paid && <p className="mt-2">Acesso pago até {dateTime(subscription.pago_ate)}. A continuidade depende da confirmação das próximas mensalidades.</p>}
-        {paused && <p className="mt-2">A recorrência está pausada no Mercado Pago. Confira e regularize a assinatura por lá.</p>}
-        {subscription.checkout_estado === 'cancelled' && <p className="mt-2">A recorrência foi cancelada. Você pode contratar novamente quando não houver período pago ativo.</p>}
-        {!subscription.operacional && <p className="mt-2">Seus dados continuam disponíveis para consulta. Novas operações e conclusões de atendimentos ficam bloqueadas até a confirmação do pagamento.{suspended ? ' Consulte o suporte para regularizar a suspensão.' : ''}</p>}
-        {trial && !authorized && <p className="mt-1 text-xs">Sem contratação, não há cobrança automática ao fim do teste. Após vencer, ficam disponíveis as consultas; operar exige pagamento confirmado.</p>}
-        <p className="mt-1 text-xs">Uso neste mês: {subscription.atendimentos_mes ?? 0} de {subscription.limite_atendimentos ?? 1000} atendimentos.</p>
+  const tone = !subscription.operacional || suspended ? 'border-red-200 bg-red-50' : 'border-[#E5E9F0] bg-white';
+  return <section id="assinatura" aria-label="Assinatura da empresa" className={`border-b px-4 py-3 text-sm text-slate-700 sm:px-8 ${tone}`}>
+    <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-3">
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${paid ? 'bg-emerald-50 text-emerald-800' : trial ? 'bg-terracotta-50 text-terracotta-800' : 'bg-red-100 text-red-800'}`}>
+            {trial ? `Teste grátis: ${subscription.dias_restantes} dias restantes` : paid ? 'Assinatura ativa' : suspended ? 'Assinatura suspensa' : 'Seu período de acesso terminou'}
+          </span>
+          <span className="text-[13px] text-slate-600">Plano de R$ 149,90/mês por empresa · até 3 motoristas ativos e 1.000 atendimentos por mês.</span>
+        </p>
+        {authorized && <p className="mt-1.5 text-[13px] font-semibold text-navy-800">Contratação confirmada no Mercado Pago.{trial ? ` Primeira cobrança prevista para ${dateTime(subscription.cobranca_inicio || subscription.teste_fim)}.` : ' Aguardando confirmação da mensalidade para liberar o período pago.'}</p>}
+        {subscription.checkout_pendente && !authorized && <p className="mt-1.5 text-[13px]">Contratação iniciada, ainda pendente. Continue no Mercado Pago para confirmar o meio de pagamento.</p>}
+        {!subscription.operacional && <p className="mt-1.5 text-[13px] font-semibold text-red-800">Seus dados continuam disponíveis para consulta. Novas operações e conclusões de atendimentos ficam bloqueadas até a confirmação do pagamento.{suspended ? ' Consulte o suporte para regularizar a suspensão.' : ''}</p>}
+        <details className="group mt-1">
+          <summary className="cursor-pointer list-none text-xs font-bold text-terracotta-700 hover:text-terracotta-800 [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">Ver detalhes do plano</span><span className="hidden group-open:inline">Ocultar detalhes</span>
+          </summary>
+          <div className="mt-2 max-w-3xl space-y-1.5 text-[13px] leading-relaxed text-slate-600">
+            {trial && <p>Seu teste vai até {dateTime(subscription.teste_fim)} (horário de Brasília). Você pode assinar agora: mantém os dias grátis e a primeira mensalidade fica prevista para o fim do teste. Depois, a cobrança é mensal pelo Mercado Pago.</p>}
+            {paid && <p>Acesso pago até {dateTime(subscription.pago_ate)}. A continuidade depende da confirmação das próximas mensalidades.</p>}
+            {paused && <p>A recorrência está pausada no Mercado Pago. Confira e regularize a assinatura por lá.</p>}
+            {subscription.checkout_estado === 'cancelled' && <p>A recorrência foi cancelada. Você pode contratar novamente quando não houver período pago ativo.</p>}
+            {trial && !authorized && <p className="text-xs">Sem contratação, não há cobrança automática ao fim do teste. Após vencer, ficam disponíveis as consultas; operar exige pagamento confirmado.</p>}
+            <p className="text-xs">Uso neste mês: {subscription.atendimentos_mes ?? 0} de {subscription.limite_atendimentos ?? 1000} atendimentos.</p>
+          </div>
+        </details>
       </div>
       <div className="flex flex-wrap gap-2">
-        {canSubscribe && <button onClick={() => void billingAction(false)} disabled={busy || !companyId} className="min-h-11 rounded-xl bg-orange-700 px-4 py-2 font-semibold text-white disabled:opacity-50">{busy ? 'Aguarde…' : subscription.checkout_pendente ? 'Continuar contratação · R$ 149,90/mês' : 'Assinar por R$ 149,90/mês'}</button>}
-        {(returned || authorized || subscription.checkout_pendente || paid || paused) && <button onClick={() => void billingAction(true)} disabled={busy || !companyId} className="min-h-11 rounded-xl border border-slate-400 bg-white px-4 py-2 font-semibold disabled:opacity-50">{busy ? 'Conferindo…' : 'Conferir no Mercado Pago'}</button>}
+        {canSubscribe && <button onClick={() => void billingAction(false)} disabled={busy || !companyId} className="min-h-10 rounded-lg bg-terracotta-600 px-4 py-2 text-[13px] font-bold text-white shadow-sm hover:bg-terracotta-700 disabled:opacity-50">{busy ? 'Aguarde…' : subscription.checkout_pendente ? 'Continuar contratação · R$ 149,90/mês' : 'Assinar por R$ 149,90/mês'}</button>}
+        {(returned || authorized || subscription.checkout_pendente || paid || paused) && <button onClick={() => void billingAction(true)} disabled={busy || !companyId} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 py-2 text-[13px] font-bold disabled:opacity-50">{busy ? 'Conferindo…' : 'Conferir no Mercado Pago'}</button>}
       </div>
     </div>
-    {returned && <p className="mt-3">Você voltou do Mercado Pago. Confira a situação acima; voltar a esta página não confirma a contratação nem o pagamento.</p>}
-    {message && <p role="status" className="mt-2">{message}</p>}
-    {error && <p role="alert" className="mt-2 text-red-700">{error}</p>}
+    {returned && <p className="mx-auto mt-2 max-w-[1400px] text-[13px]">Você voltou do Mercado Pago. Confira a situação acima; voltar a esta página não confirma a contratação nem o pagamento.</p>}
+    {message && <p role="status" className="mx-auto mt-2 max-w-[1400px] text-[13px] font-semibold text-emerald-800">{message}</p>}
+    {error && <p role="alert" className="mx-auto mt-2 max-w-[1400px] text-[13px] text-red-700">{error}</p>}
   </section>;
 }

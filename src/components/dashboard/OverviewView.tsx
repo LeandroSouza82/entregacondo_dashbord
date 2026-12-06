@@ -481,7 +481,7 @@ export function OverviewView({
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.62fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1.62fr_1fr]">
         <section className={`${card} p-5`}>
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <h2 className="text-[15.5px] font-bold">Rotas em tempo real</h2>
@@ -545,21 +545,19 @@ export function OverviewView({
             </span>
           </div>
         </section>
+        <div className="flex flex-col gap-5">
         <DriversPanel
           rows={progress.filter(
             (p) => !driverFilter || p.driver.id === driverFilter,
           )}
           onAssign={onOpenNewDelivery || onGoToOptimizer}
         />
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_1.62fr]">
         <section className={`${card} p-5`}>
           <div className="mb-4 flex items-baseline justify-between gap-3">
             <h2 className="text-[15.5px] font-bold">Últimos 7 dias</h2>
             <span className="text-xs font-semibold text-slate-500">{week ? `${weekTotal} ${weekTotal === 1 ? "tarefa" : "tarefas"}` : "—"}</span>
           </div>
-          <div className="flex h-44 items-end gap-2.5" role="img" aria-label={week ? `Tarefas por dia: ${week.map((d) => `${d.label} ${d.total}`).join(", ")}` : "Carregando"}>
+          <div className="flex h-36 items-end gap-2.5" role="img" aria-label={week ? `Tarefas por dia: ${week.map((d) => `${d.label} ${d.total}`).join(", ")}` : "Carregando"}>
             {(week || []).map((day) => (
               <div key={day.key} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
                 <span className="text-[11px] font-bold text-slate-600">{day.total}</span>
@@ -573,8 +571,10 @@ export function OverviewView({
             ))}
           </div>
         </section>
+        </div>
+      </div>
 
-        <section className={`${card} overflow-hidden`}>
+      <section className={`${card} overflow-hidden`}>
           <div className="flex flex-wrap items-center gap-2 p-5 pb-4">
             <h2 className="mr-auto text-[15.5px] font-bold">Entregas de hoje</h2>
             {["Todas", "Em rota", "Entregue", "Ocorrência"].map((status) => (
@@ -608,8 +608,7 @@ export function OverviewView({
               receivers={receivers}
             />
           )}
-        </section>
-      </div>
+      </section>
     </div>
   );
 }

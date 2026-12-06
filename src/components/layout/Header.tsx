@@ -55,7 +55,7 @@ export const Header: React.FC<HeaderProps> = ({
       </nav>
 
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
-        <span className="hidden text-[13px] font-medium text-slate-500 xl:inline">{dataPorExtenso()}</span>
+        {activeTab !== 'overview' && <span className="hidden text-[13px] font-medium text-slate-500 xl:inline">{dataPorExtenso()}</span>}
 
         {showActions && onOpenOptimizer && (
           <button
