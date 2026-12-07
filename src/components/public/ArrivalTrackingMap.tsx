@@ -1,9 +1,10 @@
 import Map, { Marker, NavigationControl, type MapRef } from 'react-map-gl/mapbox';
 import { useCallback, useEffect, useRef } from 'react';
 import type { TrackingPoint } from './arrivalTracking';
+import { DriverPin, DestinationPin } from './TrackingMarkers';
 import 'mapbox-gl/dist/mapbox-gl.css';
 
-export default function ArrivalTrackingMap({destination, position}: {destination: TrackingPoint; position?: TrackingPoint | null}) {
+export default function ArrivalTrackingMap({destination, position, vehicleType, stale}: {destination: TrackingPoint; position?: TrackingPoint | null; vehicleType?: string | null; stale?: boolean}) {
   const ref = useRef<MapRef>(null);
   const token = import.meta.env.VITE_MAPBOX_TOKEN || '';
   const fit = useCallback(() => {
@@ -14,8 +15,8 @@ export default function ArrivalTrackingMap({destination, position}: {destination
   useEffect(() => fit(), [fit]);
   if (!token) return <div role="status" className="p-6 bg-slate-100">Mapa indisponível. Consulte a previsão e a última atualização abaixo.</div>;
   return <Map ref={ref} mapboxAccessToken={token} mapStyle="mapbox://styles/mapbox/streets-v12" initialViewState={{longitude: destination.longitude, latitude: destination.latitude, zoom: 13}} onLoad={fit} style={{width: '100%', height: 340}}>
-    <Marker longitude={destination.longitude} latitude={destination.latitude}><span aria-label="Seu atendimento" className="rounded-full bg-blue-700 px-3 py-2 text-white shadow">Destino</span></Marker>
-    {position ? <Marker longitude={position.longitude} latitude={position.latitude}><span aria-label="Motorista" className="rounded-full border-2 border-white bg-orange-700 px-3 py-2 text-white shadow">Motorista</span></Marker> : null}
+    <Marker longitude={destination.longitude} latitude={destination.latitude} anchor="bottom"><DestinationPin /></Marker>
+    {position ? <Marker longitude={position.longitude} latitude={position.latitude} anchor="center" style={{zIndex: 2}}><DriverPin tipo={vehicleType} desatualizado={stale} /></Marker> : null}
     <NavigationControl showCompass={false} />
   </Map>;
 }

@@ -19,7 +19,7 @@ export const VehicleMapMarker: React.FC<VehicleMapMarkerProps> = ({
   const isEmRota = status === 'em_rota';
   const primeiroNome = (nome || 'Motorista').split(' ')[0];
   const rotuloTipo =
-    veiculo_tipo === 'caminhao' ? 'VUC' : veiculo_tipo === 'carro' ? 'CAR' : 'MOTO';
+    veiculo_tipo === 'caminhao' ? 'VUC' : veiculo_tipo === 'carro' ? 'CARRO' : 'MOTO';
 
   return (
     <Marker
