@@ -1,5 +1,5 @@
 // Cálculo pelas ruas usando o OpenRouteService (plano gratuito, sem cartão).
-// - Só gestores aprovados podem chamar.
+// - Só membros aprovados (gestão ou motorista) podem chamar.
 // - Cada chamada reserva 1 unidade da cota diária no banco ANTES de ir ao ORS.
 // - Cota esgotada, ORS fora do ar ou chave ausente => {disponivel:false} e o
 //   painel usa a estimativa em linha reta. Nunca há cobrança.
@@ -7,7 +7,7 @@ export type Ponto = [number, number]; // [longitude, latitude]
 export type Servico = 'matriz' | 'trajeto';
 export interface Dependencias {
   orsKey: string;
-  gestorAprovado: (jwt: string) => Promise<boolean>;
+  membroAprovado: (jwt: string) => Promise<boolean>;
   reservarCota: (servico: Servico) => Promise<boolean>;
   fetch: typeof fetch;
   origens: string[];
@@ -15,7 +15,7 @@ export interface Dependencias {
 // api.openrouteservice.org foi descontinuado em favor de api.heigit.org/openrouteservice
 const ORS = 'https://api.heigit.org/openrouteservice';
 const MAX_TRAJETO = 50;  // ORS: até 50 pontos por trajeto
-const MAX_MATRIZ = 100;  // ORS: origens x destinos <= 3500 por chamada
+const MAX_MATRIZ = 101;  // motorista + 100 paradas; ORS: origens x destinos <= 3500 por chamada
 
 function resposta(status: number, corpo: object, origem: string) {
   return new Response(JSON.stringify(corpo), {status, headers: {
@@ -73,7 +73,7 @@ export function criarHandler(deps: Dependencias) {
     const tipo = corpo?.tipo;
     const pontos = pontosValidos(corpo?.pontos, tipo === 'trajeto' ? MAX_TRAJETO : MAX_MATRIZ);
     if ((tipo !== 'matriz' && tipo !== 'trajeto') || !pontos) return resposta(400, {erro: 'Pedido inválido.'}, o);
-    try { if (!await deps.gestorAprovado(jwt)) return resposta(403, {erro: 'Acesso restrito à gestão.'}, o); }
+    try { if (!await deps.membroAprovado(jwt)) return resposta(403, {erro: 'Acesso restrito a membros aprovados.'}, o); }
     catch { return resposta(401, {erro: 'Sessão inválida.'}, o); }
     if (!deps.orsKey) return resposta(200, {disponivel: false, motivo: 'nao_configurado'}, o);
     // Cada chamada ao ORS reserva 1 unidade ANTES de sair; sem reserva, não chama.
