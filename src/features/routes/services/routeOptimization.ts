@@ -100,53 +100,25 @@ export function salvarPontoPartidaPadrao(ponto: PontoPartidaItem): void {
  */
 export async function geocodificarEndereco(
   endereco: string,
-  googleKey?: string
+  _googleKey?: string
 ): Promise<{ nome: string; endereco: string; coordenadas: PontoCoordenada } | null> {
   if (!endereco || !endereco.trim()) return null;
 
-  const key = googleKey || '';
-  if (key) {
-    try {
-      const res = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Goog-Api-Key': key,
-        },
-        body: JSON.stringify({
-          input: endereco,
-          includedRegionCodes: ['br'],
-          languageCode: 'pt-BR',
-          locationRestriction: {
-            circle: {
-              center: { latitude: -27.5954, longitude: -48.5480 },
-              radius: 50000.0,
-            },
-          },
-        }),
-      });
-      const data = await res.json();
-      const first = data.suggestions?.[0]?.placePrediction;
-      if (first?.placeId) {
-        const detRes = await fetch(
-          `https://places.googleapis.com/v1/places/${first.placeId}?fields=displayName,formattedAddress,location&key=${key}`
-        );
-        const detData = await detRes.json();
-        if (detRes.ok && coordenadasValidas({ lat: detData.location?.latitude, lng: detData.location?.longitude }) &&
-            resultadoEnderecoCompativel(endereco, detData.formattedAddress || '')) {
-          return {
-            nome: detData.displayName?.text || first.text?.text || endereco,
-            endereco: detData.formattedAddress || first.text?.text || endereco,
-            coordenadas: {
-              lat: detData.location.latitude,
-              lng: detData.location.longitude,
-            },
-          };
-        }
-      }
-    } catch (e) {
-      console.warn('[routeOptimization] Falha ao geocodificar via Google:', e);
+  // Google Places pelo servidor (a chave não vem para o navegador).
+  try {
+    const { googleSugestoes, googleDetalhes } = await import('../../../lib/googlePlaces');
+    const primeira = (await googleSugestoes(endereco))?.[0];
+    const lugar = primeira ? await googleDetalhes(primeira.placeId) : null;
+    if (lugar && coordenadasValidas({ lat: lugar.lat, lng: lugar.lng }) &&
+        resultadoEnderecoCompativel(endereco, lugar.endereco || '')) {
+      return {
+        nome: lugar.nome || primeira!.mainText || endereco,
+        endereco: lugar.endereco || primeira!.fullText || endereco,
+        coordenadas: { lat: lugar.lat, lng: lugar.lng },
+      };
     }
+  } catch (e) {
+    console.warn('[routeOptimization] Falha ao geocodificar via Google:', e);
   }
 
   // Fallback suave Nominatim para Grande Florianópolis
