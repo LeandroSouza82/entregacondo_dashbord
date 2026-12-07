@@ -12,6 +12,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { RouteMap } from './RouteMap';
 import { PlacesAutocompleteInput } from './PlacesAutocompleteInput';
 import { ClienteCondominioSearchInput } from './ClienteCondominioSearchInput';
+import { SavedContactsPicker, formatarTelefone } from './SavedContactsPicker';
 import type { ClienteEnderecoItem } from '../../features/routes/types/clienteEndereco';
 import { salvarClienteEndereco } from '../../features/routes/services/salvarClienteEndereco';
 import { ObterIconeVeiculo } from '../../assets/icons/vehicles/VehicleIcons';
@@ -178,6 +179,8 @@ export const NewRouteView: React.FC = () => {
   const [erroValidacao, setErroValidacao] = useState<string | null>(null);
   const [nomeCliente, setNomeCliente] = useState<string>('');
   const [whatsappCliente, setWhatsappCliente] = useState<string>('');
+  const [clienteSelecionadoId, setClienteSelecionadoId] = useState<string | null>(null);
+  const [funcaoContato, setFuncaoContato] = useState<string>('');
   const [enderecoTexto, setEnderecoTexto] = useState<string>('');
   const [coordenadasSelecionadas, setCoordenadasSelecionadas] = useState<PontoCoordenada | null>(null);
   const [pontoPreview, setPontoPreview] = useState<{ nome: string; coordenadas: PontoCoordenada } | null>(null);
@@ -531,7 +534,9 @@ export const NewRouteView: React.FC = () => {
   // Callback inteligente: ao selecionar um cliente/condomínio da base salva (0 chamadas de API)
   const handleSelectClienteCondominio = useCallback((item: ClienteEnderecoItem) => {
     setNomeCliente(item.nome_identificador);
-    setWhatsappCliente(item.whatsapp_cliente || '');
+    setClienteSelecionadoId(item.id);
+    setFuncaoContato('');
+    setWhatsappCliente(item.whatsapp_cliente ? formatarTelefone(item.whatsapp_cliente) : '');
     setEnderecoTexto(item.endereco_completo);
     setObservacaoTexto(legacyAddressNotes(item.observacoes_acesso, item.destinatario_padrao));
     const coords: PontoCoordenada = {
@@ -555,6 +560,8 @@ export const NewRouteView: React.FC = () => {
     coordenadas: PontoCoordenada;
   }) => {
     setNomeCliente(dados.nome);
+    setClienteSelecionadoId(null);
+    setFuncaoContato('');
     setWhatsappCliente('');
     setEnderecoTexto(dados.endereco);
     setCoordenadasSelecionadas(dados.coordenadas);
@@ -672,13 +679,19 @@ export const NewRouteView: React.FC = () => {
         const saved = await salvarClienteEndereco({
           empresa_id: empresaId,
           nome_identificador: nomeFinal,
-          whatsapp_cliente: normalizedPhone,
+          // Sem número digitado: mantém o que já estava salvo para este cliente.
+          whatsapp_cliente: normalizedPhone || undefined,
           endereco_completo: enderecoTexto.trim(),
           coordenadas: coords,
           observacoes_acesso: observacaoTexto.trim() || undefined,
         });
         if (saved?.id) {
           nova.clienteEnderecoId = saved.id;
+          // Guarda o número na agenda deste cliente (com a função, se marcada).
+          if (normalizedPhone) {
+            void supabase.rpc('salvar_contato_cliente', {p_cliente_endereco_id: saved.id, p_telefone: normalizedPhone, p_funcao: funcaoContato || null})
+              .then(({error}) => { if (error) console.warn('Contato não salvo:', error.message); });
+          }
         }
       } catch (e) {
         console.warn('Persistência opcional no Supabase falhou (mantendo parada na rota):', e);
@@ -689,6 +702,8 @@ export const NewRouteView: React.FC = () => {
     despachoKey.current = crypto.randomUUID();
     setNomeCliente('');
     setWhatsappCliente('');
+    setClienteSelecionadoId(null);
+    setFuncaoContato('');
     setEnderecoTexto('');
     setObservacaoTexto('');
     setTipoTarefa('entrega');
@@ -1111,7 +1126,7 @@ export const NewRouteView: React.FC = () => {
                 <ClienteCondominioSearchInput
                   inputRef={clienteInputRef}
                   value={nomeCliente}
-                  onChange={setNomeCliente}
+                  onChange={(v) => { setNomeCliente(v); setClienteSelecionadoId(null); }}
                   onSelectClienteEndereco={handleSelectClienteCondominio}
                   onSelectGooglePlace={handleSelectGooglePlace}
                   placeholder="Ex: Condomínio Jardim América ou Maria Fernanda"
@@ -1129,9 +1144,16 @@ export const NewRouteView: React.FC = () => {
                   autoComplete="off"
                   spellCheck={false}
                   value={whatsappCliente}
-                  onChange={(e) => setWhatsappCliente(e.target.value)}
+                  onChange={(e) => { setWhatsappCliente(e.target.value); setFuncaoContato(''); }}
                   placeholder="Ex: (48) 99999-9999"
                   className="h-11 border border-[#CBD5E1] rounded-[10px] px-3 text-sm text-[#0F1B2D] bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20 focus:border-[#1D4ED8]"
+                />
+                <SavedContactsPicker
+                  clienteEnderecoId={clienteSelecionadoId}
+                  telefoneAtual={whatsappCliente}
+                  onEscolher={(c) => { setWhatsappCliente(formatarTelefone(c.telefone)); setFuncaoContato(c.funcao || ''); }}
+                  funcao={funcaoContato}
+                  onFuncao={setFuncaoContato}
                 />
               </label>
 
