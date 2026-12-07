@@ -12,7 +12,8 @@ export interface Dependencias {
   fetch: typeof fetch;
   origens: string[];
 }
-const ORS = 'https://api.openrouteservice.org';
+// api.openrouteservice.org foi descontinuado em favor de api.heigit.org/openrouteservice
+const ORS = 'https://api.heigit.org/openrouteservice';
 const MAX_TRAJETO = 50;  // ORS: até 50 pontos por trajeto
 const MAX_MATRIZ = 100;  // ORS: origens x destinos <= 3500 por chamada
 
