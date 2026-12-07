@@ -200,6 +200,12 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['motoristas']['Insert']>
         Relationships: []
       }
+      clientes_contatos: {
+        Row: { id: string; empresa_id: string; cliente_endereco_id: string; telefone: string; funcao: string | null; nome: string | null; vezes_usado: number; ultimo_uso_em: string; created_at: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       clientes_enderecos: {
         Row: {
           id: string
@@ -531,6 +537,8 @@ export interface Database {
       enviar_pedidos_motorista: {Args: {p_dados:Json};Returns:Json}
 
       salvar_cliente_endereco: { Args: { p_dados: Json }; Returns: Json }
+      salvar_contato_cliente: { Args: { p_cliente_endereco_id: string; p_telefone: string; p_funcao?: string | null; p_nome?: string | null }; Returns: Json }
+      remover_contato_cliente: { Args: { p_id: string }; Returns: Json }
       excluir_cliente_endereco: { Args: { p_id: string }; Returns: Json }
       obter_comprovante_publico: { Args: { p_entrega_id: string }; Returns: Json }
 

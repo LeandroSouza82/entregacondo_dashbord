@@ -49,6 +49,8 @@ try {
    await db.query(read('supabase/tests/invite_rate_limit_tests.sql'));
    await db.query(read('supabase/tests/free_road_quota_tests.sql'));
    await db.query(read('supabase/tests/company_start_point_tests.sql'));
+   await db.query(read('supabase/tests/clientes_contatos_tests.sql'));
+   console.log(name+': contatos dos clientes salvos por empresa.');
    console.log(name+': sede da empresa gravada só pela gestão.');
    console.log(name+': cota diária de rotas gratuitas bloqueia no limite.');
    console.log(name+': convites limitam tentativas por pessoa e por IP.');
