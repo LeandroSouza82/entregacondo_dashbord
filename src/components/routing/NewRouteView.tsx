@@ -57,6 +57,7 @@ import {
   geocodificarEndereco,
   otimizarSequenciaERota,
   distanciaPorMatriz,
+  DEFAULT_START_POINT,
   formatarTempoMinutos,
   type PontoPartidaItem,
   type MetricasRota,
@@ -393,16 +394,22 @@ export const NewRouteView: React.FC = () => {
       (coordsFinais.lat === -27.5954 && coordsFinais.lng === -48.5480 && !textoDigitado.toLowerCase().includes('centro'));
 
     if (precisaGeocodificar) {
+      let geo: Awaited<ReturnType<typeof geocodificarEndereco>> = null;
       try {
-        const geo = await geocodificarEndereco(textoDigitado);
-        if (geo && geo.coordenadas) {
-          coordsFinais = geo.coordenadas;
-          nomeFinal = geo.nome || textoDigitado.split(',')[0].trim();
-          enderecoFinal = geo.endereco || textoDigitado;
-        }
+        geo = await geocodificarEndereco(textoDigitado, import.meta.env.VITE_GOOGLE_PLACES_KEY || '');
       } catch (err) {
         console.warn('Falha na geocodificação ao fixar:', err);
       }
+      // Sem coordenadas confiáveis NÃO grava: antes ficava o texto novo com as
+      // coordenadas antigas (Centro de Florianópolis) e a rota saía do lugar errado.
+      if (!geo?.coordenadas) {
+        setMensagemErro('Não encontrei esse endereço no mapa. Escolha uma das sugestões da lista ou confira número e bairro.');
+        setTimeout(() => setMensagemErro(null), 5000);
+        return;
+      }
+      coordsFinais = geo.coordenadas;
+      nomeFinal = geo.nome || textoDigitado.split(',')[0].trim();
+      enderecoFinal = geo.endereco || textoDigitado;
     }
 
     const pontoAtualizado: PontoPartidaItem = {
@@ -423,15 +430,19 @@ export const NewRouteView: React.FC = () => {
     setMensagemSucesso(`Sede e ponto de partida "${pontoAtualizado.nome}" fixado com sucesso!`);
     setTimeout(() => setMensagemSucesso(null), 4000);
 
-    // 3. Atualização em segundo plano na empresa se aplicável
+    // 3. Grava a sede na empresa (vale para todos os aparelhos e navegadores)
     if (empresaId) {
-      void hasActiveSupabaseSession().then(has => { if (has) void supabase.from('empresas').update({ cidade: enderecoFinal.split(',').pop()?.trim() || 'Palhoça' }).eq('id', empresaId); });
-      if (false) void supabase
-        .from('empresas')
-        .update({
-          cidade: enderecoFinal.split(',').pop()?.trim() || 'Palhoça',
-        })
-        .eq('id', empresaId);
+      void hasActiveSupabaseSession().then(async has => {
+        if (!has) return;
+        void supabase.from('empresas').update({ cidade: enderecoFinal.split(',').pop()?.trim() || 'Palhoça' }).eq('id', empresaId);
+        const { data, error } = await supabase.rpc('configurar_ponto_partida_empresa', {
+          p_empresa_id: empresaId, p_endereco: enderecoFinal, p_lat: coordsFinais.lat, p_lng: coordsFinais.lng,
+        });
+        if (error || (data as { sucesso?: boolean } | null)?.sucesso !== true) {
+          setMensagemErro('A sede ficou salva só neste navegador. Não consegui gravar na empresa; tente fixar de novo.');
+          setTimeout(() => setMensagemErro(null), 5000);
+        }
+      });
     }
   }, [pontoPartida, pontoPartidaTexto, empresaId]);
 
@@ -455,6 +466,25 @@ export const NewRouteView: React.FC = () => {
           };
       if (active) {
         setEmpresaId(id);
+        // Sede gravada na empresa tem prioridade sobre o navegador (sem rascunho aberto).
+        const rascunhoNoPadrao = !rascunhoInicial?.pontoPartida ||
+          (rascunhoInicial.pontoPartida.coordenadas?.lat === DEFAULT_START_POINT.coordenadas.lat &&
+           rascunhoInicial.pontoPartida.coordenadas?.lng === DEFAULT_START_POINT.coordenadas.lng);
+        if (hasSession && rascunhoNoPadrao) {
+          const { data: sede } = await supabase.from('empresas')
+            .select('ponto_partida_endereco, ponto_partida_lat, ponto_partida_lng').eq('id', id).maybeSingle();
+          const lat = Number(sede?.ponto_partida_lat), lng = Number(sede?.ponto_partida_lng);
+          if (active && sede?.ponto_partida_endereco && Number.isFinite(lat) && Number.isFinite(lng)) {
+            const ponto: PontoPartidaItem = {
+              nome: sede.ponto_partida_endereco.split(',')[0].trim() || 'Sede da Empresa',
+              endereco: sede.ponto_partida_endereco, lat, lng, coordenadas: { lat, lng },
+            };
+            setPontoPartida(ponto);
+            setPontoPartidaTexto(ponto.endereco);
+            setIsPadraoFixado(true);
+            salvarPontoPartidaPadrao(ponto);
+          }
+        }
         const mapped = (data || []).map(m => ({
           id: m.id,
           nome: m.nome,
