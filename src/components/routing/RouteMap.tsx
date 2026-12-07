@@ -137,10 +137,13 @@ export const RouteMap: React.FC<RouteMapProps> = ({
 
     if (!MAPBOX_TOKEN) return () => controller.abort();
     const groups = JSON.parse(geometryKey) as RoadCoordinate[][];
-    Promise.all(groups.map(points => fetchRoadGeometry(points, MAPBOX_TOKEN, controller.signal)))
-      .then(results => { if (!controller.signal.aborted) { setRoadError(null); setRouteGeoJson({type: 'Feature', properties: {}, geometry: {type: 'MultiLineString', coordinates: results.flat()}}); } })
-      .catch(() => { if (!controller.signal.aborted) { setRouteGeoJson(null); setRoadError('Trajeto indisponível. Os pontos continuam no mapa; tente atualizar.'); } });
-    return () => controller.abort();
+    // Espera o mapa parar de mudar antes de pedir o trajeto (economiza cota).
+    const timer = setTimeout(() => {
+      Promise.all(groups.map(points => fetchRoadGeometry(points, MAPBOX_TOKEN, controller.signal)))
+        .then(results => { if (!controller.signal.aborted) { setRoadError(null); setRouteGeoJson({type: 'Feature', properties: {}, geometry: {type: 'MultiLineString', coordinates: results.flat()}}); } })
+        .catch(() => { if (!controller.signal.aborted) { setRouteGeoJson(null); setRoadError('Trajeto indisponível. Os pontos continuam no mapa; tente atualizar.'); } });
+    }, 800);
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [geometryKey]);
 
   // Layer styling memoizado com contorno de alto contraste

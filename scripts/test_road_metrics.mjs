@@ -60,3 +60,12 @@ test('matrix returns meters and seconds and rejects incomplete answers', async (
     await assert.rejects(fetchRoadMatrix(Array.from({length:101},(_,i)=>[-48,-27-i/100])));
   } finally { setRoadTransport(null); }
 });
+test('circuit breaker stops a runaway loop without calling the provider', async () => {
+  const { zerarOrcamento } = await import('../src/lib/apiBudget.ts');
+  zerarOrcamento(); let calls = 0;
+  setRoadTransport(async (b) => { calls++; return ok(b.pontos); });
+  try {
+    for (let i = 0; i < 200; i++) await fetchRoadPlan([[-48,-27],[-48.1,-27.1-i/1000]]).catch(() => {});
+    assert.equal(calls, 120);
+  } finally { setRoadTransport(null); zerarOrcamento(); }
+});

@@ -2,6 +2,7 @@
 // Nada aqui chama API paga: a função no servidor guarda a chave e controla a cota diária.
 // Quando a cota acaba ou o serviço falha, estas funções LANÇAM erro — quem chama
 // decide o que fazer (a ordenação usa linha reta; métricas "pelas ruas" não são inventadas).
+import { podeChamar } from '../../../lib/apiBudget.ts';
 export type RoadCoordinate = [number, number];
 export interface RoadPlan { lines: RoadCoordinate[][]; kilometers: number; minutes: number }
 export interface RoadMatrix { seconds: (number | null)[][]; meters: (number | null)[][] }
@@ -36,7 +37,7 @@ function unavailable(r: Resposta): Error {
 }
 
 async function segment(points: RoadCoordinate[], signal?: AbortSignal) {
-  const r = await cached('t:' + JSON.stringify(points), () => transport({tipo: 'trajeto', pontos: points}, signal));
+  const r = await cached('t:' + JSON.stringify(points), () => podeChamar('trajeto') ? transport({tipo: 'trajeto', pontos: points}, signal) : Promise.resolve({disponivel: false, motivo: 'limite_aba'}));
   signal?.throwIfAborted();
   if (!r?.disponivel) throw unavailable(r);
   const line = r.linha as RoadCoordinate[];
@@ -64,7 +65,7 @@ export async function fetchRoadGeometry(points: RoadCoordinate[], _token?: strin
 /** Matriz completa de tempos (s) e distâncias (m) pelas ruas, até 100 pontos. */
 export async function fetchRoadMatrix(points: RoadCoordinate[], signal?: AbortSignal): Promise<RoadMatrix> {
   if (points.length < 2 || points.length > 100) throw new Error('Cálculo viário aceita de 2 a 100 pontos.');
-  const r = await cached('m:' + JSON.stringify(points), () => transport({tipo: 'matriz', pontos: points}, signal));
+  const r = await cached('m:' + JSON.stringify(points), () => podeChamar('matriz') ? transport({tipo: 'matriz', pontos: points}, signal) : Promise.resolve({disponivel: false, motivo: 'limite_aba'}));
   signal?.throwIfAborted();
   if (!r?.disponivel) throw unavailable(r);
   const ok = (m: unknown) => Array.isArray(m) && m.length === points.length && m.every(l => Array.isArray(l) && l.length === points.length);
