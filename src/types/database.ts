@@ -27,6 +27,10 @@ export interface Database {
           ativa: boolean
           created_at: string
           updated_at: string
+          ponto_partida_endereco: string | null
+          ponto_partida_lat: number | null
+          ponto_partida_lng: number | null
+          ponto_partida_atualizado_em: string | null
         }
         Insert: {
           id?: string
@@ -521,6 +525,7 @@ export interface Database {
       revogar_compartilhamento_comprovante: {Args: {p_entrega_id:string}; Returns:Json}
       obter_capacidades_rotas: {Args: Record<PropertyKey, never>; Returns: Json}
       configurar_nome_empresa: {Args: {p_empresa_id: string; p_nome: string}; Returns: Json}
+      configurar_ponto_partida_empresa: {Args: {p_empresa_id: string; p_endereco: string; p_lat: number; p_lng: number}; Returns: Json}
       obter_acompanhamento_cliente: {Args: {p_token: string}; Returns: Json}
       enviar_servicos_motorista: {Args: {p_dados:Json;p_plano_coletas?:Json};Returns:Json}
       enviar_pedidos_motorista: {Args: {p_dados:Json};Returns:Json}
