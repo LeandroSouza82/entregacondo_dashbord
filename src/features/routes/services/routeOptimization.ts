@@ -214,14 +214,30 @@ export interface MetricasRota {
 /**
  * Calcula distância total de uma sequência de pontos partindo do ponto inicial.
  */
+export type DistanciaKm = (a: PontoCoordenada, b: PontoCoordenada) => number;
+
+/**
+ * Cria uma função de distância a partir da matriz pelas ruas (metros).
+ * Pares ausentes na matriz caem na estimativa em linha reta.
+ */
+export function distanciaPorMatriz(pontos: PontoCoordenada[], metros: (number | null)[][]): DistanciaKm {
+  const indice = new Map(pontos.map((p, i) => [`${p.lng},${p.lat}`, i]));
+  return (a, b) => {
+    const i = indice.get(`${a.lng},${a.lat}`), j = indice.get(`${b.lng},${b.lat}`);
+    const v = i === undefined || j === undefined ? null : metros[i]?.[j];
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Number((v / 1000).toFixed(2)) : calcularDistanciaKm(a, b);
+  };
+}
+
 function calcularDistanciaTotal(
   inicio: PontoCoordenada,
-  paradas: PontoParada[]
+  paradas: PontoParada[],
+  distancia: DistanciaKm = calcularDistanciaKm
 ): number {
   if (paradas.length === 0) return 0;
-  let dist = calcularDistanciaKm(inicio, paradas[0].coordenadas);
+  let dist = distancia(inicio, paradas[0].coordenadas);
   for (let i = 0; i < paradas.length - 1; i++) {
-    dist += calcularDistanciaKm(paradas[i].coordenadas, paradas[i + 1].coordenadas);
+    dist += distancia(paradas[i].coordenadas, paradas[i + 1].coordenadas);
   }
   return Number(dist.toFixed(1));
 }
@@ -232,7 +248,8 @@ function calcularDistanciaTotal(
  */
 export function otimizarSequenciaERota(
   pontoPartida: PontoPartidaItem,
-  paradas: PontoParada[]
+  paradas: PontoParada[],
+  distancia: DistanciaKm = calcularDistanciaKm
 ): MetricasRota {
   if (paradas.length === 0) {
     return {
@@ -249,7 +266,7 @@ export function otimizarSequenciaERota(
   }
 
   // 1. Ordem original (como cadastrado)
-  const distOriginal = calcularDistanciaTotal(pontoPartida.coordenadas, paradas);
+  const distOriginal = calcularDistanciaTotal(pontoPartida.coordenadas, paradas, distancia);
   const tempoAtendimentoTotal = paradas.reduce(
     (acc, p) => acc + (p.tempoMedioAtendimentoMinutos || 11),
     0
@@ -268,7 +285,7 @@ export function otimizarSequenciaERota(
     let minDistance = Infinity;
 
     for (let i = 0; i < unvisited.length; i++) {
-      const d = calcularDistanciaKm(currentCoord, unvisited[i].coordenadas);
+      const d = distancia(currentCoord, unvisited[i].coordenadas);
       if (d < minDistance) {
         minDistance = d;
         nearestIdx = i;
@@ -289,14 +306,14 @@ export function otimizarSequenciaERota(
       iterations++;
       for (let i = 0; i < otimizadas.length - 1; i++) {
         for (let k = i + 1; k < otimizadas.length; k++) {
-          const prevDist = calcularDistanciaTotal(pontoPartida.coordenadas, otimizadas);
+          const prevDist = calcularDistanciaTotal(pontoPartida.coordenadas, otimizadas, distancia);
           // Inverte sub-rota entre i e k
           const candidate = [
             ...otimizadas.slice(0, i),
             ...otimizadas.slice(i, k + 1).reverse(),
             ...otimizadas.slice(k + 1),
           ];
-          const candidateDist = calcularDistanciaTotal(pontoPartida.coordenadas, candidate);
+          const candidateDist = calcularDistanciaTotal(pontoPartida.coordenadas, candidate, distancia);
           if (candidateDist < prevDist - 0.05) {
             otimizadas.splice(0, otimizadas.length, ...candidate);
             improved = true;
@@ -314,7 +331,8 @@ export function otimizarSequenciaERota(
 
   const distOtimizada = calcularDistanciaTotal(
     pontoPartida.coordenadas,
-    paradasOtimizadasComSequencia
+    paradasOtimizadasComSequencia,
+    distancia
   );
   const tempoDeslocamentoOtimizado = Math.round((distOtimizada / 26) * 60);
   const tempoOtimizado = tempoDeslocamentoOtimizado + tempoAtendimentoTotal;

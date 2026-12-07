@@ -22,6 +22,7 @@ createRoot(document.getElementById('root')).render(<NewRouteView/>);
 const fakeSupabase=`
 export const isSupabaseConfigured=true;
 export const supabase={auth:{getSession:async()=>({data:{session:{access_token:'synthetic-test-session'}}})},
+ functions:{invoke:async(name,{body})=>{const n=body.pontos.length;return {data:body.tipo==='matriz'?{disponivel:true,duracoes_s:Array.from({length:n},(_,i)=>Array.from({length:n},(__,j)=>i===j?0:60)),distancias_m:Array.from({length:n},()=>Array.from({length:n},()=>1000))}:{disponivel:true,linha:[[-48.67,-27.62],[-48.68,-27.63]],distancia_m:2000,duracao_s:180},error:null};}},
  rpc:async(name,params)=>{window.rpcCalls.push({name,params});return {data:name==='obter_meu_status_acesso'?{empresa_id:'11111111-1111-1111-1111-111111111111',status:'aprovado',papel:'gestor'}:name==='obter_capacidades_rotas'?(window.supported?{regras_opcionais:1}:null):name==='enviar_pedidos_motorista'?{sucesso:true,mensagem:'Pedidos teste enviados'}:[]};},
  from:(table)=>{const q={select(){return q;},eq(){return q;},neq(){return q;},order(){return q;},in(){return q;},gte(){return q;},limit(){return q;},then(ok,bad){return Promise.resolve({data:table==='motoristas'?[{id:'c1000000-0000-0000-0000-000000000001',nome:'Leandro teste',veiculo_modelo:'Carro',status:'disponivel',ativo:true}]:[]}).then(ok,bad);}};return q;}};
 `;
@@ -34,7 +35,7 @@ const server=await createServer({server:{host:'127.0.0.1',port:0},define:{'impor
 let browser;
 try {
  await server.listen();const port=server.httpServer.address().port;
- browser=await puppeteer.launch({executablePath:'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
+ browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
  const page=await browser.newPage();await page.setViewport({width:1280,height:900});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.setRequestInterception(true);
