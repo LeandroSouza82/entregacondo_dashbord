@@ -154,8 +154,11 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
       setIsOpen(true);
       setIndiceFocado(-1);
 
-      // 2. GOOGLE/FALLBACK DEPOIS: Se não houver correspondência no banco local, busca externa
-      if (resultadosLocais.length === 0 && termo.trim().length >= 2) {
+      // 2. GOOGLE DEPOIS: também busca condomínios/locais novos no Google, abaixo dos salvos.
+      // Só pula quando o nome digitado já é exatamente um cliente salvo.
+      const t = termo.trim().toLowerCase();
+      const jaSalvo = resultadosLocais.some(r => (r.nome_identificador || '').trim().toLowerCase() === t);
+      if (!jaSalvo && t.length >= (resultadosLocais.length ? 3 : 2)) {
         await buscarGooglePlaces(termo);
       } else {
         setSugestoesGoogle([]);
