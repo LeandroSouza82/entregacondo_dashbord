@@ -31,6 +31,12 @@ interface RouteMapProps {
   estiloMapa?: string;
 }
 
+function distanciaAproxMetros(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const dy = (b.lat - a.lat) * 111320;
+  const dx = (b.lng - a.lng) * 111320 * Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(dx, dy);
+}
+
 export const RouteMap: React.FC<RouteMapProps> = ({
   pontoPartida,
   paradas,
@@ -78,24 +84,28 @@ export const RouteMap: React.FC<RouteMapProps> = ({
     tempo?: number;
   } | null>(null);
 
-  // Calcula e memoriza dinamicamente o bearing (sentido da via) de cada veículo
+  // Rumo do veículo: em movimento, segue o deslocamento; parado, mantém o último rumo;
+  // sem histórico, aponta para a próxima parada pendente da rota dele.
+  const rumosRef = useRef<Record<string, number>>({});
   const veiculosComBearing = useMemo(() => {
     return (veiculosAtivos || []).map((v) => {
       const prev = posicoesAnterioresRef.current[v.id];
-      let bearing = v.coordenadas.bearing ?? 0;
-      if (prev && (prev.lat !== v.coordenadas.lat || prev.lng !== v.coordenadas.lng)) {
-        bearing = calcularBearing(prev.lat, prev.lng, v.coordenadas.lat, v.coordenadas.lng);
+      const atual = { lat: v.coordenadas.lat, lng: v.coordenadas.lng };
+      const andou = prev && distanciaAproxMetros(prev, atual) >= 15; // ignora tremida do GPS
+      if (andou) rumosRef.current[v.id] = calcularBearing(prev.lat, prev.lng, atual.lat, atual.lng);
+      let bearing = rumosRef.current[v.id];
+      if (bearing === undefined) {
+        const proxima = paradas
+          .filter((p) => p.rotaId && p.rotaId === v.rota_id && !['entregue', 'tentativa_falha', 'cancelada'].includes(p.status || ''))
+          .sort((x, y) => x.sequencia - y.sequencia)[0];
+        bearing = proxima
+          ? calcularBearing(atual.lat, atual.lng, proxima.coordenadas.lat, proxima.coordenadas.lng)
+          : v.coordenadas.bearing ?? 0;
       }
-      posicoesAnterioresRef.current[v.id] = { lat: v.coordenadas.lat, lng: v.coordenadas.lng };
-      return {
-        ...v,
-        coordenadas: {
-          ...v.coordenadas,
-          bearing,
-        },
-      };
+      if (!prev || andou) posicoesAnterioresRef.current[v.id] = atual;
+      return { ...v, coordenadas: { ...v.coordenadas, bearing } };
     });
-  }, [veiculosAtivos]);
+  }, [veiculosAtivos, paradas]);
 
   // Initial Viewport centrado com useMemo
   const initialViewState = useMemo(() => {
