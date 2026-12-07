@@ -61,7 +61,7 @@ REVOKE EXECUTE ON FUNCTION public.retomar_limpeza_falha(UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.fn_safe_uuid(TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.fn_usuario_pertence_empresa(UUID, UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.fn_usuario_e_gestor_empresa(UUID, UUID) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.fn_usuario_e_admin_empresa(UUID, UUID) TO authenticated;
+REVOKE EXECUTE ON FUNCTION public.fn_usuario_e_admin_empresa(UUID, UUID) FROM PUBLIC, anon, authenticated; -- ver migração 20261206153331
 GRANT EXECUTE ON FUNCTION public.fn_usuario_e_motorista_ativo(UUID, UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.fn_motorista_id_do_usuario(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.fn_validar_autorizacao_condutor(UUID, UUID) TO authenticated;
