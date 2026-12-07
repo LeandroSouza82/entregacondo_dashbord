@@ -45,6 +45,8 @@ try {
    console.log(name+': legacy permissive policies removed; company city update remains scoped.');
    await db.query(read('supabase/tests/regression_fixtures.sql'));
    await db.query(read('supabase/tests/driver_invitation_tests.sql'));
+   await db.query(read('supabase/tests/helper_caller_guard_tests.sql'));
+   console.log(name+': helpers de autorização só respondem sobre o próprio usuário.');
    console.log(name+': invitation identifies only company; registration and approval remain mandatory.');
    await db.query(read('supabase/tests/vehicle_review_tests.sql'));
    await db.query(read('supabase/tests/vehicle_link_projection_tests.sql'));
