@@ -3,6 +3,7 @@ export interface ArrivalTracking {
   estado: 'ativo' | 'encerrado' | 'indisponivel';
   empresa?: string;
   tipo_tarefa?: string;
+  veiculo_tipo?: 'moto' | 'carro' | 'caminhao';
   destino?: TrackingPoint;
   posicao?: TrackingPoint | null;
   atualizada_em?: string | null;

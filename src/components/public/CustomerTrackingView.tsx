@@ -50,7 +50,7 @@ function CustomerTrackingSession({token}: {token: string}) {
       {!data && !error ? <p role="status">Carregando acompanhamento…</p> : null}
       {data?.estado === 'ativo' ? <>
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label="Mapa do atendimento">
-          {data.destino ? <Suspense fallback={<p className="p-6">Carregando mapa…</p>}><ArrivalMap destination={data.destino} position={data.posicao} /></Suspense> : null}
+          {data.destino ? <Suspense fallback={<p className="p-6">Carregando mapa…</p>}><ArrivalMap destination={data.destino} position={data.posicao} vehicleType={data.veiculo_tipo} stale={trackingIsStale(data, now)} /></Suspense> : null}
           <div className="space-y-2 p-5" aria-live="polite">
             <p className="text-lg font-semibold">{data.tipo_tarefa === 'coleta' ? 'Coleta a caminho' : data.tipo_tarefa === 'entrega' ? 'Entrega a caminho' : 'Atendimento a caminho'}</p>
             <p>{eta ? `Previsão de chegada: ${eta} (estimativa)` : 'Previsão de chegada indisponível'}</p>

@@ -71,6 +71,7 @@ const FILE_ORDER = [
   path.join(MODULES_DIR, '17_invite_rate_limit.sql'),
   path.join(MODULES_DIR, '18_free_road_quota.sql'),
   path.join(MODULES_DIR, '19_company_start_point.sql'),
+  path.join(MODULES_DIR, '20_tracking_vehicle_type.sql'),
 ];
 
 function buildSchema() {

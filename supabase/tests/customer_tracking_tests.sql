@@ -64,6 +64,7 @@ BEGIN
  result:=public.obter_acompanhamento_cliente(token);
  IF result->>'estado'<>'ativo' OR result->'posicao'->>'latitude'<>'-27.62' THEN RAISE EXCEPTION 'Public view failed: %',result; END IF;
  IF result ?| ARRAY['destinatario_nome','telefone','motorista_id','rota_id','paradas','entrega_id','observacoes_gestor'] OR result::text LIKE '%SECRET%' THEN RAISE EXCEPTION 'Public data leak'; END IF;
+ IF result->>'veiculo_tipo' NOT IN ('moto','carro','caminhao') OR result ?| ARRAY['veiculo_placa','veiculo_modelo','nome'] THEN RAISE EXCEPTION 'Vehicle category missing or leaking: %',result; END IF;
  IF public.obter_acompanhamento_cliente(repeat('b',64))->>'estado'<>'indisponivel' OR public.obter_acompanhamento_cliente(task::text)->>'estado'<>'indisponivel' THEN RAISE EXCEPTION 'Guessable link'; END IF;
  UPDATE public.entregas SET destinatario_telefone='5548999990001' WHERE id=task;
  IF public.obter_acompanhamento_cliente(token)->>'estado'<>'encerrado' THEN RAISE EXCEPTION 'Former recipient can see changed recipient'; END IF;
