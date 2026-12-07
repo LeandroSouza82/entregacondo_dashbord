@@ -1,6 +1,7 @@
 import { SavedAddressPicker } from './SavedAddressPicker';
 import { coordenadasValidas, erroLocalizacaoEndereco } from '../../features/routes/services/addressCoordinates';
 import { geocodificarEndereco } from '../../features/routes/services/routeOptimization';
+import { googleSugestoes, googleDetalhes } from '../../lib/googlePlaces';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Building2, Search, Loader2, Sparkles, Check, MapPin, Clock, Globe, Trash2 } from 'lucide-react';
 import type { ClienteEnderecoItem } from '../../features/routes/types/clienteEndereco';
@@ -12,7 +13,6 @@ import {
 } from '../../features/routes/services/buscarClientesEnderecos';
 import { excluirClienteEndereco } from '../../features/routes/services/excluirClienteEndereco';
 
-const GOOGLE_PLACES_KEY = '';
 
 interface GooglePlaceItem {
   placeId: string;
@@ -93,55 +93,20 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
     let parsedGoogle: GooglePlaceItem[] = [];
 
     // CAMADA 2: Google Places REST API
-    if (GOOGLE_PLACES_KEY) {
+    {
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 2000);
-
-        const res = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
-          method: 'POST',
-          signal: controller.signal,
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Goog-Api-Key': GOOGLE_PLACES_KEY,
-          },
-          body: JSON.stringify({
-            input: query,
-            includedRegionCodes: ['br'],
-            languageCode: 'pt-BR',
-            sessionToken: sessionTokenRef.current,
-            locationRestriction: {
-              circle: {
-                center: { latitude: -27.5954, longitude: -48.5480 },
-                radius: 50000.0,
-              },
-            },
-          }),
-        });
+        const timeoutId = setTimeout(() => controller.abort(), 6000);
+        // Google Places pelo servidor: a chave fica no Supabase, não no navegador.
+        const sugestoes = await googleSugestoes(query, sessionTokenRef.current, controller.signal);
         clearTimeout(timeoutId);
-
-        if (res.ok) {
-          const data = await res.json();
-          if (data.suggestions && Array.isArray(data.suggestions)) {
-            parsedGoogle = data.suggestions
-              .filter((s: { placePrediction?: unknown }) => s.placePrediction)
-              .map((s: any) => {
-                const pred = s.placePrediction;
-                return {
-                  placeId: pred.placeId,
-                  mainText: pred.structuredFormat?.mainText?.text || pred.text?.text || '',
-                  secondaryText: pred.structuredFormat?.secondaryText?.text || '',
-                  fullText: pred.text?.text || '',
-                  origem: 'google' as const,
-                };
-              })
-              .filter((pred: GooglePlaceItem) => {
-                return pertenceAGrandeFlorianopolis({
-                  cidade: pred.secondaryText,
-                  endereco_completo: `${pred.mainText} ${pred.secondaryText} ${pred.fullText}`,
-                });
-              });
-          }
+        if (sugestoes) {
+          parsedGoogle = sugestoes
+            .map(p => ({ ...p, origem: 'google' as const }))
+            .filter((pred: GooglePlaceItem) => pertenceAGrandeFlorianopolis({
+              cidade: pred.secondaryText,
+              endereco_completo: `${pred.mainText} ${pred.secondaryText} ${pred.fullText}`,
+            }));
         }
       } catch (err) {
         // Silencioso: segue para a Camada 3 de Fallback
@@ -292,22 +257,9 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
 
       let coordenadas: PontoCoordenada | null = null;
 
-      if (GOOGLE_PLACES_KEY && item.placeId) {
-        try {
-          const detailsUrl = `https://places.googleapis.com/v1/places/${item.placeId}?fields=id,displayName,formattedAddress,location&key=${GOOGLE_PLACES_KEY}&sessionToken=${sessionTokenRef.current}`;
-          const res = await fetch(detailsUrl);
-          if (res.ok) {
-            const data = await res.json();
-            if (data.location && typeof data.location.latitude === 'number' && typeof data.location.longitude === 'number') {
-              coordenadas = {
-                lat: data.location.latitude,
-                lng: data.location.longitude,
-              };
-            }
-          }
-        } catch {
-          // Tenta geocodificação pelo endereço completo abaixo.
-        }
+      if (item.placeId && item.origem === 'google') {
+        const lugar = await googleDetalhes(item.placeId, sessionTokenRef.current);
+        if (lugar) coordenadas = { lat: lugar.lat, lng: lugar.lng };
       }
 
       if (!coordenadasValidas(coordenadas)) {

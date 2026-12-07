@@ -15,8 +15,8 @@ import {
   salvarEnderecoCache 
 } from '../../features/routes/services/savedAddressesService';
 import { geocodificarEndereco } from '../../features/routes/services/routeOptimization';
+import { googleSugestoes, googleDetalhes } from '../../lib/googlePlaces';
 
-const GOOGLE_PLACES_KEY = '';
 
 export interface EnderecoSalvoItem {
   endereco: string;
@@ -130,57 +130,20 @@ export const PlacesAutocompleteInput: React.FC<PlacesAutocompleteInputProps> = (
     let googleResults: PlacePredictionItem[] = [];
 
     // CAMADA 2: Google Places REST API
-    if (GOOGLE_PLACES_KEY) {
+    {
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 2000);
-
-        const res = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
-          method: 'POST',
-          signal: controller.signal,
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Goog-Api-Key': GOOGLE_PLACES_KEY,
-          },
-          body: JSON.stringify({
-            input: query,
-            includedRegionCodes: ['br'],
-            languageCode: 'pt-BR',
-            sessionToken: sessionTokenRef.current,
-            locationRestriction: {
-              circle: {
-                center: { latitude: -27.5954, longitude: -48.5480 },
-                radius: 50000.0,
-              },
-            },
-          }),
-        });
+        const timeoutId = setTimeout(() => controller.abort(), 6000);
+        // Google Places pelo servidor: a chave fica no Supabase, não no navegador.
+        const sugestoes = await googleSugestoes(query, sessionTokenRef.current, controller.signal);
         clearTimeout(timeoutId);
-
-        if (res.status === 429) {
-          // Cota excedida no Google Cloud: segue silenciosamente para a Camada 3 de Fallback Aberto
-        } else if (res.ok) {
-          const data = await res.json();
-          if (data.suggestions && Array.isArray(data.suggestions)) {
-            googleResults = data.suggestions
-              .filter((s: { placePrediction?: unknown }) => s.placePrediction)
-              .map((s: any) => {
-                const pred = s.placePrediction;
-                return {
-                  placeId: pred.placeId,
-                  mainText: pred.structuredFormat?.mainText?.text || pred.text?.text || '',
-                  secondaryText: pred.structuredFormat?.secondaryText?.text || '',
-                  fullText: pred.text?.text || '',
-                  origem: 'google' as const,
-                };
-              })
-              .filter((pred: PlacePredictionItem) => {
-                return pertenceAGrandeFlorianopolis({
-                  cidade: pred.secondaryText,
-                  endereco_completo: `${pred.mainText} ${pred.secondaryText} ${pred.fullText}`,
-                });
-              });
-          }
+        if (sugestoes) {
+          googleResults = sugestoes
+            .map(p => ({ ...p, origem: 'google' as const }))
+            .filter((pred: PlacePredictionItem) => pertenceAGrandeFlorianopolis({
+              cidade: pred.secondaryText,
+              endereco_completo: `${pred.mainText} ${pred.secondaryText} ${pred.fullText}`,
+            }));
         }
       } catch (err) {
         // Falha tratada silenciosamente
@@ -289,21 +252,10 @@ export const PlacesAutocompleteInput: React.FC<PlacesAutocompleteInputProps> = (
       // Se for Google Places, busca os detalhes com fallback
       let coords: PontoCoordenada | null = null;
 
-      if (GOOGLE_PLACES_KEY && item.origem === 'google') {
-        try {
-          const detailsUrl = `https://places.googleapis.com/v1/places/${item.placeId}?fields=id,displayName,formattedAddress,location&key=${GOOGLE_PLACES_KEY}&sessionToken=${sessionTokenRef.current}`;
-          const res = await fetch(detailsUrl);
-          const data = await res.json();
-          if (data.location?.latitude && data.location?.longitude) {
-            coords = {
-              lat: data.location.latitude,
-              lng: data.location.longitude,
-            };
-          } else {
-            const geo = await geocodificarEndereco(item.fullText);
-            if (geo?.coordenadas) coords = geo.coordenadas;
-          }
-        } catch {
+      if (item.origem === 'google') {
+        const lugar = await googleDetalhes(item.placeId, sessionTokenRef.current);
+        if (lugar) coords = { lat: lugar.lat, lng: lugar.lng };
+        else {
           const geo = await geocodificarEndereco(item.fullText);
           if (geo?.coordenadas) coords = geo.coordenadas;
         }
@@ -501,7 +453,7 @@ export const PlacesAutocompleteInput: React.FC<PlacesAutocompleteInputProps> = (
           <div className="flex items-center justify-center w-6 h-6 pointer-events-none">
             {isLoading ? (
               <Loader2 className="w-4 h-4 text-[#1D4ED8] animate-spin" />
-            ) : GOOGLE_PLACES_KEY ? (
+            ) : true ? (
               <Sparkles className="w-4 h-4 text-[#1D4ED8]" />
             ) : (
               <Search className="w-4 h-4 text-slate-400" />

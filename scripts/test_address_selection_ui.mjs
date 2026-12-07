@@ -33,7 +33,7 @@ let browser;
 try {
  await server.listen();
  const port=server.httpServer.address().port;
- browser=await puppeteer.launch({executablePath:'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
+ browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
  const page=await browser.newPage();
  let mode='failure';
  const pageErrors=[];

@@ -396,7 +396,7 @@ export const NewRouteView: React.FC = () => {
     if (precisaGeocodificar) {
       let geo: Awaited<ReturnType<typeof geocodificarEndereco>> = null;
       try {
-        geo = await geocodificarEndereco(textoDigitado, import.meta.env.VITE_GOOGLE_PLACES_KEY || '');
+        geo = await geocodificarEndereco(textoDigitado);
       } catch (err) {
         console.warn('Falha na geocodificação ao fixar:', err);
       }
