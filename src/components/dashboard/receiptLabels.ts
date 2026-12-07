@@ -18,6 +18,8 @@ const labels: Record<string, string> = {
   funcionario: "Funcionário(a)",
   gerente: "Gerente",
   proprietario: "Proprietário(a)",
+  correios: "Correios",
+  locker: "Locker (armário de encomendas)",
   responsavel_coleta: "Responsável pela coleta",
   outro: "Outra pessoa",
   tentativa_falha: "Ocorrência",

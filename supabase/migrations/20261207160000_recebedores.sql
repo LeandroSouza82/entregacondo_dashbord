@@ -1,4 +1,4 @@
--- Mais funções de quem recebe/entrega (masculino e feminino) e sugestão do último recebedor.
+-- Mais funções de quem recebe/entrega (masculino e feminino), Correios e locker, e sugestão do último recebedor.
 CREATE OR REPLACE FUNCTION public.concluir_atendimento_entrega(
  p_entrega_id uuid,p_sucesso boolean,p_chegada_em timestamptz,p_conclusao_em timestamptz,p_comprovante jsonb DEFAULT '{}'::jsonb,p_motivo text DEFAULT NULL
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
@@ -17,7 +17,7 @@ BEGIN
  IF p_sucesso AND (jsonb_typeof(p_comprovante) IS DISTINCT FROM 'object' OR COALESCE(p_comprovante->>'recebedor_tipo','') NOT IN
  ('sindico','subsindico','zelador','porteiro','faxineiro','recepcao','seguranca','administrador_predial',
   'proprio_cliente','morador','familiar','vizinho','inquilino','diarista','caseiro',
-  'funcionario','gerente','proprietario','responsavel_coleta','outro')) THEN
+  'funcionario','gerente','proprietario','correios','locker','responsavel_coleta','outro')) THEN
  RETURN jsonb_build_object('sucesso',false,'mensagem','Informe quem recebeu ou entregou o pacote.'); END IF;
  IF length(COALESCE(p_comprovante->>'recebedor_nome',''))>160 OR length(COALESCE(p_comprovante->>'observacao',''))>1000 THEN
  RETURN jsonb_build_object('sucesso',false,'mensagem','Nome ou observação excede o limite.'); END IF;

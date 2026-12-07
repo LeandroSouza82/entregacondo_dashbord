@@ -74,7 +74,7 @@ BEGIN
  IF p_sucesso AND (jsonb_typeof(p_comprovante) IS DISTINCT FROM 'object' OR COALESCE(p_comprovante->>'recebedor_tipo','') NOT IN
  ('sindico','subsindico','zelador','porteiro','faxineiro','recepcao','seguranca','administrador_predial',
   'proprio_cliente','morador','familiar','vizinho','inquilino','diarista','caseiro',
-  'funcionario','gerente','proprietario','responsavel_coleta','outro')) THEN
+  'funcionario','gerente','proprietario','correios','locker','responsavel_coleta','outro')) THEN
  RETURN jsonb_build_object('sucesso',false,'mensagem','Informe quem recebeu ou entregou o pacote.'); END IF;
  IF length(COALESCE(p_comprovante->>'recebedor_nome',''))>160 OR length(COALESCE(p_comprovante->>'observacao',''))>1000 THEN
  RETURN jsonb_build_object('sucesso',false,'mensagem','Nome ou observação excede o limite.'); END IF;
