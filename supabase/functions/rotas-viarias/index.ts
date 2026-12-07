@@ -8,7 +8,7 @@ const publica = Deno.env.get('SUPABASE_ANON_KEY')!;
 Deno.serve(criarHandler({
   orsKey: Deno.env.get('ORS_API_KEY') || '',
   // Lista separada por vírgula, ex.: https://entregacondo.com.br,http://localhost:5173
-  origens: (Deno.env.get('PAINEL_ORIGENS') || 'https://entregacondo.com.br,https://www.entregacondo.com.br,https://dashboard.entregacondo.com.br').split(',').map(s => s.trim()).filter(Boolean),
+  origens: (Deno.env.get('PAINEL_ORIGENS') || 'https://entregacondo.com.br,https://www.entregacondo.com.br,https://dashboard.entregacondo.com.br,https://entregacondo-dashboard.vercel.app').split(',').map(s => s.trim()).filter(Boolean),
   fetch,
   membroAprovado: async (jwt) => {
     const usuario = createClient(url, publica, {global: {headers: {Authorization: 'Bearer ' + jwt}}, auth: {persistSession: false, autoRefreshToken: false}});
