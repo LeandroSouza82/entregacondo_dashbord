@@ -6,7 +6,7 @@ import { coordenadasValidas, erroLocalizacaoEndereco } from '../../features/rout
 import { normalizeCustomerWhatsApp, legacyAddressNotes } from '../../features/routes/services/customerContact';
 import { dispatchDriverOrders } from '../../features/routes/services/dispatchDriverServices';
 import { estimateServiceTimes, type ServiceSample } from '../../features/routes/services/serviceTimeEstimates';
-import { fetchRoadPlan, type RoadCoordinate } from '../../features/routes/services/roadGeometry';
+import { fetchRoadPlan, fetchRoadMatrix, type RoadCoordinate } from '../../features/routes/services/roadGeometry';
 import { requireCompanyId, hasActiveSupabaseSession, isDemoModeActive } from '../../lib/company';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { RouteMap } from './RouteMap';
@@ -56,6 +56,7 @@ import {
   salvarPontoPartidaPadrao,
   geocodificarEndereco,
   otimizarSequenciaERota,
+  distanciaPorMatriz,
   formatarTempoMinutos,
   type PontoPartidaItem,
   type MetricasRota,
@@ -279,10 +280,31 @@ export const NewRouteView: React.FC = () => {
     });
   }, [entregasDaRota]);
 
+  // Distâncias reais pelas ruas (matriz gratuita) para ordenar as paradas.
+  // Sem matriz (cota diária, falha ou carregando) a ordem usa a linha reta.
+  const matrixKey = JSON.stringify(otimizarAutomatico && entregasDaRota.length >= 2 && entregasDaRota.length < 100
+    ? [pontoPartida.coordenadas, ...entregasDaRota.map(p => p.coordenadas)] : []);
+  const [roadMatrix, setRoadMatrix] = useState<{key: string; meters: (number | null)[][]} | null>(null);
+  useEffect(() => {
+    const pontos = JSON.parse(matrixKey) as PontoCoordenada[];
+    if (pontos.length < 3) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetchRoadMatrix(pontos.map(p => [p.lng, p.lat] as RoadCoordinate), controller.signal)
+        .then(m => { if (!controller.signal.aborted) setRoadMatrix({key: matrixKey, meters: m.meters}); })
+        .catch(() => { /* linha reta continua valendo */ });
+    }, 1200); // espera o gestor parar de adicionar paradas: economiza cota
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [matrixKey]);
+
   // Cálculo inteligente de trajeto e métricas (Ordem de cadastro vs Rota Otimizada)
   const heuristicMetrics = useMemo<MetricasRota>(() => {
+    if (roadMatrix?.key === matrixKey) {
+      const pontos = JSON.parse(matrixKey) as PontoCoordenada[];
+      return otimizarSequenciaERota(pontoPartida, entregasDaRota, distanciaPorMatriz(pontos, roadMatrix.meters));
+    }
     return otimizarSequenciaERota(pontoPartida, entregasDaRota);
-  }, [pontoPartida, entregasDaRota]);
+  }, [pontoPartida, entregasDaRota, roadMatrix, matrixKey]);
 
   const constrained=hasRouteRules(entregasDaRota);
   const scheduleKey=JSON.stringify({stops:entregasDaRota,departure:saidaPrevista,optimize:otimizarAutomatico,point:pontoPartida.coordenadas,revision:scheduleRevision});
