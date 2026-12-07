@@ -27,7 +27,10 @@ function resposta(status: number, corpo: object, origem: string) {
 export function criarHandler(deps: Dependencias) {
   return async (req: Request): Promise<Response> => {
     const pedida = req.headers.get('origin');
-    if (pedida && !deps.origens.includes(pedida)) return resposta(403, {erro: 'Origem não permitida.'}, deps.origens[0]);
+    if (pedida && !deps.origens.includes(pedida)) {
+      console.warn('Origem recusada:', pedida.slice(0, 100));
+      return resposta(403, {erro: 'Origem não permitida.'}, deps.origens[0]);
+    }
     const o = pedida || deps.origens[0];
     if (req.method === 'OPTIONS') return resposta(200, {}, o);
     if (req.method !== 'POST') return resposta(405, {erro: 'Método não permitido.'}, o);
