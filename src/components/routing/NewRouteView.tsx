@@ -355,10 +355,13 @@ export const NewRouteView: React.FC = () => {
     const [original, selected] = JSON.parse(roadKey) as RoadCoordinate[][];
     if (original.length < 2) return () => controller.abort();
     const token = import.meta.env.VITE_MAPBOX_TOKEN || '';
-    Promise.all([fetchRoadPlan(original, token, controller.signal), fetchRoadPlan(selected, token, controller.signal)])
-      .then(([a,b]) => { if (!controller.signal.aborted) setRoadTotals({key: roadKey, original:a, selected:b}); })
-      .catch(() => { if (!controller.signal.aborted) setRoadTotals(null); });
-    return () => controller.abort();
+    // Espera o gestor parar de mexer nas paradas antes de gastar cota.
+    const timer = setTimeout(() => {
+      Promise.all([fetchRoadPlan(original, token, controller.signal), fetchRoadPlan(selected, token, controller.signal)])
+        .then(([a,b]) => { if (!controller.signal.aborted) setRoadTotals({key: roadKey, original:a, selected:b}); })
+        .catch(() => { if (!controller.signal.aborted) setRoadTotals(null); });
+    }, 1200);
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [roadKey]);
   const verifiedTotals = roadTotals?.key === roadKey ? roadTotals : null;
   const originalKm = verifiedTotals?.original.kilometers || 0;

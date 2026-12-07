@@ -7,7 +7,10 @@ export interface LugarGoogle { lat: number; lng: number; nome: string; endereco:
 type Corpo = { tipo: 'sugestoes'; texto: string; sessao?: string } | { tipo: 'detalhes'; placeId: string; sessao?: string };
 type Resposta = { disponivel?: boolean; sugestoes?: SugestaoGoogle[]; lugar?: LugarGoogle };
 
+import { podeChamar } from './apiBudget';
+
 async function chamar(corpo: Corpo, signal?: AbortSignal): Promise<Resposta | null> {
+  if (!podeChamar('enderecos')) return null; // disjuntor: segue no buscador gratuito
   try {
     const { supabase } = await import('./supabase');
     const { data: sessao } = await supabase.auth.getSession();
