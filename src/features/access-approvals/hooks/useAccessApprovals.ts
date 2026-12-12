@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { correspondeAoFiltro, aguardandoAnalise, veiculoPendente } from '../services/approvalFilters';
+import { correspondeAoFiltro, aguardandoAnalise, veiculoPendente, aprovadoSemVeiculo } from '../services/approvalFilters';
 import type { SolicitacaoAcessoItem, MotoristaFrotaItem, FiltroStatusAcesso } from '../types/accessApproval';
 import { obterSolicitacoesAcesso } from '../services/obterSolicitacoesAcesso';
 import { aprovarSolicitacaoMotorista, type ParametrosAprovacao } from '../services/aprovarSolicitacaoMotorista';
@@ -127,6 +127,7 @@ export function useAccessApprovals() {
 
   const totalPendentes = solicitacoes.filter(aguardandoAnalise).length;
   const totalVeiculosPendentes = solicitacoes.filter(veiculoPendente).length;
+  const totalSemVeiculo = solicitacoes.filter(aprovadoSemVeiculo).length;
   const totalAprovados = solicitacoes.filter((s) => s.status === 'aprovado').length;
   const totalSuspensos = solicitacoes.filter((s) => s.status === 'suspenso' || s.status === 'rejeitado').length;
 
@@ -146,6 +147,7 @@ export function useAccessApprovals() {
     setBuscaTexto,
     totalPendentes,
     totalVeiculosPendentes,
+    totalSemVeiculo,
     totalAprovados,
     totalSuspensos,
     carregarDados,

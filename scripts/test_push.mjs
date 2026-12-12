@@ -5,7 +5,11 @@ import {createPushHandler} from '../supabase/functions/push-servicos/handler.ts'
 const job={id:'event',claim_token:'lease',token:'device-secret',rota_id:'route',tipo:'nova_rota',quantidade:3,expires_at:new Date(Date.now()+3600000).toISOString()};
 test('route and collection use matching Android voice channels, TTL and generic content',()=>{
  const route=fcmMessage(job).message,collection=fcmMessage({...job,tipo:'nova_coleta'}).message;
- assert.equal(route.android.notification.channel_id,'entregacondo_rotas_voz_v2');assert.equal(collection.android.notification.sound,'nova_coleta');
+ assert.equal(route.notification.title,'Nova rota recebida');assert.equal(route.notification.body,'Você recebeu uma rota com 3 serviço(s). Toque para conferir.');
+ assert.equal(collection.notification.title,'Novo serviço na sua rota');assert.equal(collection.notification.body,'3 serviço(s) adicionado(s) à sua rota. Toque para conferir.');
+ assert.equal(route.android.notification.channel_id,'entregacondo_rotas_v3');assert.equal(route.android.notification.sound,'assinatura_rota');
+ assert.equal(collection.android.notification.channel_id,'entregacondo_coletas_v3');assert.equal(collection.android.notification.sound,'assinatura_coleta');
+ assert.equal(route.android.notification.icon,'ic_stat_entrega');assert.equal(route.android.notification.color,'#C2410C');
  assert.equal(route.android.priority,'high');assert.ok(parseInt(route.android.ttl)<=3600);assert.equal(route.data.route_id,'route');
  assert.throws(()=>fcmMessage({...job,expires_at:new Date(0).toISOString()}),/EXPIRED/);
 });

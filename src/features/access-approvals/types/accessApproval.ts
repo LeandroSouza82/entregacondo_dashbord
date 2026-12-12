@@ -2,7 +2,7 @@ import type { VeiculoDeclarado } from '../../vehicles/types/vehicle';
 import type { DocumentoVeiculoItem } from '../../vehicle-documents/types/vehicleDocument';
 
 export type StatusAcesso = 'pendente' | 'aprovado' | 'rejeitado' | 'suspenso';
-export type FiltroStatusAcesso = 'veiculo_pendente' | 'todos' | 'pendente' | 'aprovado' | 'suspenso' | 'rejeitado';
+export type FiltroStatusAcesso = 'veiculo_pendente' | 'sem_veiculo' | 'todos' | 'pendente' | 'aprovado' | 'suspenso' | 'rejeitado';
 
 export interface SolicitacaoAcessoItem {
   id: string;

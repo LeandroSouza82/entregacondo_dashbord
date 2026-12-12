@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import type { SolicitacaoAcessoItem } from '../types/accessApproval';
 import { CartaoVeiculoDeclarado } from '../../vehicles/components/CartaoVeiculoDeclarado';
+import { aprovadoSemVeiculo } from '../services/approvalFilters';
+import { SeloSemVeiculo } from './SeloSemVeiculo';
 
 interface ListaSolicitacoesProps {
   solicitacoes: SolicitacaoAcessoItem[];
@@ -146,15 +148,19 @@ export const ListaSolicitacoes: React.FC<ListaSolicitacoesProps> = ({
 
                     {/* Veículo Declarado */}
                     <td className="py-3.5 px-4 min-w-[220px]">
-                      <CartaoVeiculoDeclarado
-                        veiculo={item.veiculo_declarado}
-                        onVerDocumentos={
-                          item.documentos && item.documentos.length > 0
-                            ? () => onVerDocumentos(item)
-                            : undefined
-                        }
-                        compacto
-                      />
+                      {aprovadoSemVeiculo(item) ? (
+                        <SeloSemVeiculo />
+                      ) : (
+                        <CartaoVeiculoDeclarado
+                          veiculo={item.veiculo_declarado}
+                          onVerDocumentos={
+                            item.documentos && item.documentos.length > 0
+                              ? () => onVerDocumentos(item)
+                              : undefined
+                          }
+                          compacto
+                        />
+                      )}
                     </td>
 
                     {/* Motorista Vinculado */}

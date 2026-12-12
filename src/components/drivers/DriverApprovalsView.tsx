@@ -17,6 +17,7 @@ import type { SolicitacaoAcessoItem } from '../../features/access-approvals/type
 import { IndicadorEstadoIntegracao } from '../../features/access-approvals/components/IndicadorEstadoIntegracao';
 import { FiltrosSolicitacoes } from '../../features/access-approvals/components/FiltrosSolicitacoes';
 import { ListaSolicitacoes } from '../../features/access-approvals/components/ListaSolicitacoes';
+import { AvisoMotoristasSemVeiculo } from '../../features/access-approvals/components/AvisoMotoristasSemVeiculo';
 import { ModalAprovarMotorista } from '../../features/access-approvals/components/ModalAprovarMotorista';
 import { ModalRejeitarAcesso } from '../../features/access-approvals/components/ModalRejeitarAcesso';
 import { ModalSuspenderAcesso } from '../../features/access-approvals/components/ModalSuspenderAcesso';
@@ -46,6 +47,7 @@ export const DriverApprovalsView: React.FC = () => {
     setBuscaTexto,
     totalPendentes,
     totalVeiculosPendentes,
+    totalSemVeiculo,
     totalAprovados,
     totalSuspensos,
     carregarDados,
@@ -387,6 +389,8 @@ export const DriverApprovalsView: React.FC = () => {
         <span className="ml-2">Inclui motoristas com vínculo já aprovado.</span>
       </div>
 
+      <AvisoMotoristasSemVeiculo total={totalSemVeiculo} onVer={() => setFiltroStatus('sem_veiculo')} />
+
       {/* Barra de Filtros e Busca */}
       <FiltrosSolicitacoes
         filtroStatus={filtroStatus}
@@ -395,6 +399,7 @@ export const DriverApprovalsView: React.FC = () => {
         onMudarBusca={setBuscaTexto}
         totalPendentes={totalPendentes}
         totalVeiculosPendentes={totalVeiculosPendentes}
+        totalSemVeiculo={totalSemVeiculo}
         totalAprovados={totalAprovados}
         totalSuspensos={totalSuspensos}
         totalGeral={todasSolicitacoes.length}
