@@ -51,14 +51,25 @@ END $$;
 REVOKE ALL ON FUNCTION public.registrar_dispositivo_push(uuid,uuid,text),public.desativar_dispositivo_push(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.registrar_dispositivo_push(uuid,uuid,text),public.desativar_dispositivo_push(uuid) TO authenticated;
 CREATE OR REPLACE FUNCTION public.fn_enfileirar_push_servicos()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 DECLARE route_id uuid; kind text; amount int; target record;
 BEGIN
  FOR target IN SELECT (NEW.resultado->>'rota_ativa_id')::uuid AS id,'nova_coleta'::text AS tipo,COALESCE((NEW.resultado->>'coletas_adicionadas')::int,0) AS qtd
  UNION ALL SELECT (NEW.resultado->>'nova_rota_id')::uuid,'nova_rota',0 LOOP
   route_id:=target.id;kind:=target.tipo;amount:=target.qtd;
   IF route_id IS NULL THEN CONTINUE; END IF;
-  IF kind='nova_rota' THEN SELECT count(*) INTO amount FROM public.entregas WHERE rota_id=route_id AND empresa_id=NEW.empresa_id; END IF;
+  IF kind='nova_rota' THEN
+   SELECT count(*) INTO amount FROM public.entregas WHERE rota_id=route_id AND empresa_id=NEW.empresa_id;
+   IF EXISTS (
+     SELECT 1 FROM public.rotas_planejadas novo
+     JOIN public.rotas_planejadas ativa ON ativa.motorista_id=novo.motorista_id AND ativa.empresa_id=novo.empresa_id
+     WHERE novo.id=route_id AND novo.empresa_id=NEW.empresa_id AND ativa.id<>novo.id AND ativa.status='em_execucao'
+   ) THEN kind:='nova_coleta'; END IF;
+  END IF;
   IF amount<=0 THEN CONTINUE; END IF;
   INSERT INTO public.push_envios(empresa_id,user_id,dispositivo_id,rota_id,evento,tipo,quantidade)
   SELECT NEW.empresa_id,m.user_id,d.id,r.id,NEW.chave||':'||r.id::text,kind,amount
@@ -69,7 +80,7 @@ BEGIN
   ON CONFLICT(evento,dispositivo_id) DO NOTHING;
  END LOOP;
  RETURN NEW;
-END $$;
+END $function$;
 REVOKE ALL ON FUNCTION public.fn_enfileirar_push_servicos() FROM PUBLIC,anon,authenticated;
 DROP TRIGGER IF EXISTS push_servicos_confirmados ON public.operacoes_envio_motorista;
 CREATE TRIGGER push_servicos_confirmados AFTER INSERT ON public.operacoes_envio_motorista FOR EACH ROW EXECUTE FUNCTION public.fn_enfileirar_push_servicos();

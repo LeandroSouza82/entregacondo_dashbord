@@ -9,6 +9,7 @@ interface FiltrosSolicitacoesProps {
   onMudarBusca: (texto: string) => void;
   totalPendentes: number;
   totalVeiculosPendentes: number;
+  totalSemVeiculo: number;
   totalAprovados: number;
   totalSuspensos: number;
   totalGeral: number;
@@ -21,6 +22,7 @@ export const FiltrosSolicitacoes: React.FC<FiltrosSolicitacoesProps> = ({
   onMudarBusca,
   totalPendentes,
   totalVeiculosPendentes,
+  totalSemVeiculo,
   totalAprovados,
   totalSuspensos,
   totalGeral,
@@ -77,6 +79,7 @@ export const FiltrosSolicitacoes: React.FC<FiltrosSolicitacoesProps> = ({
           Todos ({totalGeral})
         </button>
         <button type="button" onClick={() => onSelecionarFiltro('veiculo_pendente')} aria-pressed={filtroStatus === 'veiculo_pendente'} className={filtroStatus === 'veiculo_pendente' ? 'rounded-lg bg-white px-3.5 py-1.5 text-xs font-bold text-amber-800 shadow-sm' : 'rounded-lg px-3.5 py-1.5 text-xs font-bold text-slate-600'}>Veículos pendentes ({totalVeiculosPendentes})</button>
+        <button type="button" onClick={() => onSelecionarFiltro('sem_veiculo')} aria-pressed={filtroStatus === 'sem_veiculo'} className={filtroStatus === 'sem_veiculo' ? 'rounded-lg bg-white px-3.5 py-1.5 text-xs font-bold text-orange-800 shadow-sm' : 'rounded-lg px-3.5 py-1.5 text-xs font-bold text-slate-600'}>Sem veículo ({totalSemVeiculo})</button>
       </div>
 
       {/* Input de Busca */}
