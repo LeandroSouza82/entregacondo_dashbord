@@ -298,6 +298,21 @@ BEGIN
       PERFORM pg_temp.check_result(result->>'sucesso'='true' AND (SELECT duracao_segundos=95 AND recebedor_tipo='zelador' AND foto_path=photo FROM public.entrega_comprovantes WHERE entrega_id=proof_id),'receipt and exact elapsed seconds committed');
       result:=public.concluir_atendimento_entrega(proof_id,true,t,now(),jsonb_build_object('recebedor_tipo','vizinho'));
       PERFORM pg_temp.check_result(result->>'codigo'='ENTREGA_JA_REGISTRADA' AND (SELECT count(*)=1 FROM public.historico_atendimentos WHERE entrega_id=proof_id) AND (SELECT recebedor_tipo='zelador' FROM public.entrega_comprovantes WHERE entrega_id=proof_id),'receipt retry is immutable and idempotent');
+      DECLARE second_id uuid; sug jsonb;
+      BEGIN
+        INSERT INTO public.entregas(empresa_id,codigo_rastreio,cliente_endereco_id,destinatario_nome,motorista_id,rota_id,status)
+        VALUES(company_a,'RECEIPT-TEST-2',addr_id,'Receipt','c1000000-0000-0000-0000-000000000001',route_id,'em_transito') RETURNING id INTO second_id;
+        PERFORM public.iniciar_atendimento_entrega(second_id,t);
+        PERFORM set_config('role','authenticated',true);
+        result:=public.concluir_atendimento_entrega(second_id,true,t,now(),jsonb_build_object('recebedor_tipo','subsindico','recebedor_nome','Ana Luzia'));
+        sug:=public.sugerir_recebedores(second_id);
+        PERFORM set_config('role','postgres',true);
+        PERFORM pg_temp.check_result(result->>'sucesso'='true','new receiver role accepted');
+        PERFORM pg_temp.check_result(jsonb_array_length(sug)=2 AND sug->0->>'tipo'='subsindico' AND sug->0->>'nome'='Ana Luzia' AND sug->1->>'nome'='Pessoa de teste','last receivers suggested, newest first');
+        PERFORM set_config('request.jwt.claim.sub',admin_b::text,true);
+        PERFORM pg_temp.check_result(public.sugerir_recebedores(second_id)='[]'::jsonb,'foreign company gets no receiver suggestions');
+        PERFORM set_config('request.jwt.claim.sub',driver_a::text,true);
+      END;
       PERFORM set_config('request.jwt.claim.sub',admin_b::text,true);
       result:=public.iniciar_atendimento_entrega(proof_id,t);
       PERFORM pg_temp.check_result(result->>'sucesso'='false','foreign company cannot start attendance');
