@@ -15,10 +15,16 @@ export function useVehicleReviewNotifications(companyId: string) {
     async function refresh() {
       const current = ++sequence;
       try {
-        const { count, error } = await supabase.from('veiculos_motoristas')
-          .select('id', { count: 'exact', head: true })
+        const pending = await supabase.from('veiculos_motoristas').select('user_id')
           .eq('empresa_id', companyId).eq('status_analise', 'pendente');
-        if (error || typeof count !== 'number') throw error ?? new Error('Contagem indisponível');
+        if (pending.error) throw pending.error;
+        const users = pending.data.map(row => row.user_id);
+        // Refused drivers leave the review queue together with their vehicle.
+        const refused = users.length ? await supabase.from('solicitacoes_acesso').select('user_id')
+          .eq('empresa_id', companyId).eq('status', 'rejeitado').in('user_id', users) : { data: [], error: null };
+        if (refused.error) throw refused.error;
+        const out = new Set(refused.data.map(row => row.user_id));
+        const count = users.filter(user => !out.has(user)).length;
         if (active && current === sequence) setNotice({ companyId, count, unavailable: false });
       } catch {
         if (active && current === sequence) setNotice(previous => ({ companyId, count: previous.companyId === companyId ? previous.count : 0, unavailable: true }));

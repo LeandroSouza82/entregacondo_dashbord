@@ -26,13 +26,14 @@ export async function carregarFrota(empresa: string): Promise<Frota> {
 /** Quem pediu para entrar na equipe ou enviou veículo para análise. */
 export async function carregarPendenciasEquipe(empresa: string): Promise<PendenciaDaEquipe[]> {
   const [pedidos, veiculos] = await Promise.all([
-    supabase.from('solicitacoes_acesso').select('user_id').eq('empresa_id', empresa).eq('status', 'pendente'),
+    supabase.from('solicitacoes_acesso').select('user_id,status').eq('empresa_id', empresa).in('status', ['pendente', 'rejeitado']),
     supabase.from('veiculos_motoristas').select('user_id,marca,modelo').eq('empresa_id', empresa).eq('status_analise', 'pendente'),
   ]);
   if (pedidos.error) throw pedidos.error;
   if (veiculos.error) throw veiculos.error;
-  const entrando = new Set(pedidos.data.map(p => p.user_id));
-  const ids = [...new Set([...entrando, ...veiculos.data.map(v => v.user_id)])];
+  const com = (status: string) => new Set(pedidos.data.filter(p => p.status === status).map(p => p.user_id));
+  const entrando = com('pendente'), recusados = com('rejeitado');
+  const ids = [...new Set([...entrando, ...veiculos.data.map(v => v.user_id).filter(id => !recusados.has(id))])];
   if (!ids.length) return [];
   const perfis = await supabase.from('perfis_usuarios').select('id,nome').in('id', ids);
   if (perfis.error) throw perfis.error;

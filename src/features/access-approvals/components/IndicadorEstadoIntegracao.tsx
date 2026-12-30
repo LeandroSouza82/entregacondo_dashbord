@@ -1,1 +1,0 @@
-export function IndicadorEstadoIntegracao(_props: { modoDemo: boolean; onAlternarModoDemo: (value: boolean) => void }) { return <p className="p-3 bg-white border rounded-xl text-sm">Aprovações da empresa · dados do servidor</p>; }

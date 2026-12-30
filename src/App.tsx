@@ -5,11 +5,11 @@ import { DashboardLayout } from './components/layout/DashboardLayout';
 import type { ActiveTab } from './components/layout/navigation';
 import { OverviewView } from './components/dashboard/OverviewView';
 import { NewRouteView } from './components/routing/NewRouteView';
-import { DriverApprovalsView } from './components/drivers/DriverApprovalsView';
 import { DriversView } from './components/drivers/DriversView';
 import { DeliveriesView } from './components/deliveries/DeliveriesView';
 import { AuthGate } from './components/AuthGate';
 import { CompanySettings } from './components/CompanySettings';
+import { FileCleanupPanel } from './features/vehicle-documents/components/FileCleanupPanel';
 import { CustomerTrackingView } from './components/public/CustomerTrackingView';
 import { ClientsView } from './components/clientes/ClientsView';
 import { PublicReceiptView } from './components/public/PublicReceiptView';
@@ -81,10 +81,6 @@ export function App() {
         <OverviewView onAbrir={abrirTela} onVerProblemas={() => { setSoProblemas(true); setActiveTab('deliveries'); }} />
       )}
 
-      {activeTab === 'approvals' && (
-        <DriverApprovalsView />
-      )}
-
       {activeTab === 'deliveries' && (
         <DeliveriesView soProblemas={soProblemas} onAbrirNovaRota={() => setActiveTab('new_route')} />
       )}
@@ -96,7 +92,7 @@ export function App() {
       {activeTab === 'proofs' && <ReceiptsView />}
       {activeTab === 'history' && <AttendanceHistoryView />}
 
-      {activeTab === 'settings' && <CompanySettings />}
+      {activeTab === 'settings' && <div className="space-y-5"><CompanySettings /><FileCleanupPanel /></div>}
 
       {/* Modal de Nova Entrega */}
 

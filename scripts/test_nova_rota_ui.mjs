@@ -112,7 +112,7 @@ try {
   const ir=async(texto,destino)=>{await clicar(texto,menu);await page.waitForFunction(d=>document.querySelector('#tela')?.textContent===d,{},destino);};
   await ir('Entregas','deliveries');await clicar('Comprovantes','main');await page.waitForFunction(()=>document.querySelector('#tela').textContent==='proofs');
   await ir('Clientes','condos');await ir('Início','overview');
-  for (const [texto,destino] of [['Motoristas','drivers'],['Relatórios','history'],['Configurações','settings']]) {if(celular)await clicar('Mais',menu);await ir(texto,destino);if(destino==='drivers'){await clicar('Aprovações','main');await page.waitForFunction(()=>document.querySelector('#tela').textContent==='approvals');}}
+  for (const [texto,destino] of [['Motoristas','drivers'],['Relatórios','history'],['Configurações','settings']]) {if(celular)await clicar('Mais',menu);await ir(texto,destino);}
   if(celular){await clicar('Mais',menu);await foto('mais');}
   assert.deepEqual(errors,[]);await page.close();
   console.log(`PASS (${tela.nome}): observações, celular, ordem à mão, edição, envio na ordem da tela e menu completo`);

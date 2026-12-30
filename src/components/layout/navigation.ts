@@ -1,7 +1,7 @@
 import { BarChart3, Building2, House, PackageCheck, Settings, Truck } from 'lucide-react';
 import type { ComponentType } from 'react';
 
-export type ActiveTab = 'overview' | 'new_route' | 'deliveries' | 'drivers' | 'approvals' | 'condos' | 'history' | 'settings' | 'proofs';
+export type ActiveTab = 'overview' | 'new_route' | 'deliveries' | 'drivers' | 'condos' | 'history' | 'settings' | 'proofs';
 
 export interface NavItem {
   id: ActiveTab;
@@ -25,7 +25,6 @@ export const COMPANY_NAV: NavItem[] = [
 /** Telas que ficam dentro de outra: aparecem como abas no topo da tela principal. */
 export const SECTION_TABS: { id: ActiveTab; label: string }[][] = [
   [{ id: 'deliveries', label: 'Entregas' }, { id: 'proofs', label: 'Comprovantes' }],
-  [{ id: 'drivers', label: 'Equipe' }, { id: 'approvals', label: 'Aprovações' }],
 ];
 
 export function sectionTabsOf(tab: ActiveTab) {

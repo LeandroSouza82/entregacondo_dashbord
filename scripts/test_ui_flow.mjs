@@ -74,7 +74,6 @@ async function runTest() {
       { id: 'deliveries', label: 'Entregas' },
       { id: 'proofs', label: 'Comprovantes' },
       { id: 'drivers', label: 'Motoristas' },
-      { id: 'approvals', label: 'Aprovações' },
       { id: 'condos', label: 'Clientes' },
       { id: 'history', label: 'Relatórios' },
       { id: 'settings', label: 'Configurações' },

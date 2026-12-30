@@ -44,7 +44,7 @@ export function OverviewView({ onAbrir, onVerProblemas }: { onAbrir: (tela: Acti
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_1.4fr]">
         <div className="flex min-w-0 flex-col gap-5">
           {dados && <AttentionList dados={dados} problemas={problemas} equipe={pendencias} empresa={empresa} inicioDeHoje={inicioDeHoje} onMudou={atualizar}
-            onVerProblemas={onVerProblemas} onAbrirNovaRota={() => onAbrir('new_route')} onAnalisar={() => onAbrir('approvals')} />}
+            onVerProblemas={onVerProblemas} onAbrirNovaRota={() => onAbrir('new_route')} onAnalisar={() => onAbrir('drivers')} />}
           {equipe && <DriversOnRoad equipe={equipe} noMapa={noMapa} onMapa={setMotoristaId} onConvidar={() => onAbrir('drivers')} />}
           {(!dados || !frota) && !erro && <p role="status" className="py-4 text-[15px] text-[#55657C]">Carregando a operação...</p>}
         </div>

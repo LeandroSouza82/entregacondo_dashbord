@@ -4,7 +4,7 @@ import puppeteer from 'puppeteer-core';
 import {createServer} from 'vite';
 import ts from 'typescript';
 const moduleId='\0virtual:vehicle-review-ui';
-const harness=`import '/src/index.css';import React from 'react';import {createRoot} from 'react-dom/client';import {DriverApprovalsView} from '/src/components/drivers/DriverApprovalsView.tsx';createRoot(document.getElementById('root')).render(<DriverApprovalsView/>);`;
+const harness=`import '/src/index.css';import React from 'react';import {createRoot} from 'react-dom/client';import {DriversView} from '/src/components/drivers/DriversView.tsx';createRoot(document.getElementById('root')).render(<DriversView/>);`;
 const fake=`export const isSupabaseConfigured=true;
 const company='11111111-1111-1111-1111-111111111111';window.calls=[];window.queries=[];window.fail=new URLSearchParams(location.search).get('fail');
 window.vehicle={id:'vehicle-a',empresa_id:company,user_id:'driver-a',tipo_veiculo:'moto',marca:'Yamaha',modelo:'Crosser',placa:'ABC1D23',compartimento:'bau',volume_litros:45,capacidade_kg:20,status_analise:'pendente',revisao:3};
@@ -29,10 +29,10 @@ try{
  await server.listen();browser=await puppeteer.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewport({width:1280,height:950});
  const base='http://127.0.0.1:'+server.httpServer.address().port+'/__vehicle_review';
  const click=async text=>page.evaluate(label=>{const b=[...document.querySelectorAll('button')].find(e=>e.textContent.trim()===label);if(!b)throw Error('Button missing: '+label);b.click();},text);
- const openCrosser=async()=>page.evaluate(()=>{const row=[...document.querySelectorAll('tbody tr')].find(e=>e.textContent.includes('Condutor Crosser'));const b=[...row.querySelectorAll('button')].find(e=>e.textContent==='Analisar veículo');b.click();});
+ const openCrosser=async()=>page.evaluate(()=>{const row=[...document.querySelectorAll('[data-vehicle-change]')].find(e=>e.textContent.includes('Condutor Crosser'));row.querySelector('button').click();});
  await page.goto(base);await page.waitForFunction(()=>document.body.textContent.includes('Condutor Crosser'));
- assert.equal(await page.$$eval('tbody tr',rows=>rows.length),3,'default queue contains approved drivers with pending vehicles and new drivers');
- assert.equal(await page.evaluate(()=>[...document.querySelectorAll('tbody tr')].find(r=>r.textContent.includes('Novo motorista')).textContent.includes('Aprovar')),true,'initial approval retained');
+ assert.equal(await page.$$eval('[data-vehicle-change],[data-pedido]',rows=>rows.length),3,'default queue contains approved drivers with pending vehicles and new drivers');
+ assert.equal(await page.evaluate(()=>document.querySelector('[data-pedido]').textContent.includes('Novo motorista quer entrar na equipe')&&document.querySelector('[data-pedido]').textContent.includes('Conferir e aprovar')),true,'initial approval retained');
  assert.equal(await page.evaluate(()=>document.body.textContent.includes('Vínculo sem solicitação antiga')),true,'membership without an old request remains reviewable');
  await page.screenshot({path:output+'/pending-list.png',fullPage:true});
  await openCrosser();await page.waitForSelector('[role="dialog"]');
@@ -48,7 +48,7 @@ try{
  await click('Aprovar veículo');await page.waitForFunction(()=>!document.querySelector('[role="dialog"]'));
  assert.equal(await page.evaluate(()=>window.members[0].status),'aprovado');
  assert.equal(await page.evaluate(()=>window.calls.at(-1).args.p_revisao_esperada),4);
- await click('Vínculos aprovados (2)');await openCrosser();await page.waitForSelector('[role="dialog"]');
+ await page.click('[aria-label="Ver detalhes de Condutor Crosser"]');await click('Ver veículo e documentos');await page.waitForSelector('[role="dialog"]');
  await page.evaluate(()=>window.failRPC='network');await click('Aprovar veículo');await page.waitForSelector('[role="alert"]');
  assert.match(await page.$eval('[role="alert"]',e=>e.innerText),/Falha de rede/);assert.equal(await page.evaluate(()=>document.body.textContent.includes('Decisão do veículo registrada.')),false);
  await page.evaluate(()=>window.failRPC='denied');await click('Aprovar veículo');await page.waitForFunction(()=>document.querySelector('[role="alert"]').textContent.includes('Apenas gestores'));
@@ -58,7 +58,7 @@ try{
  assert.equal(await page.evaluate(()=>window.vehicle.motivo_rejeicao),'CRLV ilegível');assert.equal(await page.evaluate(()=>window.members[0].status),'aprovado');
  for(const table of ['veiculos_motoristas','veiculos_documentos','empresa_membros','perfis_usuarios']){
   await page.goto(base+'?fail='+table);await page.waitForFunction(()=>document.body.textContent.includes('Falha ao consultar'));
-  assert.equal(await page.$$eval('button',b=>b.filter(e=>e.textContent==='Analisar veículo').length),0);
+  assert.equal(await page.$$eval('button',b=>b.filter(e=>e.textContent==='Analisar solicitação').length),0);
  }
  await page.goto(base);await page.waitForFunction(()=>document.body.textContent.includes('Condutor Crosser'));
  for(const table of ['veiculos_motoristas','veiculos_documentos','empresa_membros'])assert.equal(await page.evaluate(t=>window.queries.some(q=>q.table===t&&q.field==='empresa_id'&&q.value==='11111111-1111-1111-1111-111111111111'),table),true);
