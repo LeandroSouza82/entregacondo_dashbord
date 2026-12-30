@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Copy, MessageCircle } from 'lucide-react';
 import { requireCompanyId } from '../../lib/company';
+import { copiarTexto } from '../../lib/copiarTexto';
 import { supabase } from '../../lib/supabase';
 import { companyInviteUrl, driverInviteMessage, normalizeInviteCode } from '../../features/invites/driverInvites';
 import { BOTAO_CLARO, CAMPO, CARTAO, ROTULO } from '../routing/nova-rota/estilos';
@@ -29,7 +30,7 @@ export function DriverInviteShare() {
   },[revision]);
   async function copiar(valor: string, aviso: string) {
     setError(''); setNotice('');
-    try { await navigator.clipboard.writeText(valor); setNotice(aviso); }
+    try { await copiarTexto(valor); setNotice(aviso); }
     catch { setError('Não foi possível copiar. Selecione o texto acima e copie.'); }
   }
   const texto = company && driverInviteMessage(company.name, company.codigo, company.url);
@@ -48,7 +49,7 @@ export function DriverInviteShare() {
         <label className={ROTULO}>Link do convite<input aria-label="Link de convite da empresa" value={company.url} readOnly onFocus={e => e.target.select()} className={CAMPO} /></label>
         <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
           <a href={`https://wa.me/?text=${encodeURIComponent(texto!)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] bg-[#166534] px-[18px] text-[14.5px] font-bold text-white hover:bg-[#14532D]"><MessageCircle aria-hidden="true" className="h-5 w-5" />Enviar convite pelo WhatsApp</a>
-          <button type="button" onClick={() => void copiar(company.url, 'Link do convite copiado.')} className={BOTAO_CLARO}><Copy aria-hidden="true" className="h-[18px] w-[18px]" />Copiar link do convite</button>
+          <button type="button" onClick={() => void copiar(texto!, 'Convite copiado. Agora é só colar na conversa.')} className={BOTAO_CLARO}><Copy aria-hidden="true" className="h-[18px] w-[18px]" />Copiar convite completo</button>
         </div>
       </>}
       {notice && <p role="status" className="font-semibold text-[#14532D]">{notice}</p>}

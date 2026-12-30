@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Copy, Download, Smartphone } from 'lucide-react';
+import { copiarTexto } from '../../lib/copiarTexto';
 import { supabase } from '../../lib/supabase';
 import { ANDROID_DOWNLOAD_PATH, decodeInviteCode, mobileInviteUrl } from '../../features/invites/driverInvites';
 
@@ -35,7 +36,7 @@ function DriverInviteSession({token}:{token:string}) {
   },[code,revision]);
   async function copyCode(){
     setCopied(false);setCopyError('');
-    try{if(!navigator.clipboard?.writeText)throw new Error();await navigator.clipboard.writeText(code);setCopied(true);}
+    try{await copiarTexto(code);setCopied(true);}
     catch{setCopyError('Não foi possível copiar automaticamente. Selecione o código abaixo e copie.');}
   }
   return <main className="min-h-screen bg-[#F4F5F8] px-4 py-8 text-[#0F1B2D]">

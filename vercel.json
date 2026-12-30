@@ -23,6 +23,10 @@
       "destination": "/site/termos.html"
     },
     {
+      "source": "/convite/(.*)",
+      "destination": "/convite.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/dashboard.html"
     }
