@@ -17,9 +17,11 @@ DO $$ DECLARE r jsonb; c text := current_setting('teste.codigo'); b uuid := '222
  IF public.solicitar_acesso_com_dados(c,'Maria da Silva','52998224724')->>'codigo' <> 'CPF_INVALIDO' THEN RAISE EXCEPTION 'aceitou CPF errado'; END IF;
  IF public.solicitar_acesso_com_dados(c,'Maria da Silva','11111111111')->>'codigo' <> 'CPF_INVALIDO' THEN RAISE EXCEPTION 'aceitou CPF repetido'; END IF;
  IF public.solicitar_acesso_com_dados('NAO-EXISTE','Maria da Silva','52998224725')->>'codigo' <> 'EMPRESA_NAO_ENCONTRADA' THEN RAISE EXCEPTION 'aceitou código errado'; END IF;
+ IF public.solicitar_acesso_com_dados(c,'Maria da Silva','52998224725','4833334444')->>'codigo' <> 'CELULAR_INVALIDO' THEN RAISE EXCEPTION 'aceitou telefone fixo'; END IF;
+ IF public.solicitar_acesso_com_dados(c,'Maria da Silva','52998224725','')->>'codigo' <> 'CELULAR_INVALIDO' THEN RAISE EXCEPTION 'aceitou celular vazio'; END IF;
  IF (public.reservar_upload_cnh(b,'jpg')->>'sucesso')::boolean THEN RAISE EXCEPTION 'reservou CNH sem pedido'; END IF;
  IF EXISTS(SELECT 1 FROM public.solicitacoes_acesso WHERE user_id=auth.uid()) THEN RAISE EXCEPTION 'erro deixou pedido pela metade'; END IF;
- r := public.solicitar_acesso_com_dados(c,'  Maria   da Silva ','529.982.247-25');
+ r := public.solicitar_acesso_com_dados(c,'  Maria   da Silva ','529.982.247-25','(48) 99999-8888');
  IF r->>'codigo' <> 'SOLICITACAO_REGISTRADA' THEN RAISE EXCEPTION 'pedido não entrou: %', r; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.motoristas_identificacao WHERE user_id=auth.uid() AND nome='Maria da Silva' AND cpf='52998224725' AND cnh_storage_path IS NULL) THEN RAISE EXCEPTION 'dados não gravados'; END IF;
  -- Corrigir antes da aprovação é permitido.
@@ -39,7 +41,9 @@ INSERT INTO storage.objects(bucket_id,name,metadata) VALUES
  ('veiculos-documentos',current_setting('teste.cnh1'),'{"size":500,"mimetype":"image/jpeg"}'),
  ('veiculos-documentos',current_setting('teste.cnh2'),'{"size":700,"mimetype":"application/pdf"}'),
  ('veiculos-documentos',current_setting('teste.cnh3'),'{"size":700,"mimetype":"image/png"}');
-DO $$ BEGIN IF (SELECT nome FROM public.perfis_usuarios WHERE id='12121212-0000-0000-0000-000000000001') <> 'Maria da Silva Souza' THEN RAISE EXCEPTION 'gestor ainda veria o nome da conta'; END IF; END $$;
+DO $$ BEGIN IF (SELECT nome FROM public.perfis_usuarios WHERE id='12121212-0000-0000-0000-000000000001') <> 'Maria da Silva Souza' THEN RAISE EXCEPTION 'gestor ainda veria o nome da conta'; END IF;
+ -- A correção do nome, sem celular, não apagou o celular já enviado.
+ IF (SELECT telefone FROM public.perfis_usuarios WHERE id='12121212-0000-0000-0000-000000000001') IS DISTINCT FROM '48999998888' THEN RAISE EXCEPTION 'celular não chegou ao perfil'; END IF; END $$;
 SET LOCAL ROLE authenticated;
 DO $$ DECLARE b uuid := '22222222-2222-2222-2222-222222222222'; BEGIN
  IF (public.anexar_minha_cnh(b,current_setting('teste.cnh1'))->>'sucesso')::boolean IS NOT TRUE THEN RAISE EXCEPTION 'CNH não anexada'; END IF;
@@ -89,7 +93,7 @@ DO $$ BEGIN
 END $$;
 RESET ROLE;
 DO $$ BEGIN
- IF has_table_privilege('anon','public.motoristas_identificacao','SELECT') OR has_function_privilege('anon','public.solicitar_acesso_com_dados(text,text,text)','EXECUTE')
+ IF has_table_privilege('anon','public.motoristas_identificacao','SELECT') OR has_function_privilege('anon','public.solicitar_acesso_com_dados(text,text,text,text)','EXECUTE')
   OR has_function_privilege('anon','public.reservar_upload_cnh(uuid,text)','EXECUTE') OR has_function_privilege('anon','public.anexar_minha_cnh(uuid,text)','EXECUTE') THEN RAISE EXCEPTION 'visitante tem acesso'; END IF;
 END $$;
 ROLLBACK;
