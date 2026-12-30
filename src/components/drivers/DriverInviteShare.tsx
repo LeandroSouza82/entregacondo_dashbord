@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Copy, Share2, UserPlus } from 'lucide-react';
+import { Copy, MessageCircle } from 'lucide-react';
 import { requireCompanyId } from '../../lib/company';
 import { supabase } from '../../lib/supabase';
 import { companyInviteUrl } from '../../features/invites/driverInvites';
+import { BOTAO_CLARO, CAMPO, CARTAO, ROTULO } from '../routing/nova-rota/estilos';
 
 export function DriverInviteShare() {
   const [company, setCompany] = useState<{name:string;url:string}|null>(null);
@@ -10,7 +11,6 @@ export function DriverInviteShare() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(true);
-  const [sharing, setSharing] = useState(false);
   useEffect(()=>{
     let active=true;
     const controller=new AbortController();
@@ -27,33 +27,26 @@ export function DriverInviteShare() {
     })();
     return()=>{active=false;controller.abort();};
   },[revision]);
-  async function share(copy: boolean) {
-    if(!company || sharing)return;
-    setSharing(true);setError('');setNotice('');
-    try {
-      if(copy){
-        if(!navigator.clipboard?.writeText)throw new Error('Copie o link exibido abaixo para compartilhar.');
-        await navigator.clipboard.writeText(company.url);setNotice('Link do convite copiado.');
-      } else if(navigator.share) {
-        await navigator.share({title:`Convite de ${company.name}`,text:`Cadastre-se como motorista da ${company.name}. O acesso depende da aprovação do gestor e da análise do veículo e dos documentos.`,url:company.url});
-      }
-    } catch(failure) {
-      if(!(failure instanceof DOMException && failure.name==='AbortError'))setError(failure instanceof Error ? failure.message : 'Não foi possível compartilhar. Copie o link exibido.');
-    } finally {setSharing(false);}
+  async function copiar() {
+    if (!company) return;
+    setError(''); setNotice('');
+    try { await navigator.clipboard.writeText(company.url); setNotice('Link do convite copiado.'); }
+    catch { setError('Não foi possível copiar. Selecione o link acima e copie.'); }
   }
-  return <section aria-label="Convite de motorista" className="space-y-3 rounded-2xl border border-blue-200 bg-blue-50 p-4">
-    <h2 className="flex items-center gap-2 text-base font-bold"><UserPlus size={18}/>Convidar motorista</h2>
-    <p className="text-sm text-slate-700">Envie este link para o motorista instalar o aplicativo e cadastrar-se na sua empresa. Ele continuará dependendo da aprovação do gestor e da análise do veículo e dos documentos.</p>
-    {loading && <p role="status" className="text-sm text-slate-600">Preparando convite…</p>}
-    {company && <>
-      <p className="text-sm font-semibold">{company.name}</p>
-      <label className="block text-xs font-semibold">Link de convite<input aria-label="Link de convite da empresa" value={company.url} readOnly onFocus={(e)=>e.target.select()} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-3 text-sm"/></label>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={sharing} onClick={()=>void share(true)} className="inline-flex items-center gap-2 rounded-xl bg-[#0F1B2D] px-4 py-3 text-sm font-bold text-white disabled:opacity-50"><Copy size={16}/>Copiar link do convite</button>
-        {typeof navigator.share==='function' && <button type="button" disabled={sharing} onClick={()=>void share(false)} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold"><Share2 size={16}/>Compartilhar convite</button>}
-      </div>
-    </>}
-    {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
-    {error && <div><p role="alert" className="text-sm text-red-800">{error}</p>{!company && <button type="button" onClick={()=>setRevision((n)=>n+1)} className="mt-2 underline text-sm">Tentar novamente</button>}</div>}
-  </section>;
+  const texto = company && `Olá! Cadastre-se como motorista da ${company.name}. Baixe o app por este link e faça o seu pedido: ${company.url}`;
+  return (
+    <section aria-label="Convite de motorista" className={`${CARTAO} flex flex-col gap-3.5 p-5 text-[15px] text-navy-800`}>
+      <p>Mande o convite. O motorista instala o app e o pedido aparece em Motoristas, para você aprovar.</p>
+      {loading && <p role="status" className="text-[#55657C]">Preparando o convite...</p>}
+      {company && <>
+        <label className={ROTULO}>Link do convite<input aria-label="Link de convite da empresa" value={company.url} readOnly onFocus={e => e.target.select()} className={CAMPO} /></label>
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+          <a href={`https://wa.me/?text=${encodeURIComponent(texto!)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] bg-[#166534] px-[18px] text-[14.5px] font-bold text-white hover:bg-[#14532D]"><MessageCircle aria-hidden="true" className="h-5 w-5" />Enviar convite pelo WhatsApp</a>
+          <button type="button" onClick={() => void copiar()} className={BOTAO_CLARO}><Copy aria-hidden="true" className="h-[18px] w-[18px]" />Copiar link do convite</button>
+        </div>
+      </>}
+      {notice && <p role="status" className="font-semibold text-[#14532D]">{notice}</p>}
+      {error && <div><p role="alert" className="font-semibold text-red-700">{error}</p>{!company && <button type="button" onClick={() => setRevision(n => n + 1)} className="min-h-11 font-bold underline underline-offset-4">Tentar de novo</button>}</div>}
+    </section>
+  );
 }

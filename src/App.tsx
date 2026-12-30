@@ -1,17 +1,16 @@
 import { ReceiptsView } from './components/dashboard/ReceiptsView';
-import { AttendanceHistoryView } from './components/dashboard/AttendanceHistoryView';
+import { ReportsView } from './components/relatorios/ReportsView';
 import { lazy, Suspense, useState, useEffect } from 'react';
 import { DashboardLayout } from './components/layout/DashboardLayout';
-import type { ActiveTab } from './components/layout/Sidebar';
+import type { ActiveTab } from './components/layout/navigation';
 import { OverviewView } from './components/dashboard/OverviewView';
 import { NewRouteView } from './components/routing/NewRouteView';
-import { DriverApprovalsView } from './components/drivers/DriverApprovalsView';
 import { DriversView } from './components/drivers/DriversView';
 import { DeliveriesView } from './components/deliveries/DeliveriesView';
 import { AuthGate } from './components/AuthGate';
-import { CompanySettings } from './components/CompanySettings';
+import { SettingsView } from './components/configuracoes/SettingsView';
 import { CustomerTrackingView } from './components/public/CustomerTrackingView';
-import { CompanyRecords } from './components/CompanyRecords';
+import { ClientsView } from './components/clientes/ClientsView';
 import { PublicReceiptView } from './components/public/PublicReceiptView';
 import { DriverInviteView } from './components/public/DriverInviteView';
 
@@ -21,6 +20,8 @@ const EntregaCondoPresentation = lazy(() => import('./components/public/EntregaC
 export function App() {
   const [emailActionKey, setEmailActionKey] = useState(() => window.location.hash);
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => /^#\/?assinatura\/?$/.test(window.location.hash) ? 'settings' : 'overview');
+  const [soProblemas, setSoProblemas] = useState(false);
+  const abrirTela = (tela: ActiveTab) => { setSoProblemas(false); setActiveTab(tela); };
   const [currentPath, setCurrentPath] = useState(() => ({
     pathname: typeof window !== 'undefined' ? window.location.pathname : '',
     hash: typeof window !== 'undefined' ? window.location.hash : '',
@@ -69,37 +70,28 @@ export function App() {
   return (
     <AuthGate key={/^#\/?cadastro\/?$/.test(currentPath.hash) ? 'cadastro' : 'login'} initialMode={/^#\/?cadastro\/?$/.test(currentPath.hash) ? 'cadastro' : 'login'}><DashboardLayout
       activeTab={activeTab}
-      onTabChange={setActiveTab}
-      onOpenNewDelivery={() => setActiveTab('new_route')}
+      onTabChange={abrirTela}
     >
       {activeTab === 'new_route' && (
         <NewRouteView />
       )}
 
       {activeTab === 'overview' && (
-        <OverviewView 
-          onGoToOptimizer={() => setActiveTab('new_route')}
-          onOpenNewDelivery={() => setActiveTab('new_route')}
-          onNavigate={setActiveTab}
-        />
-      )}
-
-      {activeTab === 'approvals' && (
-        <DriverApprovalsView />
+        <OverviewView onAbrir={abrirTela} onVerProblemas={() => { setSoProblemas(true); setActiveTab('deliveries'); }} />
       )}
 
       {activeTab === 'deliveries' && (
-        <DeliveriesView onOpenNewDelivery={() => setActiveTab('new_route')} />
+        <DeliveriesView soProblemas={soProblemas} onAbrirNovaRota={() => setActiveTab('new_route')} />
       )}
 
       {activeTab === 'drivers' && <DriversView />}
 
-      {activeTab === 'condos' && <CompanyRecords table="clientes_enderecos" title="Clientes e endereços" />}
+      {activeTab === 'condos' && <ClientsView />}
 
       {activeTab === 'proofs' && <ReceiptsView />}
-      {activeTab === 'history' && <AttendanceHistoryView />}
+      {activeTab === 'history' && <ReportsView />}
 
-      {activeTab === 'settings' && <CompanySettings />}
+      {activeTab === 'settings' && <SettingsView />}
 
       {/* Modal de Nova Entrega */}
 

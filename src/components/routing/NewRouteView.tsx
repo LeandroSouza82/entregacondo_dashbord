@@ -15,43 +15,31 @@ import { ClienteCondominioSearchInput } from './ClienteCondominioSearchInput';
 import { SavedContactsPicker, formatarTelefone } from './SavedContactsPicker';
 import type { ClienteEnderecoItem } from '../../features/routes/types/clienteEndereco';
 import { salvarClienteEndereco } from '../../features/routes/services/salvarClienteEndereco';
-import { ObterIconeVeiculo } from '../../assets/icons/vehicles/VehicleIcons';
 import { normalizarTipoVeiculo } from '../../features/routes/utils/vehicleMovement';
-import { 
-  Check, 
-  MessageSquare, 
-  Send, 
-  CheckCircle2,
-  PackageCheck,
-  Inbox,
-  FileText,
-  AlertCircle,
-  ChevronDown,
-  X,
-  MapPin,
-  Sparkles,
-  BookmarkCheck,
-  Trash2,
-  Copy
-} from 'lucide-react';
+import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { sendRouteToWhatsApp, copyRouteToClipboard } from '../../utils/whatsappRouteFormatter';
 
-function WhatsAppIcon({ className = 'w-4 h-4' }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L0 24l6.335-1.662c1.746.953 3.71 1.456 5.711 1.457h.004c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/>
-    </svg>
-  );
-}
-import { BalanceteSelectorPopover } from './BalanceteSelectorPopover';
-import { DocumentosSelectorPopover } from './DocumentosSelectorPopover';
-import { 
-  obterChipsCustomizados, 
-  salvarChipCustomizado, 
-  removerChipCustomizado 
-} from '../../features/routes/services/chipsCustomizadosStorage';
+import { limparRascunhoRota, obterRascunhoRota, salvarRascunhoRota } from '../../features/routes/services/rascunhoRota';
+import { salvarSede } from '../../features/empresa/sede';
+import { vincularNovasTentativas } from '../../features/deliveries/resolverOcorrencia';
+import { salvarChipCustomizado } from '../../features/routes/services/chipsCustomizadosStorage';
+import { formatarTelefoneDigitado } from '../../features/routes/utils/telefone';
+import { BOTAO_ESCURO, CAMPO, CARTAO, ROTULO } from './nova-rota/estilos';
+import { DriverPicker } from './nova-rota/DriverPicker';
+import { ObservationField } from './nova-rota/ObservationField';
+import { PlanningConditions } from './nova-rota/PlanningConditions';
+import { RouteActions } from './nova-rota/RouteActions';
+import { RouteSummary } from './nova-rota/RouteSummary';
+import { SendBar } from './nova-rota/SendBar';
+import { OtherServiceField, ServiceTypePicker } from './nova-rota/ServiceTypePicker';
+import { StartPoint } from './nova-rota/StartPoint';
+import type { DadosParada } from './nova-rota/StopEditForm';
+import { StepTitle } from './nova-rota/StepTitle';
+import { StopList } from './nova-rota/StopList';
 import type { PontoParada, PontoCoordenada } from '../../types/logistics';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
+import { nomeCurto } from '../../lib/nomeCurto';
+import { useSinalDosMotoristas } from '../../features/routes/services/useSinalDosMotoristas';
 import {
   obterPontoPartidaPadrao,
   salvarPontoPartidaPadrao,
@@ -77,60 +65,6 @@ interface MotoristaItem {
   empresa_id?: string;
 }
 
-const CHIPS_OBSERVACOES = [
-  'Documentos',
-  'Balancete',
-  'Interfonar antes',
-  'Portaria só até às 17h',
-];
-
-const STORAGE_KEY_ROTA_RASCUNHO = 'ec_draft_current_route';
-
-export interface RotaRascunho {
-  motoristaAtivo: string;
-  entregasDaRota: PontoParada[];
-  observacaoTexto: string;
-  otimizarAutomatico: boolean;
-  pontoPartida?: PontoPartidaItem;
-  pontoPartidaTexto?: string;
-  timestamp: number;
-  condicoesNovoPedido?: DraftRule;
-  saidaPrevista?: string;
-}
-
-export function obterRascunhoRota(): RotaRascunho | null {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY_ROTA_RASCUNHO);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed && Array.isArray(parsed.entregasDaRota)) {
-      return parsed;
-    }
-  } catch (e) {
-    console.warn('[NewRouteView] Falha ao recuperar rascunho da rota:', e);
-  }
-  return null;
-}
-
-export function salvarRascunhoRota(rascunho: RotaRascunho): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY_ROTA_RASCUNHO, JSON.stringify(rascunho));
-  } catch (e) {
-    console.warn('[NewRouteView] Falha ao salvar rascunho da rota:', e);
-  }
-}
-
-export function limparRascunhoRota(): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    window.localStorage.removeItem(STORAGE_KEY_ROTA_RASCUNHO);
-  } catch (e) {
-    console.warn('[NewRouteView] Falha ao limpar rascunho da rota:', e);
-  }
-}
-
 export const NewRouteView: React.FC = () => {
   // Carrega rascunho persistido para evitar perda de dados ao alternar de aba
   const rascunhoInicial = useMemo(() => obterRascunhoRota(), []);
@@ -139,7 +73,6 @@ export const NewRouteView: React.FC = () => {
   const [otimizarAutomatico, setOtimizarAutomatico] = useState<boolean>(() => 
     typeof rascunhoInicial?.otimizarAutomatico === 'boolean' ? rascunhoInicial.otimizarAutomatico : true
   );
-  const [dataRota, setDataRota] = useState<string>(() => new Date().toLocaleDateString('pt-BR'));
   const [empresaId, setEmpresaId] = useState<string>('');
   
   // Ponto de partida inicializado com a preferência persistida da empresa ou rascunho
@@ -189,10 +122,6 @@ export const NewRouteView: React.FC = () => {
   const [saidaPrevista,setSaidaPrevista]=useState(()=>rascunhoInicial?.saidaPrevista ?? planningNow());
   const [editingRule,setEditingRule]=useState<string|null>(null);
   const [scheduleRevision,setScheduleRevision]=useState(0);
-  const [salvarParaProximas, setSalvarParaProximas] = useState<boolean>(true);
-  const [isBalanceteOpen, setIsBalanceteOpen] = useState<boolean>(false);
-  const [isDocumentosOpen, setIsDocumentosOpen] = useState<boolean>(false);
-  const [chipsCustomizados, setChipsCustomizados] = useState<string[]>(() => obterChipsCustomizados());
 
   // Alertas de feedback
   const [mensagemSucesso, setMensagemSucesso] = useState<string | null>(null);
@@ -260,19 +189,33 @@ export const NewRouteView: React.FC = () => {
     }
   }, [entregasDaRota, motoristaAtivo, observacaoTexto, otimizarAutomatico, pontoPartida, pontoPartidaTexto, draftRule, saidaPrevista]);
 
+  const limparFormulario = useCallback(() => {
+    setNomeCliente('');
+    setWhatsappCliente('');
+    setClienteSelecionadoId(null);
+    setFuncaoContato('');
+    setEnderecoTexto('');
+    setObservacaoTexto('');
+    setTipoTarefa('entrega');
+    setDraftRule(emptyDraftRule());
+    setEspecificacaoOutro('');
+    setErroValidacao(null);
+    setCoordenadasSelecionadas(null);
+    setPontoPreview(null);
+  }, []);
+
   const handleLimparRascunho = useCallback(() => {
     limparRascunhoRota();
     setEntregasDaRota([]);
-    setObservacaoTexto('');
-    setDraftRule(emptyDraftRule());
+    limparFormulario();
     setSaidaPrevista(planningNow());
     setMensagemSucesso('Rascunho da rota limpo com sucesso.');
     setTimeout(() => setMensagemSucesso(null), 3000);
-  }, []);
+  }, [limparFormulario]);
 
   const handleRemoverParada = useCallback((id: string) => {
     if (entregasDaRota.some(p=>p.coletaOrigemId===id)) {
-      setMensagemErro('Remova o vínculo das entregas em Editar condições antes de excluir esta coleta.');
+      setMensagemErro('Remova o vínculo na entrega (lápis, depois Horário e coleta vinculada) antes de excluir esta coleta.');
       return;
     }
     setEntregasDaRota(prev => {
@@ -339,14 +282,18 @@ export const NewRouteView: React.FC = () => {
   const verifiedSchedule=scheduled?.key===scheduleKey ? scheduled : null;
   const schedulePlan=verifiedSchedule?.plan;
 
+  // O mapa das ruas confirmou que a ordem digitada é mais curta que a sugerida (guarda o conjunto de paradas).
+  const [digitadaVence, setDigitadaVence] = useState('');
+  const usarDigitada = matrixKey !== '[]' && digitadaVence === matrixKey;
+
   // Lista de paradas a renderizar no mapa: ordenada pela melhor sequência se otimização estiver ativa
   const paradasParaOMapa = useMemo(() => {
     if (constrained) return schedulePlan ? schedulePlan.order.map(i=>({...entregasDaRota[i-1],sequencia:0})).map((p,i)=>({...p,sequencia:i+1})) : entregasDaRota;
-    if (otimizarAutomatico && heuristicMetrics.paradasOtimizadas.length > 0) {
+    if (otimizarAutomatico && !usarDigitada && heuristicMetrics.paradasOtimizadas.length > 0) {
       return heuristicMetrics.paradasOtimizadas;
     }
     return entregasDaRota;
-  }, [otimizarAutomatico, heuristicMetrics.paradasOtimizadas, entregasDaRota, constrained, schedulePlan]);
+  }, [otimizarAutomatico, heuristicMetrics.paradasOtimizadas, entregasDaRota, constrained, schedulePlan, usarDigitada]);
 
   const roadKey = JSON.stringify([
     [[pontoPartida.coordenadas.lng, pontoPartida.coordenadas.lat], ...entregasDaRota.map(p => [p.coordenadas.lng, p.coordenadas.lat])],
@@ -361,11 +308,15 @@ export const NewRouteView: React.FC = () => {
     // Espera o gestor parar de mexer nas paradas antes de gastar cota.
     const timer = setTimeout(() => {
       Promise.all([fetchRoadPlan(original, token, controller.signal), fetchRoadPlan(selected, token, controller.signal)])
-        .then(([a,b]) => { if (!controller.signal.aborted) setRoadTotals({key: roadKey, original:a, selected:b}); })
+        .then(([a,b]) => {
+          if (controller.signal.aborted) return;
+          setRoadTotals({key: roadKey, original:a, selected:b});
+          if (!constrained && b.kilometers > a.kilometers + 0.05) setDigitadaVence(matrixKey);
+        })
         .catch(() => { if (!controller.signal.aborted) setRoadTotals(null); });
     }, 1200);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [roadKey]);
+  }, [roadKey, matrixKey, constrained]);
   const verifiedTotals = roadTotals?.key === roadKey ? roadTotals : null;
   const originalKm = verifiedTotals?.original.kilometers || 0;
   const selectedKm = verifiedTotals?.selected.kilometers || 0;
@@ -440,11 +391,8 @@ export const NewRouteView: React.FC = () => {
     if (empresaId) {
       void hasActiveSupabaseSession().then(async has => {
         if (!has) return;
-        void supabase.from('empresas').update({ cidade: enderecoFinal.split(',').pop()?.trim() || 'Palhoça' }).eq('id', empresaId);
-        const { data, error } = await supabase.rpc('configurar_ponto_partida_empresa', {
-          p_empresa_id: empresaId, p_endereco: enderecoFinal, p_lat: coordsFinais.lat, p_lng: coordsFinais.lng,
-        });
-        if (error || (data as { sucesso?: boolean } | null)?.sucesso !== true) {
+        try { await salvarSede(empresaId, { endereco: enderecoFinal, coordenadas: coordsFinais }); }
+        catch {
           setMensagemErro('A sede ficou salva só neste navegador. Não consegui gravar na empresa; tente fixar de novo.');
           setTimeout(() => setMensagemErro(null), 5000);
         }
@@ -453,6 +401,7 @@ export const NewRouteView: React.FC = () => {
   }, [pontoPartida, pontoPartidaTexto, empresaId]);
 
   const [MOTORISTAS, setMotoristas] = useState<MotoristaItem[]>([]);
+  const sinais = useSinalDosMotoristas(empresaId);
   const [despachando, setDespachando] = useState(false);
   const despachoKey = useRef(crypto.randomUUID());
   useEffect(() => {
@@ -549,7 +498,7 @@ export const NewRouteView: React.FC = () => {
       coordenadas: coords,
     });
     setErroValidacao(null);
-    setMensagemSucesso(`"${item.nome_identificador}" carregado do banco local (sem custo de API).`);
+    setMensagemSucesso(`"${item.nome_identificador}" carregado dos clientes salvos.`);
     setTimeout(() => setMensagemSucesso(null), 3500);
   }, []);
 
@@ -579,7 +528,7 @@ export const NewRouteView: React.FC = () => {
         endereco_completo: dados.endereco,
         coordenadas: dados.coordenadas,
       }).then(() => {
-        setMensagemSucesso(`"${dados.nome}" geocodificado pelo Google Places e gravado na base de dados da empresa.`);
+        setMensagemSucesso(`"${dados.nome}" salvo nos clientes da empresa.`);
         setTimeout(() => setMensagemSucesso(null), 4000);
       }).catch((e) => {
         console.warn('Persistência automática em background:', e);
@@ -605,6 +554,63 @@ export const NewRouteView: React.FC = () => {
     });
     setErroValidacao(null);
   }, [nomeCliente]);
+
+  // Guarda o cliente e o celular para as próximas rotas. Devolve o id gravado.
+  const gravarCliente = async (c: { nome: string; endereco: string; coordenadas: PontoCoordenada; telefone: string; observacao: string }, funcao = '') => {
+    const saved = await salvarClienteEndereco({
+      empresa_id: empresaId,
+      nome_identificador: c.nome,
+      // Sem número digitado: mantém o que já estava salvo para este cliente.
+      whatsapp_cliente: c.telefone || undefined,
+      endereco_completo: c.endereco,
+      coordenadas: c.coordenadas,
+      observacoes_acesso: c.observacao || undefined,
+    });
+    if (saved?.id && c.telefone) {
+      void supabase.rpc('salvar_contato_cliente', {p_cliente_endereco_id: saved.id, p_telefone: c.telefone, p_funcao: funcao || null})
+        .then(({error}) => { if (error) console.warn('Contato não salvo:', error.message); });
+    }
+    return saved?.id;
+  };
+
+  // Edição de uma parada já na lista. Devolve a mensagem de erro, ou null quando salvou.
+  const handleSalvarParada = async (id: string, dados: DadosParada): Promise<string | null> => {
+    const parada = entregasDaRota.find(p => p.id === id);
+    if (!parada) return 'Esta parada não está mais na rota.';
+    const nome = dados.nome.trim(), endereco = dados.endereco.trim(), observacao = dados.observacao.trim();
+    if (!nome) return 'Informe o cliente ou condomínio.';
+    if (!endereco) return 'Informe o endereço.';
+    let telefone: string;
+    try { telefone = normalizeCustomerWhatsApp(dados.telefone); } catch (error) { return (error as Error).message; }
+    const novoLocal = endereco !== parada.enderecoFormatado.trim() || dados.coordenadas?.lat !== parada.coordenadas.lat || dados.coordenadas?.lng !== parada.coordenadas.lng;
+    let coordenadas = dados.coordenadas;
+    if (!coordenadasValidas(coordenadas)) coordenadas = (await geocodificarEndereco(endereco).catch(() => null))?.coordenadas ?? null;
+    if (!coordenadasValidas(coordenadas)) return erroLocalizacaoEndereco;
+    let clienteEnderecoId = parada.clienteEnderecoId;
+    if (novoLocal || nome !== parada.destinatario || (telefone && telefone !== parada.whatsappCliente) || clienteEnderecoId.startsWith('cli-')) {
+      try {
+        clienteEnderecoId = await gravarCliente({ nome, endereco, coordenadas, telefone, observacao }) ?? clienteEnderecoId;
+      } catch (e) {
+        console.warn('Falha ao gravar o cliente da parada editada:', e);
+        // Com endereço novo, o id antigo levaria o motorista ao lugar errado.
+        if (novoLocal || clienteEnderecoId.startsWith('cli-')) return 'Não foi possível salvar o endereço. Tente de novo.';
+      }
+    }
+    const destino = coordenadas;
+    setEntregasDaRota(prev => prev.map(p => p.id === id ? {
+      ...p, clienteEnderecoId, destinatario: nome, nomeLocal: p.nomeLocal === p.destinatario ? nome : p.nomeLocal,
+      enderecoFormatado: endereco, coordenadas: destino, whatsappCliente: telefone, observacoesGestor: observacao || undefined,
+    } : p));
+    despachoKey.current = crypto.randomUUID();
+    return null;
+  };
+
+  // Ordem escolhida à mão: desliga a rota inteligente para não ser refeita.
+  const handleOrdem = useCallback((ids: string[]) => {
+    setOtimizarAutomatico(false);
+    setEntregasDaRota(prev => ids.map(id => prev.find(p => p.id === id)).filter((p): p is PontoParada => !!p));
+    despachoKey.current = crypto.randomUUID();
+  }, []);
 
   const handleAdicionarEntrega = async () => {
     const nomeFinal = nomeCliente.trim() || enderecoTexto.trim().split(',')[0].trim();
@@ -670,99 +676,27 @@ export const NewRouteView: React.FC = () => {
 
     // Memória inteligente: se "outros" foi especificado, salva o termo como chip permanente
     if (tipoTarefa === 'outros' && especificacaoOutro.trim()) {
-      setChipsCustomizados(salvarChipCustomizado(especificacaoOutro.trim()));
+      salvarChipCustomizado(especificacaoOutro.trim());
     }
 
     // O despacho exige endereço gravado no banco: a parada é sempre persistida
-    if (coords) {
-      try {
-        const saved = await salvarClienteEndereco({
-          empresa_id: empresaId,
-          nome_identificador: nomeFinal,
-          // Sem número digitado: mantém o que já estava salvo para este cliente.
-          whatsapp_cliente: normalizedPhone || undefined,
-          endereco_completo: enderecoTexto.trim(),
-          coordenadas: coords,
-          observacoes_acesso: observacaoTexto.trim() || undefined,
-        });
-        if (saved?.id) {
-          nova.clienteEnderecoId = saved.id;
-          // Guarda o número na agenda deste cliente (com a função, se marcada).
-          if (normalizedPhone) {
-            void supabase.rpc('salvar_contato_cliente', {p_cliente_endereco_id: saved.id, p_telefone: normalizedPhone, p_funcao: funcaoContato || null})
-              .then(({error}) => { if (error) console.warn('Contato não salvo:', error.message); });
-          }
-        }
-      } catch (e) {
-        console.warn('Persistência opcional no Supabase falhou (mantendo parada na rota):', e);
-      }
+    try {
+      nova.clienteEnderecoId = await gravarCliente({ nome: nomeFinal, endereco: nova.enderecoFormatado, coordenadas: coords, telefone: normalizedPhone, observacao: observacaoTexto.trim() }, funcaoContato) ?? nova.clienteEnderecoId;
+    } catch (e) {
+      console.warn('Persistência opcional no Supabase falhou (mantendo parada na rota):', e);
     }
 
     setEntregasDaRota(prev => [...prev, nova]);
     despachoKey.current = crypto.randomUUID();
-    setNomeCliente('');
-    setWhatsappCliente('');
-    setClienteSelecionadoId(null);
-    setFuncaoContato('');
-    setEnderecoTexto('');
-    setObservacaoTexto('');
-    setTipoTarefa('entrega');
-    setDraftRule(emptyDraftRule());
-    setEspecificacaoOutro('');
-    setErroValidacao(null);
-    setCoordenadasSelecionadas(null);
-    setPontoPreview(null);
-    setIsBalanceteOpen(false);
-    setIsDocumentosOpen(false);
+    limparFormulario();
     const labelTipo = tipoTarefa === 'coleta' ? 'Coleta' : tipoTarefa === 'outros' ? (nova.descricaoOutro || 'Outro serviço') : 'Entrega';
-    setMensagemSucesso(`${labelTipo} para ${nova.destinatario} geolocalizada e adicionada à rota!`);
+    setMensagemSucesso(`${labelTipo} para ${nova.destinatario} adicionada à rota!`);
     setTimeout(() => setMensagemSucesso(null), 4000);
 
     // Retorna o foco natural para o campo de busca de cliente/condomínio
     setTimeout(() => {
       clienteInputRef.current?.focus();
     }, 50);
-  };
-
-  const handleChipClick = (texto: string) => {
-    setObservacaoTexto(prev => {
-      if (!prev) return texto;
-      if (prev.includes(texto)) return prev;
-      return `${prev}. ${texto}`;
-    });
-  };
-
-  const handleSelectBalancete = (mesAno: string) => {
-    const texto = `Balancete referente ao ${mesAno.toLowerCase()}`;
-    setObservacaoTexto(prev => {
-      if (!prev) return texto;
-      if (prev.includes(texto)) return prev;
-      return `${prev}. ${texto}`;
-    });
-  };
-
-  const handleSelectDocumento = (nomeDocumento: string) => {
-    const texto = nomeDocumento;
-    setObservacaoTexto(prev => {
-      if (!prev) return texto;
-      if (prev.includes(texto)) return prev;
-      return `${prev}. ${texto}`;
-    });
-
-    // Se for um item personalizado, grava automaticamente na memória de chips
-    const ehPadrao = [
-      'edital de convocação',
-      'registro de ata',
-      'prestação de contas',
-      'convenção / regimento interno',
-      'boletos',
-      'documentos',
-      'outros documentos',
-    ].includes(nomeDocumento.toLowerCase());
-
-    if (!ehPadrao) {
-      setChipsCustomizados(salvarChipCustomizado(nomeDocumento));
-    }
   };
 
   const handleEnviarParaMotorista = async () => {
@@ -782,7 +716,7 @@ export const NewRouteView: React.FC = () => {
     }
 
     if (entregasDaRota.some(p => !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(p.clienteEnderecoId))) {
-      setMensagemErro('Salve os endereços no banco antes de despachar. Ative a opção de salvar para próximas entregas.'); return;
+      setMensagemErro('Um dos endereços ainda não foi salvo. Edite a parada, toque em Salvar e tente de novo.'); return;
     }
     try {
       for (const p of entregasDaRota) validateDraftRule({date:p.janelaData ?? '',start:p.janelaInicio ?? '',end:p.janelaFim ?? '',collection:p.coletaOrigemId ?? '',minutes:Math.round(p.tempoMedioAtendimentoMinutos || 0)},p.tipoTarefa ?? 'entrega',entregasDaRota);
@@ -855,6 +789,11 @@ export const NewRouteView: React.FC = () => {
         setMensagemSucesso(resp.mensagem);
         setDespachoEnviado(resp.mensagem);
         setTimeout(() => setDespachoEnviado(null), 6000);
+        // Paradas que vieram de "Tentar de novo": tira o problema da lista de pendências.
+        if (!(await vincularNovasTentativas(paradasParaOMapa))) {
+          setMensagemErro('A rota foi enviada, mas um problema antigo continua aberto na tela Entregas.');
+          setTimeout(() => setMensagemErro(null), 8000);
+        }
         limparRascunhoRota();
         setEntregasDaRota([]);
         despachoKey.current = crypto.randomUUID();
@@ -889,37 +828,48 @@ export const NewRouteView: React.FC = () => {
     }
   };
 
+  const handleEscolherPartida = (dados: { enderecoCompleto: string; nomeLocal?: string; coordenadas: PontoCoordenada }) => {
+    const { lat, lng } = dados.coordenadas;
+    setPontoPartida({ nome: dados.nomeLocal || dados.enderecoCompleto.split(',')[0].trim() || 'Ponto de Partida', endereco: dados.enderecoCompleto, lat, lng, coordenadas: dados.coordenadas });
+    setPontoPartidaTexto(dados.enderecoCompleto);
+    setIsPadraoFixado(false);
+  };
+
+  const nomeDoMotorista = motoristaSelecionado ? nomeCurto(motoristaSelecionado.nome, MOTORISTAS.map(m => m.nome)) : '';
+  const paradasParaCompartilhar = entregasDaRota.length > 0 ? paradasParaOMapa : ultimaRotaDespachada?.paradas ?? [];
+  const calculado = !!verifiedTotals && entregasDaRota.length > 0;
+  const tempoCompleto = calculado && serviceEstimate.complete;
+  const kmTexto = (km: number) => calculado ? `${km.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km` : '—';
+  const tempoTexto = calculado ? formatarTempoMinutos(Math.ceil(selectedMin + (tempoCompleto ? serviceEstimate.minutes : 0))) : '—';
+  const temEconomia = calculado && otimizarAutomatico && metricasRota.economiaKm > 0;
+  const avisoResumo = entregasDaRota.length === 0 ? 'Adicione paradas para ver a distância e o tempo.'
+    : !calculado ? 'Aguardando o cálculo pelas ruas. Você já pode enviar a rota.'
+    : temEconomia ? `A rota inteligente economiza ${kmTexto(metricasRota.economiaKm)} e ${metricasRota.economiaTempoMinutos} min.`
+    : otimizarAutomatico ? 'Esta já é a melhor ordem encontrada.' : 'Seguindo a ordem que você escolheu.';
+  const partida = pontoPartida.coordenadas;
+  const coordenadaOu = (valor: number | null | undefined, padrao: number) => valor && !isNaN(Number(valor)) ? Number(valor) : padrao;
+  const veiculosNoMapa = motoristaSelecionado ? [{
+    id: motoristaSelecionado.id,
+    nome: motoristaSelecionado.nome,
+    veiculo_tipo: normalizarTipoVeiculo(motoristaSelecionado.veiculoTipo, motoristaSelecionado.veiculo),
+    veiculo_modelo: motoristaSelecionado.veiculo,
+    veiculo_placa: '',
+    status: 'em_rota' as const,
+    coordenadas: { lat: coordenadaOu(motoristaSelecionado.latitude_atual, partida.lat), lng: coordenadaOu(motoristaSelecionado.longitude_atual, partida.lng) },
+  }] : [];
+
   return (
-    <div className="space-y-6 text-[#0F1B2D] animate-fadeIn">
+    <div className="space-y-5 text-navy-800">
       {editingRule && entregasDaRota.find(p=>p.id===editingRule) && <RouteRuleEditor key={editingRule}
         stop={entregasDaRota.find(p=>p.id===editingRule)!} stops={entregasDaRota} onClose={()=>setEditingRule(null)}
         onSave={value=>{setEntregasDaRota(prev=>prev.map(p=>p.id===editingRule?{...p,janelaData:value.date || undefined,janelaInicio:value.start || undefined,janelaFim:value.end || undefined,coletaOrigemId:value.collection || undefined,tempoMedioAtendimentoMinutos:value.minutes}:p));despachoKey.current=crypto.randomUUID();setEditingRule(null);}}/>}
 
-      {/* Header Principal */}
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-[26px] font-extrabold text-[#0F1B2D] tracking-tight m-0">
-            Nova rota de entregas
-          </h1>
-          <p className="text-[#516074] text-sm mt-1">
-            Envie os pedidos para o motorista conferir e aceitar no aplicativo.
-          </p>
+      <header className="flex items-center gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[28px] font-extrabold leading-tight tracking-tight">Nova rota</h1>
+          <p className="mt-1 text-[15px] text-[#55657C]">Siga os 3 passos. O rascunho é salvo sozinho.</p>
         </div>
-
-        <div className="flex items-center gap-3">
-          <label className="flex items-center gap-2 text-[13px] font-semibold text-[#2B3A4F]">
-            Data da rota
-            <input
-              type="text"
-              name="data_rota_ec"
-              autoComplete="off"
-              spellCheck={false}
-              value={dataRota}
-              onChange={(e) => setDataRota(e.target.value)}
-              className="h-11 border border-[#CBD5E1] rounded-[10px] px-3 text-sm text-[#0F1B2D] bg-white w-[150px] font-medium focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20 focus:border-[#1D4ED8]"
-            />
-          </label>
-        </div>
+        <button type="button" data-testid="btn-limpar-rascunho" onClick={handleLimparRascunho} className="min-h-11 shrink-0 px-2 text-sm font-bold text-[#55657C] hover:text-red-700">Limpar tudo</button>
       </header>
 
       {despachoEnviado && (
@@ -947,888 +897,81 @@ export const NewRouteView: React.FC = () => {
         </div>
       )}
 
-      {/* Grid Principal: 2 Colunas (flex: 3 e flex: 2) */}
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
-        {/* Coluna Esquerda: Passos 1, 2 e 3 */}
-        <div className="flex-1 w-full lg:max-w-[62%] space-y-6">
-          
-          {/* SEÇÃO 1: MOTORISTA */}
-          <section className="bg-white border border-gray-300 rounded-2xl p-5 shadow-card flex flex-col gap-4">
-            <div className="flex items-center gap-2.5">
-              <span className="w-[26px] h-[26px] rounded-full bg-[#0F1B2D] text-white flex items-center justify-center text-[13px] font-bold">
-                1
-              </span>
-              <h2 className="text-[17px] font-extrabold text-[#0F1B2D] m-0">Motorista</h2>
+      <div className="flex flex-col items-start gap-5 lg:flex-row lg:gap-6">
+        <div className="w-full min-w-0 space-y-5 lg:flex-1">
+          <DriverPicker motoristas={MOTORISTAS} sinais={sinais} selecionado={motoristaAtivo} onSelecionar={setMotoristaAtivo} />
+
+          <section className={`${CARTAO} space-y-4 p-5`}>
+            <div className="flex flex-wrap items-center gap-3">
+              <StepTitle step={2}>Adicione as paradas</StepTitle>
+              <ServiceTypePicker valor={tipoTarefa} onChange={tipo => { setTipoTarefa(tipo); setEspecificacaoOutro(''); setErroValidacao(null); }} />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {MOTORISTAS.map((m) => {
-                const isSelected = motoristaAtivo === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setMotoristaAtivo(m.id)}
-                    className={`text-left flex items-center gap-3 p-3.5 rounded-xl border-2 transition-all cursor-pointer ${
-                      isSelected
-                        ? 'border-[#1D4ED8] bg-[#EEF4FF] shadow-sm'
-                        : 'border-[#E1E6ED] bg-white hover:border-slate-300'
-                    }`}
-                  >
-                    <span
-                      style={{ backgroundColor: m.corAvatar }}
-                      className="w-10 h-10 rounded-full text-white inline-flex items-center justify-center font-bold text-[13px] flex-shrink-0"
-                    >
-                      {m.iniciais}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block font-bold text-sm text-[#0F1B2D] truncate">
-                        {m.nome}
-                      </span>
-                      <span className={`flex items-center gap-1.5 text-xs truncate ${isSelected ? 'text-[#334155]' : 'text-[#516074]'}`}>
-                        <ObterIconeVeiculo tipo={m.veiculoTipo || m.veiculo} size={15} />
-                        <span>{m.veiculo} · {m.status}</span>
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
+            {tipoTarefa === 'outros' && <OtherServiceField valor={especificacaoOutro} onChange={valor => { setEspecificacaoOutro(valor); setErroValidacao(null); }} />}
+
+            <div className={ROTULO}>
+              Cliente ou condomínio
+              <ClienteCondominioSearchInput inputRef={clienteInputRef} value={nomeCliente} empresaId={empresaId}
+                onChange={v => { setNomeCliente(v); setClienteSelecionadoId(null); }}
+                onSelectClienteEndereco={handleSelectClienteCondominio} onSelectGooglePlace={handleSelectGooglePlace}
+                placeholder="Digite o nome para buscar" />
             </div>
+
+            <div className={ROTULO}>
+              Endereço
+              <PlacesAutocompleteInput value={enderecoTexto} empresaId={empresaId} coordenadas={coordenadasSelecionadas}
+                onChange={value => { setEnderecoTexto(value); setCoordenadasSelecionadas(null); setPontoPreview(null); }}
+                onAddressSelect={handleAddressSelect} onSavedAddressSelect={handleSelectClienteCondominio}
+                placeholder="Digite o endereço ou escolha um cliente salvo" />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className={ROTULO}>
+                <span>Celular do cliente <span className="font-medium text-[#55657C]">(opcional)</span></span>
+                <input type="tel" inputMode="tel" name="whatsapp_cliente_ec" maxLength={25} autoComplete="off" value={whatsappCliente}
+                  onChange={e => { setWhatsappCliente(formatarTelefoneDigitado(e.target.value)); setFuncaoContato(''); }}
+                  placeholder="(48) 99999-9999" className={CAMPO} />
+              </label>
+              <p className="text-[13px] text-[#55657C]">Serve para o cliente receber a posição do motorista. Fica salvo para as próximas entregas.</p>
+              <SavedContactsPicker clienteEnderecoId={clienteSelecionadoId} telefoneAtual={whatsappCliente}
+                onEscolher={c => { setWhatsappCliente(formatarTelefone(c.telefone)); setFuncaoContato(c.funcao || ''); }}
+                funcao={funcaoContato} onFuncao={setFuncaoContato} />
+            </div>
+
+            <ObservationField valor={observacaoTexto} onChange={setObservacaoTexto} />
+
+            <details>
+              <summary className="flex min-h-11 w-fit cursor-pointer items-center text-sm font-bold underline underline-offset-4">Horário e coleta vinculada (opcional)</summary>
+              <div className="mt-2 rounded-xl bg-surface p-4"><RouteRuleFields value={draftRule} onChange={setDraftRule} type={tipoTarefa} stops={entregasDaRota} /></div>
+            </details>
+
+            {erroValidacao && <p role="alert" className="text-sm font-semibold text-red-700">{erroValidacao}</p>}
+            <button type="button" onClick={handleAdicionarEntrega} className={`${BOTAO_ESCURO} w-full`}>Adicionar parada</button>
           </section>
 
-          {/* SEÇÃO 2: ADICIONAR ENTREGA / PARADA */}
-          <section className="bg-white border border-gray-300 rounded-2xl p-5 shadow-card flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="w-[26px] h-[26px] rounded-full bg-[#0F1B2D] text-white flex items-center justify-center text-[13px] font-bold">
-                  2
-                </span>
-                <h2 className="text-[17px] font-extrabold text-[#0F1B2D] m-0">Adicionar parada</h2>
-              </div>
-              <span className="text-xs text-[#516074] font-medium">Endereços da empresa</span>
-            </div>
-
-            {/* SELETOR DE TIPO DE SERVIÇO (Segmented Buttons) */}
-            <div className="flex flex-col gap-2">
-              <label className="text-[13px] font-semibold text-[#2B3A4F]">
-                Tipo de serviço
-              </label>
-              <div className="grid grid-cols-3 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTipoTarefa('entrega');
-                    setEspecificacaoOutro('');
-                    setErroValidacao(null);
-                  }}
-                  className={`h-11 px-3 rounded-[10px] border flex items-center justify-center gap-2 text-sm font-bold transition-all ${
-                    tipoTarefa === 'entrega'
-                      ? 'bg-[#EEF4FF] border-[#1D4ED8] text-[#1D4ED8] shadow-sm ring-1 ring-[#1D4ED8]/20'
-                      : 'bg-slate-50 border-[#CBD5E1] text-[#516074] hover:bg-slate-100 hover:text-[#0F1B2D]'
-                  }`}
-                >
-                  <PackageCheck className="w-4 h-4" />
-                  <span>Entrega</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTipoTarefa('coleta');
-                    setEspecificacaoOutro('');
-                    setErroValidacao(null);
-                  }}
-                  className={`h-11 px-3 rounded-[10px] border flex items-center justify-center gap-2 text-sm font-bold transition-all ${
-                    tipoTarefa === 'coleta'
-                      ? 'bg-[#DDF3E4] border-[#15803D] text-[#14532D] shadow-sm ring-1 ring-[#15803D]/20'
-                      : 'bg-slate-50 border-[#CBD5E1] text-[#516074] hover:bg-slate-100 hover:text-[#0F1B2D]'
-                  }`}
-                >
-                  <Inbox className="w-4 h-4" />
-                  <span>Coleta</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTipoTarefa('outros');
-                    setErroValidacao(null);
-                  }}
-                  className={`h-11 px-3 rounded-[10px] border flex items-center justify-center gap-2 text-sm font-bold transition-all ${
-                    tipoTarefa === 'outros'
-                      ? 'bg-purple-50 border-purple-600 text-purple-700 shadow-sm ring-1 ring-purple-600/20'
-                      : 'bg-slate-50 border-[#CBD5E1] text-[#516074] hover:bg-slate-100 hover:text-[#0F1B2D]'
-                  }`}
-                >
-                  <FileText className="w-4 h-4" />
-                  <span>Outros</span>
-                </button>
-              </div>
-            </div>
-
-            {/* CAMPO DINÂMICO PARA "OUTROS" */}
-            {tipoTarefa === 'outros' && (
-              <div className="flex flex-col gap-1.5 p-3.5 bg-purple-50/60 border border-purple-200 rounded-xl animate-fadeIn">
-                <label className="flex items-center justify-between text-[13px] font-semibold text-purple-900">
-                  <span className="flex items-center gap-1.5">
-                    <FileText className="w-4 h-4 text-purple-600" />
-                    Especifique o serviço <span className="text-red-500 font-bold">*</span>
-                  </span>
-                  <span className="text-xs text-purple-600 font-normal">Obrigatório</span>
-                </label>
-                <input
-                  type="text"
-                  name="especificacao_outro_ec"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={especificacaoOutro}
-                  onChange={(e) => {
-                    setEspecificacaoOutro(e.target.value);
-                    if (erroValidacao) setErroValidacao(null);
-                  }}
-                  placeholder="Ex: Registro de Ata, Leitura de Água/Gás, Vistoria Técnica..."
-                  className={`h-11 border ${
-                    erroValidacao ? 'border-red-500 bg-red-50/50 ring-2 ring-red-400/25' : 'border-purple-300 bg-white'
-                  } rounded-[10px] px-3.5 text-sm text-[#0F1B2D] focus:outline-none focus:ring-2 focus:ring-purple-500/25 focus:border-purple-600 transition-all`}
-                  autoFocus
-                />
-                {erroValidacao ? (
-                  <div className="flex items-center gap-1.5 text-xs text-red-600 font-semibold mt-0.5">
-                    <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span>{erroValidacao}</span>
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <span className="text-[11px] text-purple-700 font-medium">Sugestões rápidas:</span>
-                    {['Registro de Ata', 'Leitura de Água/Gás', 'Assinatura Notarial', 'Vistoria Predial'].map((sugestao) => (
-                      <button
-                        key={sugestao}
-                        type="button"
-                        onClick={() => {
-                          setEspecificacaoOutro(sugestao);
-                          setErroValidacao(null);
-                        }}
-                        className="text-[11px] px-2 py-0.5 rounded-md bg-white border border-purple-200 text-purple-800 hover:bg-purple-100 transition-colors cursor-pointer"
-                      >
-                        + {sugestao}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[13px] font-semibold text-[#2B3A4F]">
-                  Nome do cliente / Condomínio
-                </label>
-                <ClienteCondominioSearchInput
-                  inputRef={clienteInputRef}
-                  value={nomeCliente}
-                  onChange={(v) => { setNomeCliente(v); setClienteSelecionadoId(null); }}
-                  onSelectClienteEndereco={handleSelectClienteCondominio}
-                  onSelectGooglePlace={handleSelectGooglePlace}
-                  placeholder="Ex: Condomínio Jardim América ou Maria Fernanda"
-                  empresaId={empresaId}
-                />
-              </div>
-
-              <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-[#2B3A4F]">
-                WhatsApp do cliente (com DDD)
-                <input
-                  type="text"
-                  name="whatsapp_cliente_ec"
-                  inputMode="tel"
-                  maxLength={25}
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={whatsappCliente}
-                  onChange={(e) => { setWhatsappCliente(e.target.value); setFuncaoContato(''); }}
-                  placeholder="Ex: (48) 99999-9999"
-                  className="h-11 border border-[#CBD5E1] rounded-[10px] px-3 text-sm text-[#0F1B2D] bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20 focus:border-[#1D4ED8]"
-                />
-                <SavedContactsPicker
-                  clienteEnderecoId={clienteSelecionadoId}
-                  telefoneAtual={whatsappCliente}
-                  onEscolher={(c) => { setWhatsappCliente(formatarTelefone(c.telefone)); setFuncaoContato(c.funcao || ''); }}
-                  funcao={funcaoContato}
-                  onFuncao={setFuncaoContato}
-                />
-              </label>
-
-              {/* Endereço com Autocomplete de Alta Precisão (Google Places + Endereços Salvos) */}
-              <div className="sm:col-span-2 flex flex-col gap-1.5">
-                <label className="text-[13px] font-semibold text-[#2B3A4F]">
-                  Endereço
-                </label>
-                <PlacesAutocompleteInput
-                  value={enderecoTexto}
-                  onChange={(value) => {
-                    setEnderecoTexto(value);
-                    setCoordenadasSelecionadas(null);
-                    setPontoPreview(null);
-                  }}
-                  enderecosSalvos={[]}
-                  empresaId={empresaId}
-                  coordenadas={coordenadasSelecionadas}
-                  nomeCondominio={nomeCliente}
-                  blocoApto=""
-                  showSaveButton={true}
-                  onAddressSelect={handleAddressSelect}
-                  onSavedAddressSelect={handleSelectClienteCondominio}
-                  onSalvoComSucesso={(labelSalvo) => {
-                    setMensagemSucesso(`Endereço "${labelSalvo}" salvo no banco para futuras buscas.`);
-                    setTimeout(() => setMensagemSucesso(null), 4000);
-                  }}
-                />
-              </div>
-
-              <details className="rounded-xl border border-slate-200 p-3">
-                <summary className="cursor-pointer text-sm font-semibold">Horários e coleta vinculada (opcional)</summary>
-                <div className="mt-3"><RouteRuleFields value={draftRule} onChange={setDraftRule} type={tipoTarefa} stops={entregasDaRota}/></div>
-              </details>
-              {/* Observação para o motorista (inclua o apartamento aqui) */}
-              <div className="sm:col-span-2 flex flex-col gap-2">
-                <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-[#2B3A4F]">
-                  Observação para o motorista (inclua o apartamento aqui)
-                  <textarea
-                    rows={2}
-                    name="observacao_motorista_ec"
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={observacaoTexto}
-                    onChange={(e) => setObservacaoTexto(e.target.value)}
-                    className="border border-[#CBD5E1] rounded-[10px] p-2.5 text-sm text-[#0F1B2D] bg-white w-full resize-y focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20 focus:border-[#1D4ED8]"
-                  />
-                </label>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {CHIPS_OBSERVACOES.map((chip, i) => {
-                      if (chip === 'Documentos') {
-                        return (
-                          <div key={i} className="relative">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setIsDocumentosOpen(prev => !prev);
-                                setIsBalanceteOpen(false);
-                              }}
-                              className={`h-[30px] px-3 rounded-full border text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
-                                isDocumentosOpen
-                                  ? 'bg-blue-50 border-[#1D4ED8] text-[#1D4ED8] ring-2 ring-[#1D4ED8]/20 shadow-xs'
-                                  : 'border-[#D5DCE5] bg-white text-[#2B3A4F] hover:bg-slate-50'
-                              }`}
-                            >
-                              <span>+ Documentos</span>
-                              <ChevronDown
-                                className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${
-                                  isDocumentosOpen ? 'rotate-180 text-[#1D4ED8]' : ''
-                                }`}
-                              />
-                            </button>
-
-                            {isDocumentosOpen && (
-                              <DocumentosSelectorPopover
-                                onClose={() => setIsDocumentosOpen(false)}
-                                onSelect={(docNome) => {
-                                  handleSelectDocumento(docNome);
-                                  setIsDocumentosOpen(false);
-                                }}
-                              />
-                            )}
-                          </div>
-                        );
-                      }
-
-                      if (chip === 'Balancete') {
-                        return (
-                          <div key={i} className="relative">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setIsBalanceteOpen(prev => !prev);
-                                setIsDocumentosOpen(false);
-                              }}
-                              className={`h-[30px] px-3 rounded-full border text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
-                                isBalanceteOpen
-                                  ? 'bg-blue-50 border-[#1D4ED8] text-[#1D4ED8] ring-2 ring-[#1D4ED8]/20 shadow-xs'
-                                  : 'border-[#D5DCE5] bg-white text-[#2B3A4F] hover:bg-slate-50'
-                              }`}
-                            >
-                              <span>+ Balancete</span>
-                              <ChevronDown
-                                className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 ${
-                                  isBalanceteOpen ? 'rotate-180 text-[#1D4ED8]' : ''
-                                }`}
-                              />
-                            </button>
-
-                            {isBalanceteOpen && (
-                              <BalanceteSelectorPopover
-                                onClose={() => setIsBalanceteOpen(false)}
-                                onSelect={(mesAno) => {
-                                  handleSelectBalancete(mesAno);
-                                  setIsBalanceteOpen(false);
-                                }}
-                              />
-                            )}
-                          </div>
-                        );
-                      }
-
-                      return (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => handleChipClick(chip)}
-                          className="h-[30px] px-3 rounded-full border border-[#D5DCE5] bg-white text-[#2B3A4F] text-xs font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
-                        >
-                          + {chip}
-                        </button>
-                      );
-                    })}
-
-                    {/* Chips Personalizados Salvos na Memória Inteligente */}
-                    {chipsCustomizados.map((customChip) => (
-                      <div
-                        key={customChip}
-                        className="group inline-flex items-center h-[30px] rounded-full border border-purple-200 bg-purple-50 hover:bg-purple-100/90 text-purple-900 text-xs font-semibold transition-all shadow-2xs"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => handleChipClick(customChip)}
-                          className="pl-2.5 pr-1 py-1 flex items-center gap-1 cursor-pointer hover:text-purple-950"
-                          title={`Inserir "${customChip}" na observação`}
-                        >
-                          <span className="text-purple-600 font-bold">+</span>
-                          <span>{customChip}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setChipsCustomizados(removerChipCustomizado(customChip));
-                          }}
-                          className="pr-2 pl-0.5 py-1 text-purple-400 hover:text-red-600 transition-colors cursor-pointer rounded-r-full"
-                          title={`Remover "${customChip}" dos atalhos salvos`}
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {observacaoTexto.trim().length >= 3 && 
-                     observacaoTexto.trim().length <= 35 &&
-                     !CHIPS_OBSERVACOES.some(c => c.toLowerCase() === observacaoTexto.trim().toLowerCase()) &&
-                     !chipsCustomizados.some(c => c.toLowerCase() === observacaoTexto.trim().toLowerCase()) && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setChipsCustomizados(salvarChipCustomizado(observacaoTexto.trim()));
-                        }}
-                        className="text-xs text-purple-700 font-bold hover:text-purple-900 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
-                        title="Salvar esta observação como atalho permanente"
-                      >
-                        + Salvar como atalho
-                      </button>
-                    )}
-                    <span className="text-xs text-[#516074]">
-                      Aparece em destaque no app do motorista · {observacaoTexto.length}/200
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Ações do Form */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-              <label className="flex items-center gap-2 text-[13px] text-[#2B3A4F] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={salvarParaProximas}
-                  onChange={(e) => setSalvarParaProximas(e.target.checked)}
-                  className="w-[18px] h-[18px] accent-[#1D4ED8]"
-                />
-                Salvar este endereço para próximas entregas
-              </label>
-
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNomeCliente('');
-                    setWhatsappCliente('');
-                    setEnderecoTexto('');
-                    setObservacaoTexto('');
-                    setTipoTarefa('entrega');
-                    setEspecificacaoOutro('');
-                    setErroValidacao(null);
-                    setCoordenadasSelecionadas(null);
-                    setPontoPreview(null);
-                    setIsBalanceteOpen(false);
-                    setIsDocumentosOpen(false);
-                    setTimeout(() => clienteInputRef.current?.focus(), 50);
-                  }}
-                  className="h-11 px-4 rounded-[10px] border border-[#CBD5E1] bg-white text-[#0F1B2D] text-sm font-bold hover:bg-slate-50 transition-colors"
-                >
-                  Limpar
-                </button>
-                <button
-                  type="button"
-                  onClick={handleAdicionarEntrega}
-                  className="h-11 px-5 rounded-[10px] bg-[#C2410C] hover:bg-[#9A3412] active:scale-95 text-white text-sm font-bold transition-all shadow-md shadow-[#C2410C]/25"
-                >
-                  Adicionar à rota
-                </button>
-              </div>
-            </div>
-          </section>
-
-          {/* SEÇÃO 3: ENTREGAS DA ROTA */}
-          <section className="bg-white border border-gray-300 rounded-2xl p-5 shadow-card flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-              <div className="flex items-center gap-2.5">
-                <span className="w-[26px] h-[26px] rounded-full bg-[#0F1B2D] text-white flex items-center justify-center text-[13px] font-bold">
-                  3
-                </span>
-                <h2 className="text-[17px] font-extrabold text-[#0F1B2D] m-0">
-                  Entregas da rota · {paradasParaOMapa.length}
-                </h2>
-              </div>
-              <div className="flex items-center gap-2">
-                {entregasDaRota.length > 0 && (
-                  <>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                      <Check className="w-3 h-3 text-emerald-600" />
-                      Rascunho salvo
-                    </span>
-                    <button
-                      type="button"
-                      data-testid="btn-limpar-rascunho"
-                      onClick={handleLimparRascunho}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-red-600 px-2 py-0.5 rounded hover:bg-red-50 transition-colors cursor-pointer"
-                      title="Limpar rascunho de paradas"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                      Limpar rascunho
-                    </button>
-                  </>
-                )}
-                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
-                  otimizarAutomatico && metricasRota.paradasOtimizadas.length > 0
-                    ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                    : 'bg-[#DDF3E4] text-[#14532D]'
-                }`}>
-                  {otimizarAutomatico && metricasRota.paradasOtimizadas.length > 0 ? (
-                    <>
-                      <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                      {constrained ? (schedulePlan ? 'Sequência conferida' : verifiedSchedule?.error ? 'Revisar condições' : 'Conferindo condições') : 'Sequência Otimizada (Rota Inteligente)'}
-                    </>
-                  ) : (
-                    <>
-                      <Check className="w-3.5 h-3.5" />
-                      Ordem de cadastro
-                    </>
-                  )}
-                </span>
-              </div>
-            </div>
-
-            {constrained && <section className="space-y-2 rounded-xl bg-blue-50 p-3 text-sm" aria-label="Planejamento com condições">
-              <label className="block">Saída prevista (horário de Brasília)<input type="datetime-local" value={saidaPrevista} onChange={e=>setSaidaPrevista(e.target.value)} className="ml-2 rounded border p-2"/></label>
-              <div className="flex flex-wrap gap-3"><button type="button" className="font-semibold underline" onClick={()=>setSaidaPrevista(planningNow())}>Usar horário de agora</button><button type="button" className="font-semibold underline" onClick={()=>setScheduleRevision(v=>v+1)}>Recalcular horários</button></div>
-              <p role="status">{schedulePlan ? `Sequência conferida · ${Math.ceil((schedulePlan.finish-ruleDateTime(...saidaPrevista.split('T') as [string,string]))/60000)} min com atendimento e espera (${Math.ceil(schedulePlan.waitingSeconds/60)} min de espera). Previsão sujeita ao trânsito e ao atendimento real.` : verifiedSchedule?.error || 'Calculando horários e vínculos pelas ruas…'}</p>
-            </section>}
-            {paradasParaOMapa.length === 0 ? (
-              <div className="py-6 space-y-3">
-                <div className="text-center text-xs text-slate-400 font-medium">
-                  Nenhuma parada adicionada ainda. Busque um condomínio acima para adicionar.
-                </div>
-
-                {ultimaRotaDespachada && ultimaRotaDespachada.paradas.length > 0 && (
-                  <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className="text-lg">📲</span>
-                      <div>
-                        <p className="text-xs font-bold text-emerald-900 m-0">
-                          Última rota enviada ({ultimaRotaDespachada.paradas.length} parada{ultimaRotaDespachada.paradas.length > 1 ? 's' : ''}{ultimaRotaDespachada.motoristaNome ? ` · ${ultimaRotaDespachada.motoristaNome}` : ''})
-                        </p>
-                        <p className="text-[11px] text-emerald-700 m-0">
-                          A rota foi despachada. Você pode reenviar a lista para a gestão interna no WhatsApp ou copiar o texto.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleCopiarRota(ultimaRotaDespachada.paradas)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-all cursor-pointer shadow-2xs"
-                        title="Copiar texto da última rota enviada"
-                      >
-                        <Copy className="w-3.5 h-3.5 text-slate-500" />
-                        <span>Copiar texto</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleEnviarWhatsApp(ultimaRotaDespachada.paradas)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-emerald-300 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all cursor-pointer shadow-2xs"
-                        title="Reenviar última rota para o WhatsApp"
-                      >
-                        <WhatsAppIcon className="w-3.5 h-3.5 text-white" />
-                        <span>Reenviar última rota para o WhatsApp</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="divide-y divide-[#EAEFF4]">
-                {paradasParaOMapa.map((parada, idx) => {
-                  const tagAlerta = null;
-
-                  return (
-                    <div key={parada.id} className="flex items-center gap-3.5 py-3 flex-wrap">
-                      <div className={`w-[30px] h-[30px] rounded-full ${
-                        otimizarAutomatico ? 'bg-[#1D4ED8]' : 'bg-[#0F1B2D]'
-                      } text-white flex items-center justify-center font-bold text-[13px] flex-none shadow-sm`}>
-                        {idx + 1}
-                      </div>
-
-                      <div className="flex-1 min-w-[200px]">
-                        <div className="flex items-center flex-wrap gap-2">
-                          <span className="font-bold text-sm text-[#0F1B2D]">
-                            {parada.destinatario}
-                          </span>
-                          <span className="font-medium text-[#516074] text-xs">
-                            · {parada.nomeLocal}
-                          </span>
-
-                          {/* Badge elegante de Tipo de Tarefa */}
-                          {(!parada.tipoTarefa || parada.tipoTarefa === 'entrega') && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EEF4FF] text-[#1D4ED8] border border-blue-200 text-[11px] font-bold">
-                              <PackageCheck className="w-3 h-3" />
-                              Entrega
-                            </span>
-                          )}
-                          {parada.tipoTarefa === 'coleta' && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#DDF3E4] text-[#14532D] border border-emerald-200 text-[11px] font-bold">
-                              <Inbox className="w-3 h-3" />
-                              Coleta
-                            </span>
-                          )}
-                          {parada.tipoTarefa === 'outros' && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 text-[11px] font-bold">
-                              <FileText className="w-3 h-3" />
-                              {parada.descricaoOutro || 'Outros'}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[13px] text-[#2B3A4F] mt-0.5">
-                          {parada.enderecoFormatado}
-                        </div>
-                        {(parada.janelaData || parada.coletaOrigemId) && <p className="mt-1 text-xs text-blue-800">
-                          {parada.janelaData && `${parada.janelaData.split('-').reverse().join('/')} · ${parada.janelaInicio}–${parada.janelaFim}`}
-                          {parada.coletaOrigemId && ` · Após coleta: ${entregasDaRota.find(p=>p.id===parada.coletaOrigemId)?.nomeLocal || 'ver vínculo'}`}
-                        </p>}
-                        <button type="button" className="mt-1 text-xs font-semibold text-slate-500 underline" onClick={()=>setEditingRule(parada.id)}>Editar condições</button>
-                      </div>
-
-                      {tagAlerta && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FDEFC8] text-[#7A4A06] text-xs font-bold">
-                          <MessageSquare className="w-3.5 h-3.5" />
-                          {tagAlerta}
-                        </span>
-                      )}
-
-                      <div className="flex items-center gap-2.5 min-w-[85px] justify-end text-[13px] font-bold text-[#334155]">
-                        <span>⏱ {parada.tempoMedioAtendimentoMinutos || 11} min</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoverParada(parada.id)}
-                          className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
-                          title="Remover esta parada da rota"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="border-t border-[#EAEFF4] pt-3 flex flex-wrap items-center justify-between gap-3">
-              <span className="text-[13px] font-bold text-[#1D4ED8]">
-                {paradasParaOMapa.length > 0 ? `Total: ${paradasParaOMapa.length} parada(s)` : 'Aguardando cadastro de paradas'}
-              </span>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={paradasParaOMapa.length === 0}
-                  onClick={() => handleCopiarRota(paradasParaOMapa)}
-                  title="Copiar lista de entregas formatada para o WhatsApp"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
-                >
-                  <Copy className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Copiar texto</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={paradasParaOMapa.length === 0}
-                  onClick={() => handleEnviarWhatsApp(paradasParaOMapa)}
-                  title="Enviar lista de entregas para o WhatsApp"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
-                >
-                  <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Enviar p/ WhatsApp</span>
-                </button>
-              </div>
-            </div>
-          </section>
-
+          <StopList paradas={paradasParaOMapa} empresaId={empresaId} onOrdem={handleOrdem} onSalvar={handleSalvarParada} onRemover={handleRemoverParada} onCondicoes={setEditingRule} />
         </div>
 
-        {/* Coluna Direita: Seções 4 e 5 (Rota Inteligente, Mapa e Despacho) */}
-        <div className="w-full lg:w-[38%] space-y-6 sticky top-6">
-          
-          {/* SEÇÃO 4: ROTA INTELIGENTE & MAPA */}
-          <section className="bg-white border border-gray-300 rounded-2xl p-5 shadow-card flex flex-col gap-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-[17px] font-extrabold text-[#0F1B2D] m-0">Rota inteligente</h2>
-                  <span className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md ${
-                    otimizarAutomatico ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
-                  }`}>
-                    {otimizarAutomatico ? 'Ativada' : 'Ordem Manual'}
-                  </span>
-                </div>
-                <p className="text-[#516074] text-[13px] mt-1 leading-snug">
-                  {otimizarAutomatico
-                    ? 'Sequenciamento inteligente de paradas para menor distância e tempo.'
-                    : 'Seguindo a sequência de cadastro sem otimização de trajeto.'}
-                </p>
-              </div>
-
-              {/* Switch Liga/Desliga Rota Inteligente */}
-              <button
-                type="button"
-                onClick={() => setOtimizarAutomatico(prev => !prev)}
-                role="switch"
-                aria-checked={otimizarAutomatico}
-                title={otimizarAutomatico ? 'Clique para desativar a otimização de rota' : 'Clique para ativar a rota inteligente'}
-                className={`flex-none w-[48px] h-[28px] rounded-full p-[3px] transition-colors flex items-center cursor-pointer shadow-inner ${
-                  otimizarAutomatico ? 'bg-[#15803D] justify-end' : 'bg-slate-300 justify-start'
-                }`}
-              >
-                <div className="w-5 h-5 rounded-full bg-white shadow-md flex items-center justify-center">
-                  {otimizarAutomatico && <Sparkles className="w-3 h-3 text-[#15803D]" />}
-                </div>
-              </button>
-            </div>
-
-            {/* PONTO DE PARTIDA COM AUTOCOMPLETE E FIXAÇÃO COMO PADRÃO */}
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[#2B3A4F]">
-                  <MapPin className="w-4 h-4 text-navy-900" />
-                  <span>Ponto de partida da frota</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={handleFixarPontoPartidaPadrao}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    isPadraoFixado
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs'
-                      : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
-                  }`}
-                  title="Fixar este endereço nas preferências da empresa para que toda nova rota já inicie com a sede preenchida"
-                >
-                  <BookmarkCheck className={`w-3.5 h-3.5 ${isPadraoFixado ? 'text-emerald-600' : 'text-slate-400'}`} />
-                  <span>{isPadraoFixado ? 'Sede Fixada como Padrão' : 'Fixar como Padrão'}</span>
-                </button>
-              </div>
-
-              <PlacesAutocompleteInput
-                name="ponto_partida_autocomplete_ec"
-                placeholder="Buscar sede da empresa ou ponto de partida..."
-                value={pontoPartidaTexto}
-                onChange={(val) => {
-                  setPontoPartidaTexto(val);
-                  setIsPadraoFixado(false);
-                }}
-                onAddressSelect={(dados) => {
-                  const coords = dados.coordenadas;
-                  const nome = dados.nomeLocal || dados.enderecoCompleto.split(',')[0].trim() || 'Ponto de Partida';
-                  const novoPonto: PontoPartidaItem = {
-                    nome,
-                    endereco: dados.enderecoCompleto,
-                    lat: coords.lat,
-                    lng: coords.lng,
-                    coordenadas: coords,
-                  };
-                  setPontoPartida(novoPonto);
-                  setPontoPartidaTexto(dados.enderecoCompleto);
-                  setIsPadraoFixado(false);
-                  setMensagemSucesso(`Ponto de partida definido: ${novoPonto.nome}. Marcador "Início" atualizado no mapa.`);
-                  setTimeout(() => setMensagemSucesso(null), 3500);
-                }}
-                empresaId={empresaId}
-              />
-              <span className="text-[11px] text-slate-400">
-                Marcador "Início" posicionado no mapa. As distâncias da rota partem deste local.
-              </span>
-            </div>
-
-            {/* MAPA INTERATIVO MAPBOX */}
-            <RouteMap
-              pontoPartida={pontoPartida}
-              paradas={paradasParaOMapa}
-              pontoPreview={pontoPreview}
-              veiculosAtivos={motoristaSelecionado ? [{
-                id: motoristaSelecionado.id,
-                nome: motoristaSelecionado.nome,
-                veiculo_tipo: normalizarTipoVeiculo(motoristaSelecionado.veiculoTipo, motoristaSelecionado.veiculo),
-                veiculo_modelo: motoristaSelecionado.veiculo,
-                veiculo_placa: '',
-                status: 'em_rota',
-                coordenadas: {
-                  lat: (motoristaSelecionado.latitude_atual && !isNaN(Number(motoristaSelecionado.latitude_atual)))
-                    ? Number(motoristaSelecionado.latitude_atual)
-                    : pontoPartida.coordenadas.lat,
-                  lng: (motoristaSelecionado.longitude_atual && !isNaN(Number(motoristaSelecionado.longitude_atual)))
-                    ? Number(motoristaSelecionado.longitude_atual)
-                    : pontoPartida.coordenadas.lng,
-                }
-              }] : []}
-              otimizado={otimizarAutomatico}
-            />
-
-            {/* COMPARATIVO DE BARRAS: ORDEM CADASTRO VS ROTA OTIMIZADA */}
-            <div className="flex flex-col gap-3.5 pt-1">
-              <div className="flex flex-col gap-1.5">
-                <div className="flex justify-between text-[13px]">
-                  <span className="font-semibold text-[#2B3A4F]">Ordem de cadastro</span>
-                  <span className="font-bold text-[#0F1B2D]">
-                    {entregasDaRota.length > 0
-                      ? verifiedTotals ? `${metricasRota.distanciaOriginalKm} km · ${formatarTempoMinutos(metricasRota.tempoOriginalMinutos)}` : 'Estimativa viária indisponível'
-                      : '0 km · 0 min'}
-                  </span>
-                </div>
-                <div className="h-2.5 rounded-full bg-[#E4E9F0] overflow-hidden">
-                  <div className="w-full h-full bg-[#94A3B8]" />
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <div className="flex justify-between text-[13px]">
-                  <span className="font-semibold text-[#2B3A4F]">Rota otimizada</span>
-                  <span className="font-bold text-[#15803D]">
-                    {entregasDaRota.length > 0
-                      ? verifiedTotals ? `${metricasRota.distanciaOtimizadaKm} km · ${formatarTempoMinutos(metricasRota.tempoOtimizadoMinutos)}` : 'Estimativa viária indisponível'
-                      : '0 km · 0 min'}
-                  </span>
-                </div>
-                <div className="h-2.5 rounded-full bg-[#E4E9F0] overflow-hidden">
-                  <div
-                    style={{
-                      width:
-                        metricasRota.distanciaOriginalKm > 0
-                          ? `${Math.min(100, Math.max(10, Math.round((metricasRota.distanciaOtimizadaKm / metricasRota.distanciaOriginalKm) * 100)))}%`
-                          : '0%',
-                    }}
-                    className="h-full bg-[#15803D] rounded-full transition-all duration-500"
-                  />
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-                <p className="font-bold">Tempo de atendimento pelo histórico</p>
-                <p>{serviceEstimate.covered>0 ? `${Math.ceil(serviceEstimate.minutes)} min em ${serviceEstimate.covered} de ${serviceEstimate.total} paradas com registros reais` : 'Sem histórico de atendimento para estas paradas.'}</p>
-                {serviceEstimate.covered>0 && <p className="text-xs mt-1">{serviceEstimate.driverSpecific} parada(s) com histórico deste motorista; demais usam registros reais do local.</p>}
-                <p className="font-semibold mt-2">{serviceEstimate.complete && verifiedTotals ? `Deslocamento + atendimento: ${formatarTempoMinutos(Math.ceil(selectedMin+serviceEstimate.minutes))}` : 'Jornada total ainda sem estimativa completa.'}</p>
-                <p className="text-xs mt-1">Confira a jornada e as pausas do motorista. O histórico melhora as estimativas; não garante o horário de término.</p>
-              </div>
-              {/* Card Destaque Verde de Economia */}
-              <div className="flex items-center gap-3 p-3.5 rounded-xl bg-[#DDF3E4] text-[#14532D]">
-                <div className="text-2xl font-extrabold leading-none">
-                  {entregasDaRota.length === 0
-                    ? '—'
-                    : metricasRota.economiaKm > 0
-                    ? `-${metricasRota.economiaKm} km`
-                    : '—'}
-                </div>
-                <div className="text-[13px] font-semibold leading-tight">
-                  {entregasDaRota.length === 0
-                    ? 'Adicione paradas para traçar a rota e calcular a economia.'
-                    : !verifiedTotals ? 'Aguardando estimativa pelas ruas. Não inclui atendimento nas paradas.'
-                    : metricasRota.economiaKm > 0
-                    ? `Economia de ${metricasRota.percentualEconomiaKm}% na distância e ${metricasRota.economiaTempoMinutos} min previstos a menos com a Rota Inteligente!`
-                    : `Deslocamento pelas ruas · ${metricasRota.distanciaOtimizadaKm} km. Atendimento nas paradas não incluído.`}
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* SEÇÃO 5: BOTÕES DE DESPACHO */}
-          <section className="bg-white border border-gray-300 rounded-2xl p-5 shadow-card flex flex-col gap-3">
-            <button
-              type="button"
-              disabled={despachando || !motoristaSelecionado} onClick={handleEnviarParaMotorista}
-              className="h-12 rounded-[10px] bg-[#C2410C] hover:bg-[#9A3412] active:scale-98 text-white font-bold text-[15px] transition-all shadow-md shadow-[#C2410C]/25 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Send className="w-4 h-4" />
-              <span>Enviar serviços para {motoristaSelecionado?.nome.split(' ')[0] || 'o motorista'}</span>
-            </button>
-
-            {ultimaRotaDespachada && ultimaRotaDespachada.paradas.length > 0 && (
-              <button
-                type="button"
-                onClick={() => handleEnviarWhatsApp(ultimaRotaDespachada.paradas)}
-                className="h-10 rounded-[10px] border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-xs transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-2xs"
-                title="Reenviar última rota despachada para o WhatsApp da equipe"
-              >
-                <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-600" />
-                <span>📲 Reenviar última rota para o WhatsApp</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                salvarRascunhoRota({
-                  motoristaAtivo,
-                  entregasDaRota,
-                  observacaoTexto,
-                  otimizarAutomatico,
-                  condicoesNovoPedido: draftRule,
-                  saidaPrevista,
-                  pontoPartida,
-                  pontoPartidaTexto,
-                  timestamp: Date.now(),
-                });
-                setMensagemSucesso(`Rascunho com ${entregasDaRota.length} paradas salvo com sucesso! Você pode alternar de tela livremente.`);
-                setTimeout(() => setMensagemSucesso(null), 4000);
-              }}
-              className="h-11 rounded-[10px] border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#0F1B2D] font-bold text-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
-            >
-              <BookmarkCheck className="w-4 h-4 text-emerald-600" />
-              <span>Salvar como rascunho</span>
-            </button>
-
-            <p className="text-xs text-[#516074] text-center m-0 leading-normal">
-              {motoristaSelecionado?.nome.split(' ')[0] || 'o motorista'} recebe a rota no app móvel Flutter, já com endereços, observações e ordem de paradas.
-            </p>
-          </section>
-
+        <div className="w-full min-w-0 lg:sticky lg:top-6 lg:flex-1">
+          <RouteSummary inteligente={otimizarAutomatico} onInteligente={() => setOtimizarAutomatico(prev => !prev)}
+            mapa={<RouteMap nomesDaEquipe={MOTORISTAS.map(m => m.nome)} pontoPartida={pontoPartida} paradas={paradasParaOMapa} pontoPreview={pontoPreview} veiculosAtivos={veiculosNoMapa} otimizado={otimizarAutomatico} alturaMapa="h-[300px] lg:h-[430px]" />}
+            saida={<StartPoint texto={pontoPartidaTexto} empresaId={empresaId} fixado={isPadraoFixado}
+              onTexto={texto => { setPontoPartidaTexto(texto); setIsPadraoFixado(false); }} onEscolher={handleEscolherPartida} onFixar={handleFixarPontoPartidaPadrao} />}
+            condicoes={constrained && <PlanningConditions saida={saidaPrevista} onSaida={setSaidaPrevista} onAgora={() => setSaidaPrevista(planningNow())} onRecalcular={() => setScheduleRevision(v => v + 1)}
+              mensagem={schedulePlan ? `Sequência conferida · ${Math.ceil((schedulePlan.finish-ruleDateTime(...saidaPrevista.split('T') as [string,string]))/60000)} min com atendimento e espera (${Math.ceil(schedulePlan.waitingSeconds/60)} min de espera). Previsão sujeita ao trânsito e ao atendimento real.` : verifiedSchedule?.error || 'Calculando horários e vínculos pelas ruas…'} />}
+            numeros={[
+              { rotulo: 'Paradas', valor: String(entregasDaRota.length) },
+              { rotulo: 'Distância', valor: kmTexto(metricasRota.distanciaOtimizadaKm) },
+              { rotulo: tempoCompleto ? 'Tempo total' : 'Só o trajeto', valor: tempoTexto },
+            ]}
+            aviso={avisoResumo} economia={temEconomia}
+            acoes={<RouteActions motorista={nomeDoMotorista} enviando={despachando} temParadas={entregasDaRota.length > 0} temUltimaRota={!!ultimaRotaDespachada?.paradas.length}
+              onEnviar={handleEnviarParaMotorista} onWhatsApp={() => handleEnviarWhatsApp(paradasParaCompartilhar)} onCopiar={() => handleCopiarRota(paradasParaCompartilhar)} />} />
         </div>
       </div>
+
+      {entregasDaRota.length > 0 && <div aria-hidden="true" className="h-14 lg:hidden" />}
+      {entregasDaRota.length > 0 && <SendBar paradas={entregasDaRota.length} detalhe={calculado ? `${kmTexto(metricasRota.distanciaOtimizadaKm)}, ${tempoTexto}` : 'Calculando o trajeto'} motorista={nomeDoMotorista} enviando={despachando} onEnviar={handleEnviarParaMotorista} />}
     </div>
   );
 };

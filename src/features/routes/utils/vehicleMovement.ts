@@ -16,6 +16,8 @@ export interface MotoristaVeiculoMapa {
   coordenadas: PosicaoVeiculo;
   coordenadasAnteriores?: PosicaoVeiculo;
   localizacao_atualizada_em?: string;
+  /** Sem sinal: há quanto tempo foi visto ("12 min"). Vazio quando está online. */
+  vistoHa?: string;
   rota_id?: string;
   velocidadeKmH?: number;
 }

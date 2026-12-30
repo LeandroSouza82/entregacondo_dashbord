@@ -19,41 +19,46 @@ const row = (over = {}) => ({
 
 test('statuses fall into the same groups as the overview', () => {
   assert.equal(L.statusGroup('entregue'), 'entregues');
-  assert.equal(L.statusGroup('tentativa_falha'), 'ocorrencias');
-  assert.equal(L.statusGroup('atribuida'), 'em_transito');
-  assert.equal(L.statusGroup('em_transito'), 'em_transito');
+  assert.equal(L.statusGroup('tentativa_falha'), 'com_problema');
+  assert.equal(L.statusGroup('atribuida'), 'a_caminho');
+  assert.equal(L.statusGroup('em_transito'), 'a_caminho');
   assert.equal(L.statusGroup('cancelada'), 'canceladas');
-  assert.equal(L.statusGroup('pendente'), 'pendentes');
+  assert.equal(L.statusGroup('pendente'), 'a_caminho');
+  assert.equal(L.statusGroup(L.statusComResolucao('tentativa_falha', 'cancelada')), 'canceladas');
+  assert.equal(L.statusGroup(L.statusComResolucao('tentativa_falha', 'nova_tentativa')), 'reenviadas');
+  assert.equal(L.statusComResolucao('entregue', 'cancelada'), 'entregue');
   const counts = L.countByGroup([row(), row({ status: 'entregue' }), row({ status: 'entregue' }), row({ status: 'tentativa_falha' })]);
-  assert.equal(counts.todas, 4); assert.equal(counts.entregues, 2); assert.equal(counts.ocorrencias, 1); assert.equal(counts.pendentes, 1);
+  assert.equal(counts.todas, 4); assert.equal(counts.entregues, 2); assert.equal(counts.com_problema, 1); assert.equal(counts.a_caminho, 1);
 });
 
-test('filters combine status, driver, kind and accent-insensitive search', () => {
+test('filters combine status and accent-insensitive search', () => {
   const rows = [row({ id: 'a' }), row({ id: 'b', motorista_id: 'm2', tipo_tarefa: 'coleta', status: 'entregue' }), row({ id: 'c', motorista_id: null, destinatario_nome: 'Atlântico', clientes_enderecos: { nome_identificador: 'Atlântico', endereco_completo: 'Rua Esteves Júnior, 605' } })];
   const ids = f => L.filterDeliveries(rows, f, { m2: 'Marcos Ribeiro' }).map(r => r.id).join(',');
   assert.equal(ids({ group: 'entregues' }), 'b');
-  assert.equal(ids({ driverId: 'm2' }), 'b');
-  assert.equal(ids({ driverId: 'sem_motorista' }), 'c');
-  assert.equal(ids({ kind: 'coleta' }), 'b');
   assert.equal(ids({ search: 'atlantico' }), 'c');
   assert.equal(ids({ search: 'BOCAIUVA' }), 'a,b');
   assert.equal(ids({ search: 'marcos' }), 'b');
-  assert.equal(ids({ search: 'ec-1', group: 'pendentes' }), 'a,c');
+  assert.equal(ids({ search: 'ec-1', group: 'a_caminho' }), 'a,c');
 });
 
-test('periods start at local midnight in Brasília', () => {
+test('periods cover whole local days in Brasília', () => {
   const now = new Date('2026-12-06T02:30:00Z'); // 05/12 23:30 em Brasília
-  assert.equal(L.periodStart('hoje', now), '2026-12-05T03:00:00.000Z');
-  assert.equal(L.periodStart('7d', now), '2026-11-29T03:00:00.000Z');
-  assert.equal(L.periodStart('30d', now), '2026-11-06T03:00:00.000Z');
-  assert.equal(L.periodStart('todas', now), null);
+  const r = (p, dia) => { const { start, end } = L.periodRange(p, dia, now); return [start.slice(0, 13), end.slice(0, 13)].join(' '); };
+  assert.equal(r('hoje'), '2026-12-05T03 2026-12-06T03');
+  assert.equal(r('ontem'), '2026-12-04T03 2026-12-05T03');
+  assert.equal(r('7d'), '2026-11-29T03 2026-12-06T03');
+  assert.equal(r('dia', '2026-11-20'), '2026-11-20T03 2026-11-21T03');
 });
 
-test('pagination clamps pages and reports the visible range', () => {
-  const items = Array.from({ length: 45 }, (_, i) => i);
-  assert.deepEqual({ ...L.paginate(items, 3, 20), items: undefined }, { items: undefined, page: 3, pages: 3, from: 41, to: 45 });
-  assert.equal(L.paginate(items, 9, 20).page, 3);
-  assert.deepEqual({ ...L.paginate([], 1, 20), items: undefined }, { items: undefined, page: 1, pages: 1, from: 0, to: 0 });
+test('a stop counts on the day it was created and on the day it was done', () => {
+  const inicio = '2026-12-30T03:00:00.000Z';
+  const vale = (created_at, data_hora_entrega = null) => L.movimentadaDesde({ created_at, data_hora_entrega }, inicio);
+  assert.equal(vale('2026-12-30T09:12:54+00:00'), true);
+  assert.equal(vale('2026-12-12T17:38:50+00:00'), false);
+  assert.equal(vale('2026-12-12T17:38:50+00:00', '2026-12-30T09:15:52+00:00'), true);
+  assert.equal(vale('2026-12-12T17:38:50+00:00', '2026-12-13T09:15:52+00:00'), false);
+  assert.equal(L.filtroDoPeriodo({ start: 'A', end: 'B' }),
+    'and(created_at.gte."A",created_at.lt."B"),and(data_hora_entrega.gte."A",data_hora_entrega.lt."B")');
 });
 
 test('window label prefers the agreed window, then the completion time', () => {
@@ -66,24 +71,6 @@ test('window label prefers the agreed window, then the completion time', () => {
 test('greeting follows the hour of day', () => {
   assert.equal(L.greeting(3), 'Boa noite'); assert.equal(L.greeting(8), 'Bom dia');
   assert.equal(L.greeting(13), 'Boa tarde'); assert.equal(L.greeting(20), 'Boa noite');
-});
-
-test('last seven days count deliveries per local day and skip cancelled ones', () => {
-  const now = new Date('2026-12-06T15:00:00Z');
-  const days = L.lastSevenDays([
-    row({ created_at: '2026-12-06T02:00:00Z', status: 'entregue' }), // 05/12 23h em Brasília
-    row({ created_at: '2026-12-06T12:00:00Z', status: 'entregue' }),
-    row({ created_at: '2026-12-06T13:00:00Z' }),
-    row({ created_at: '2026-12-06T14:00:00Z', status: 'cancelada' }),
-    row({ created_at: '2026-11-29T12:00:00Z' }), // fora da janela
-  ], now);
-  assert.equal(days.length, 7);
-  assert.equal(days[6].key, '2026-12-06'); assert.equal(days[6].isToday, true);
-  assert.equal(days[6].total, 2); assert.equal(days[6].delivered, 1);
-  assert.equal(days[5].key, '2026-12-05'); assert.equal(days[5].total, 1);
-  assert.equal(days[0].key, '2026-11-30');
-  assert.equal(days.reduce((s, d) => s + d.total, 0), 3);
-  assert.match(days[6].label, /^Dom/);
 });
 
 test('CSV escapes quotes and separators and neutralizes spreadsheet formulas', () => {

@@ -5,6 +5,7 @@ import type { Feature, MultiLineString } from 'geojson';
 import { fetchRoadGeometry, type RoadCoordinate } from '../../features/routes/services/roadGeometry';
 import { MapPin, Maximize2, Minimize2 } from 'lucide-react';
 import { VehicleMapMarker } from './VehicleMapMarker';
+import { nomeCurto } from '../../lib/nomeCurto';
 import { IconeSedePartida } from '../../assets/icons/vehicles/VehicleIcons';
 import { type MotoristaVeiculoMapa, calcularBearing } from '../../features/routes/utils/vehicleMovement';
 import { DEFAULT_MAP_STYLE } from './mapStyles';
@@ -27,6 +28,10 @@ interface RouteMapProps {
   routeOrigins?: Record<string, { latitude?: number; longitude?: number; origem_atual?: { lat?: number; lng?: number }; retornar_ao_inicio?: boolean }>;
   veiculosAtivos?: MotoristaVeiculoMapa[];
   onVeiculoClick?: (veiculo: MotoristaVeiculoMapa) => void;
+  /** Classes de altura do mapa fora da tela cheia. */
+  alturaMapa?: string;
+  /** Todos os nomes, para não encurtar igual quem tem o mesmo primeiro nome. */
+  nomesDaEquipe?: string[];
   /** URL do estilo Mapbox (controlado pelo componente pai). */
   estiloMapa?: string;
 }
@@ -47,6 +52,8 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   veiculosAtivos = [],
   onVeiculoClick,
   estiloMapa = DEFAULT_MAP_STYLE,
+  alturaMapa = 'h-[280px] md:h-[300px]',
+  nomesDaEquipe,
 }) => {
   const mapRef = useRef<MapRef | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -214,7 +221,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
         [minLng, minLat],
         [maxLng, maxLat],
       ],
-      { padding: 40, duration: 800, maxZoom: 15 }
+      { padding: { top: 64, bottom: 44, left: 76, right: 76 }, duration: 800, maxZoom: 15 }
     );
   }, [boundsKey]);
 
@@ -331,8 +338,8 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full overflow-hidden border border-gray-300 bg-white shadow-card ${
-        isFullscreen ? 'h-screen flex flex-col rounded-none' : 'rounded-2xl'
+      className={`relative w-full overflow-hidden bg-white ${
+        isFullscreen ? 'h-screen flex flex-col rounded-none' : 'rounded-2xl border-[3px] border-terracotta-600 shadow-card'
       }`}
     >
       {roadError && <div role="status" className="p-2 text-sm text-amber-900 bg-amber-50">{roadError}</div>}
@@ -348,7 +355,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
         {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
       </button>
 
-      <div className={`w-full ${isFullscreen ? 'flex-1 min-h-0' : 'h-[280px] md:h-[300px]'}`}>
+      <div className={`w-full ${isFullscreen ? 'flex-1 min-h-0' : alturaMapa}`}>
         <Map
           ref={mapRef}
           initialViewState={initialViewState}
@@ -447,6 +454,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
             <VehicleMapMarker
               key={veiculo.id}
               veiculo={veiculo}
+              rotulo={nomeCurto(veiculo.nome || 'Motorista', nomesDaEquipe ?? veiculosComBearing.map(v => v.nome || 'Motorista'))}
               selecionado={veiculoSelecionadoId === veiculo.id}
               onClick={(v) => {
                 setVeiculoSelecionadoId(v.id);
@@ -454,8 +462,8 @@ export const RouteMap: React.FC<RouteMapProps> = ({
                   longitude: v.coordenadas.lng,
                   latitude: v.coordenadas.lat,
                   titulo: `${v.nome} (${v.veiculo_tipo.toUpperCase()})`,
-                  subtitulo: `${v.veiculo_modelo} · ${v.veiculo_placa ? `Placa: ${v.veiculo_placa}` : 'Em operação'}`,
-                  tempo: v.status === 'em_rota' ? 0 : undefined,
+                  subtitulo: `${v.vistoHa ? `Sem sinal. Visto aqui há ${v.vistoHa} · ` : ''}${v.veiculo_modelo} · ${v.veiculo_placa ? `Placa: ${v.veiculo_placa}` : 'Em operação'}`,
+                  tempo: v.status === 'em_rota' && !v.vistoHa ? 0 : undefined,
                 });
                 onVeiculoClick?.(v);
               }}

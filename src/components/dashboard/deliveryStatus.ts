@@ -7,5 +7,7 @@ export function deliveryStatus(status: string) {
         ? "Em rota"
         : status === "cancelada"
           ? "Cancelada"
-          : "Pendente";
+          : status === "nova_tentativa"
+            ? "Reenviada"
+            : "Pendente";
 }

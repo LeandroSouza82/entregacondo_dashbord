@@ -72,10 +72,14 @@ export async function loadAttendanceHistory(startDate: string, endDate: string, 
   return records;
 }
 
+export const ESQUECIDO_APOS_MIN = 180;
+
 export function summarizeAttendance(records: AttendanceRecord[]) {
   const completed = records.filter((row) => row.success);
-  return { total: records.length, completed: completed.length, failed: records.length - completed.length,
-    average: completed.length ? completed.reduce((sum, row) => sum + row.minutes, 0) / completed.length : null };
+  // Atendimento esquecido aberto no app conta como feito, mas não diz quanto a parada demora.
+  const timed = completed.filter((row) => row.minutes <= ESQUECIDO_APOS_MIN);
+  return { total: records.length, completed: completed.length, failed: records.length - completed.length, forgotten: completed.length - timed.length,
+    average: timed.length ? timed.reduce((sum, row) => sum + row.minutes, 0) / timed.length : null };
 }
 
 export function attendanceTypeLabel(type: string) {

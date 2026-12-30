@@ -4,7 +4,7 @@ import puppeteer from 'puppeteer-core';
 import {createServer} from 'vite';
 import ts from 'typescript';
 const moduleId='\0virtual:vehicle-review-ui';
-const harness=`import '/src/index.css';import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {Sidebar} from '/src/components/layout/Sidebar.tsx';import {DriversView} from '/src/components/drivers/DriversView.tsx';function TestApp(){const [tab,setTab]=useState('overview');return <div className='flex'><Sidebar activeTab={tab} onTabChange={setTab}/><main className='flex-1 p-6'>{tab==='drivers'?<DriversView/>:<p>Visão geral de teste</p>}</main></div>;}createRoot(document.getElementById('root')).render(<TestApp/>);`;
+const harness=`import '/src/index.css';import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {Sidebar} from '/src/components/layout/Sidebar.tsx';import {DriversView} from '/src/components/drivers/DriversView.tsx';function TestApp(){const [tab,setTab]=useState('overview');return <div className='flex'><Sidebar activeTab={tab} onTabChange={setTab}/><main className='flex-1 p-6'>{tab==='drivers'?<DriversView/>:<p>Início de teste</p>}</main></div>;}createRoot(document.getElementById('root')).render(<TestApp/>);`;
 const fake=`export const isSupabaseConfigured=true;
 const company='11111111-1111-1111-1111-111111111111';window.calls=[];window.queries=[];window.fail=new URLSearchParams(location.search).get('fail');
 window.vehicle={id:'vehicle-a',empresa_id:company,user_id:'driver-a',tipo_veiculo:'moto',marca:'Yamaha',modelo:'Crosser',placa:'ABC1D23',compartimento:'bau',volume_litros:45,capacidade_kg:20,status_analise:'pendente',revisao:3};
@@ -32,7 +32,7 @@ try{
  const openCrosser=async()=>page.evaluate(()=>{const row=[...document.querySelectorAll('tbody tr')].find(e=>e.textContent.includes('Condutor Crosser'));const b=[...row.querySelectorAll('button')].find(e=>e.textContent==='Analisar veículo');b.click();});
 
  await page.goto(base);await page.waitForSelector('button[aria-label="Motoristas · 2 veículos para analisar"]');
- assert.equal(await page.evaluate(()=>document.body.textContent.includes('Visão geral de teste')),true);
+ assert.equal(await page.evaluate(()=>document.body.textContent.includes('Início de teste')),true);
  assert.equal(await page.evaluate(()=>window.queries.filter(q=>q.table==='veiculos_motoristas'&&q.field==='empresa_id').every(q=>q.value==='11111111-1111-1111-1111-111111111111')),true);
  await page.click('button[aria-label^="Motoristas"]');await page.waitForSelector('[data-vehicle-change]');
  assert.equal(await page.$$eval('[data-vehicle-change]',rows=>rows.length),2);
@@ -69,7 +69,7 @@ try{
  assert.equal(await page.evaluate(()=>window.vehicle.motivo_rejeicao),'Documento não corresponde ao veículo');
  assert.equal(await page.evaluate(()=>window.fleet[0].veiculo_modelo),'Yamaha Crosser');
  // Notifications remain active while the driver tab is closed.
- await click('Visão geral');await page.waitForFunction(()=>document.body.textContent.includes('Visão geral de teste'));
+ await click('Início');await page.waitForFunction(()=>document.body.textContent.includes('Início de teste'));
  await page.evaluate(()=>{window.vehicle.status_analise='pendente';window.emitVehicleChange();});
  await page.waitForSelector('button[aria-label="Motoristas · 2 veículos para analisar"]');
  assert.equal(await page.$$eval('[data-vehicle-change]',rows=>rows.length),0);

@@ -12,11 +12,11 @@ import React from 'react';import {createRoot} from 'react-dom/client';
 import {CustomerTrackingView} from '/src/components/public/CustomerTrackingView.tsx';
 import {App} from '/src/App.tsx';
 import {NewRouteView} from '/src/components/routing/NewRouteView.tsx';
-import {CompanySettings} from '/src/components/CompanySettings.tsx';
+import {CompanyNameCard} from '/src/components/configuracoes/CompanyNameCard.tsx';
 import {normalizeCustomerWhatsApp,legacyAddressNotes} from '/src/features/routes/services/customerContact.ts';
 window.normalizeCustomerWhatsApp=normalizeCustomerWhatsApp;window.legacyAddressNotes=legacyAddressNotes;
 const view=new URLSearchParams(location.search).get('view');
-createRoot(document.getElementById('root')).render(view==='publicApp'?<App/>:view==='form'?<NewRouteView/>:view==='settings'?<CompanySettings/>:<CustomerTrackingView token={'a'.repeat(64)}/>);
+createRoot(document.getElementById('root')).render(view==='publicApp'?<App/>:view==='form'?<NewRouteView/>:view==='settings'?<CompanyNameCard/>:<CustomerTrackingView token={'a'.repeat(64)}/>);
 `;
 const server=await createServer({server:{host:'127.0.0.1',port:0},plugins:[{
  name:'customer-arrival-harness',

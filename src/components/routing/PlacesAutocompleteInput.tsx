@@ -407,9 +407,9 @@ export const PlacesAutocompleteInput: React.FC<PlacesAutocompleteInputProps> = (
             }
           }}
           placeholder={placeholder || "Digite o endereço ou escolha um cadastro salvo..."}
-          className={`h-11 border-2 border-[#1D4ED8] rounded-[10px] pl-3.5 ${
+          className={`h-12 rounded-[10px] border border-[#B9C4D3] pl-3.5 ${
             canShowSaveButton ? 'pr-36' : 'pr-20'
-          } text-sm text-[#0F1B2D] bg-white w-full font-medium focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20 shadow-sm transition-all`}
+          } w-full bg-white text-[15px] font-medium text-navy-800 placeholder:text-[#66758C] focus:outline-none focus:ring-[3px] focus:ring-terracotta-400`}
         />
 
         {/* Ações à Direita: Botão de Salvar (Marcação Vermelha) + Indicador da API */}
@@ -481,7 +481,7 @@ export const PlacesAutocompleteInput: React.FC<PlacesAutocompleteInputProps> = (
               <div className="px-3.5 py-1.5 bg-emerald-50 text-[11px] font-bold text-emerald-800 uppercase tracking-wider flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
                   <Building className="w-3.5 h-3.5 text-emerald-700" />
-                  Base da Empresa (Instantâneo · Sem custo de API)
+                  Clientes salvos
                 </span>
                 <span className="text-[10px] text-emerald-700 font-semibold">{enderecosDoBanco.length} salvos</span>
               </div>
@@ -504,7 +504,7 @@ export const PlacesAutocompleteInput: React.FC<PlacesAutocompleteInputProps> = (
                     </div>
                   </div>
                   <span className="px-2 py-0.5 rounded-full bg-[#DDF3E4] text-[#14532D] text-xs font-bold whitespace-nowrap">
-                    Salvo no Banco
+                    Salvo
                   </span>
                 </div>
               ))}
@@ -517,7 +517,7 @@ export const PlacesAutocompleteInput: React.FC<PlacesAutocompleteInputProps> = (
               <div className="px-3.5 py-1.5 bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
                   <Building className="w-3.5 h-3.5 text-emerald-600" />
-                  Condomínios Salvos na Base ({enderecosSalvosFiltrados.length})
+                  Condomínios salvos ({enderecosSalvosFiltrados.length})
                 </span>
               </div>
 
@@ -566,7 +566,7 @@ export const PlacesAutocompleteInput: React.FC<PlacesAutocompleteInputProps> = (
               <div className="px-3.5 py-1.5 bg-[#EEF4FF] text-[11px] font-bold text-[#1D4ED8] uppercase tracking-wider flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
                   <Globe className="w-3.5 h-3.5 text-[#1D4ED8]" />
-                  {predictions[0]?.origem === 'nominatim' ? 'Endereços Verificados · Grande Florianópolis' : 'Google Places · Novo Local na Grande Florianópolis'}
+                  {predictions[0]?.origem === 'nominatim' ? 'Endereços encontrados' : 'Novos endereços'}
                 </span>
                 <span className="text-[10px] lowercase font-semibold opacity-75">{predictions.length} sugestões</span>
               </div>
@@ -590,7 +590,7 @@ export const PlacesAutocompleteInput: React.FC<PlacesAutocompleteInputProps> = (
                   </div>
                   <span className="text-[10px] font-bold text-[#1D4ED8] bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full flex items-center gap-1 shadow-2xs">
                     <Sparkles className="w-3 h-3 text-[#1D4ED8]" />
-                    Gravar no Banco
+                    Usar
                   </span>
                 </div>
               ))}
@@ -621,7 +621,7 @@ export const PlacesAutocompleteInput: React.FC<PlacesAutocompleteInputProps> = (
           <div className="px-3.5 py-2 bg-[#FAFBFC] flex items-center justify-between text-xs text-[#516074]">
             <span className="flex items-center gap-1 text-[11px]">
               <Sparkles className="w-3 h-3 text-[#1D4ED8]" />
-              Geocoding automático com Google Places API (New) · Salva na base própria
+              O endereço fica salvo para as próximas rotas
             </span>
             <button
               type="button"

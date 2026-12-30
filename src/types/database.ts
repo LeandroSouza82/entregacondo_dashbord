@@ -27,6 +27,7 @@ export interface Database {
           ativa: boolean
           created_at: string
           updated_at: string
+          mensagem_problema: string | null
           ponto_partida_endereco: string | null
           ponto_partida_lat: number | null
           ponto_partida_lng: number | null
@@ -198,6 +199,12 @@ export interface Database {
           updated_at?: string
         }
         Update: Partial<Database['public']['Tables']['motoristas']['Insert']>
+        Relationships: []
+      }
+      ocorrencias_resolvidas: {
+        Row: { entrega_id: string; empresa_id: string; resolucao: 'nova_tentativa' | 'cancelada'; nova_entrega_id: string | null; resolvida_em: string }
+        Insert: never
+        Update: never
         Relationships: []
       }
       clientes_contatos: {
@@ -538,6 +545,12 @@ export interface Database {
 
       salvar_cliente_endereco: { Args: { p_dados: Json }; Returns: Json }
       salvar_contato_cliente: { Args: { p_cliente_endereco_id: string; p_telefone: string; p_funcao?: string | null; p_nome?: string | null }; Returns: Json }
+      tentar_entrega_novamente: { Args: { p_entrega_id: string; p_motorista_id: string }; Returns: Json }
+      vincular_nova_tentativa: { Args: { p_entrega_id: string; p_nova_entrega_id: string }; Returns: Json }
+      cancelar_entrega_com_problema: { Args: { p_entrega_id: string }; Returns: Json }
+      configurar_mensagem_problema: { Args: { p_empresa_id: string; p_texto: string }; Returns: Json }
+      avisos_dos_motoristas: { Args: { p_empresa_id: string }; Returns: { motorista_id: string; avisos_ligados: boolean }[] }
+      limpar_observacao_cliente: { Args: { p_id: string }; Returns: Json }
       remover_contato_cliente: { Args: { p_id: string }; Returns: Json }
       excluir_cliente_endereco: { Args: { p_id: string }; Returns: Json }
       obter_comprovante_publico: { Args: { p_entrega_id: string }; Returns: Json }

@@ -18,6 +18,7 @@ test('failed results remain separate and never lower the successful attendance a
  const s=service();const result=s.summarizeAttendance([{success:true,minutes:20},{success:false,minutes:2},{success:true,minutes:10}]);
  assert.equal(result.total,3);assert.equal(result.completed,2);assert.equal(result.failed,1);assert.equal(result.average,15);
  assert.equal(s.summarizeAttendance([]).average,null);
+ const aberto=s.summarizeAttendance([{success:true,minutes:9999.99},{success:true,minutes:8}]);assert.equal(aberto.completed,2);assert.equal(aberto.average,8);assert.equal(aberto.forgotten,1);
 });
 test('invalid or reversed periods and absent company never query history',async()=>{
  for(const [a,b] of [['2026-10-31','2026-10-01'],['2026-02-31','2026-03-01'],['','2026-10-01']]){const s=service();await assert.rejects(()=>s.loadAttendanceHistory(a,b,new AbortController().signal));assert.equal(s.calls.length,0);}

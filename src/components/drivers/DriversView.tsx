@@ -1,53 +1,66 @@
-import { useState } from 'react';
-import { RotateCw, Truck, UserPlus } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { CheckCircle2 } from 'lucide-react';
+import { ApproveDialog } from '../../features/access-approvals/components/ApproveDialog';
+import { ReasonDialog } from '../../features/access-approvals/components/ReasonDialog';
 import { useAccessApprovals } from '../../features/access-approvals/hooks/useAccessApprovals';
+import { montarEquipe } from '../../features/access-approvals/services/equipe';
 import type { SolicitacaoAcessoItem } from '../../features/access-approvals/types/accessApproval';
 import { VehicleReviewDialog } from '../../features/vehicles/components/VehicleReviewDialog';
-
+import { BOTAO_CLARO, BOTAO_ESCURO, CARTAO } from '../routing/nova-rota/estilos';
 import { DriverInviteShare } from './DriverInviteShare';
+import { PendingDrivers } from './PendingDrivers';
+import { TeamList } from './TeamList';
+
+type Janela = { tipo: 'aprovar' | 'recusar' | 'suspender' | 'veiculo'; item: SolicitacaoAcessoItem };
 
 export function DriversView() {
-  const [inviteOpen,setInviteOpen]=useState(false);
-  const { todasSolicitacoes, motoristasDisponiveis, carregando, erro, carregarDados } = useAccessApprovals();
-  const [review, setReview] = useState<SolicitacaoAcessoItem | null>(null);
-  const [success, setSuccess] = useState('');
-  const pending = [...new Map(todasSolicitacoes.filter(item => item.veiculo_declarado?.status_analise === 'pendente')
-    .map(item => [item.veiculo_declarado!.id, item])).values()];
-  return <div className="space-y-6">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div><h1 className="text-xl font-bold text-navy-900">Motoristas</h1>
-        <p className="mt-1 text-sm text-slate-600">Confira os pedidos de alteração antes de atualizar o veículo da frota.</p></div>
-      <div className="flex flex-wrap gap-2"><button type="button" aria-expanded={inviteOpen} onClick={()=>setInviteOpen((open)=>!open)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0F1B2D] px-4 text-sm font-bold text-white"><UserPlus size={16}/>Convidar motorista</button>
-      <button type="button" onClick={() => { void carregarDados(); }} disabled={carregando}
-        className="flex min-h-11 items-center gap-2 rounded-xl border bg-white px-4 text-sm font-semibold disabled:opacity-50"><RotateCw size={16}/>Atualizar</button></div>
-    </header>
-    {inviteOpen && <DriverInviteShare/>}
-    {erro && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{erro}</p>}
-    {success && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900">{success}</p>}
-    {carregando && <p role="status" className="text-sm text-slate-600">Conferindo motoristas e veículos…</p>}
-    {!erro && <section aria-label="Veículos aguardando análise" className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-5">
-      <h2 className="font-bold text-slate-900">Veículos para analisar <span className="ml-2 rounded-full bg-amber-200 px-2 py-0.5 text-sm">{pending.length}</span></h2>
-      {!carregando && pending.length === 0 && <p className="text-sm text-slate-600">Nenhuma alteração de veículo aguardando análise.</p>}
-      {pending.map(item => <article key={item.veiculo_declarado!.id} data-vehicle-change className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200 bg-white p-4">
-        <div className="min-w-0 space-y-1 text-sm">
-          <h3 className="font-bold text-slate-900">{item.usuario_nome}</h3>
-          <p className="font-semibold text-amber-900">{item.motorista_vinculado_id ? 'Solicitou alteração de veículo' : 'Enviou um veículo para análise'}</p>
-          {item.motorista_veiculo && <p className="break-words text-slate-600">Atual na frota: {item.motorista_veiculo} · {item.motorista_placa}</p>}
-          <p className="break-words text-slate-800">Solicitado: {item.veiculo_declarado!.marca} {item.veiculo_declarado!.modelo} · {item.veiculo_declarado!.placa}</p>
+  const { solicitacoes, motoristas, carregando, erro, sucesso, setSucesso, carregarDados, aprovar, rejeitar, suspender, reativar } = useAccessApprovals();
+  const [convite, setConvite] = useState(false);
+  const [janela, setJanela] = useState<Janela | null>(null);
+  const [falha, setFalha] = useState('');
+  const equipe = useMemo(() => montarEquipe(motoristas, solicitacoes), [motoristas, solicitacoes]);
+  const recusados = solicitacoes.filter(s => s.status === 'rejeitado');
+  const abrir = (tipo: Janela['tipo']) => (item: SolicitacaoAcessoItem) => { setSucesso(null); setFalha(''); setJanela({ tipo, item }); };
+  const fechar = () => setJanela(null);
+  const item = janela?.item;
+
+  return (
+    <div className="flex flex-col gap-5 text-navy-800">
+      <header className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <div className="flex-[1_1_200px]">
+          <h1 className="text-[28px] font-extrabold tracking-tight">Motoristas</h1>
+          <p className="mt-1 text-[15px] text-[#55657C]">Aprove quem quer entrar e veja quem está disponível.</p>
         </div>
-        <button type="button" onClick={() => { setSuccess(''); setReview(item); }} className="min-h-11 rounded-xl bg-orange-700 px-4 text-sm font-bold text-white">Analisar solicitação</button>
-      </article>)}
-    </section>}
-    {!erro && <section aria-label="Frota da empresa" className="space-y-3 rounded-2xl border border-gray-300 bg-white p-5">
-      <h2 className="flex items-center gap-2 font-bold text-slate-900"><Truck size={18}/>Frota da empresa</h2>
-      <ul className="divide-y divide-slate-100">{motoristasDisponiveis.map(driver => <li key={driver.id} data-fleet-driver className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-        <div><strong className="text-slate-900">{driver.nome}</strong><p className="text-slate-600">{driver.veiculo_modelo} · {driver.veiculo_placa}</p></div>
-        <span className="rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-700">{driver.ativo ? driver.status?.replaceAll('_', ' ') : 'Inativo'}</span>
-      </li>)}</ul>
-      {!carregando && motoristasDisponiveis.length === 0 && <p className="text-sm text-slate-600">Nenhum motorista cadastrado nesta empresa.</p>}
-    </section>}
-    {review && <VehicleReviewDialog item={review} onClose={() => setReview(null)} onReviewed={message => {
-      setReview(null); setSuccess(message); void carregarDados();
-    }}/>} 
-  </div>;
+        <button type="button" aria-expanded={convite} onClick={() => setConvite(c => !c)} className={BOTAO_ESCURO}>Convidar motorista</button>
+      </header>
+      {convite && <DriverInviteShare />}
+      {sucesso && <p role="status" className="flex items-center gap-2 rounded-xl bg-[#E6F4EA] px-4 py-3 text-[14.5px] font-semibold text-[#14532D]"><CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0" />{sucesso}</p>}
+      {falha && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14.5px] font-semibold text-red-800">{falha}</p>}
+      {erro ? (
+        <p role="alert" className="flex flex-wrap items-center gap-x-3 rounded-xl bg-red-50 px-4 py-2 text-[14.5px] font-semibold text-red-800">{erro}
+          <button type="button" onClick={() => void carregarDados()} className="min-h-11 font-bold underline underline-offset-4">Tentar de novo</button></p>
+      ) : <>
+        <PendingDrivers itens={solicitacoes} carregando={carregando} onAprovar={abrir('aprovar')} onRecusar={abrir('recusar')} onAnalisar={abrir('veiculo')} />
+        <TeamList equipe={equipe} carregando={carregando} onVeiculo={abrir('veiculo')} onSuspender={abrir('suspender')}
+          onReativar={async i => { setSucesso(null); setFalha(''); try { await reativar(i.membro_id ?? i.id); } catch (e) { setFalha((e as Error).message); } }} />
+        {recusados.length > 0 && (
+          <details className={`${CARTAO} px-4 sm:px-[22px]`}>
+            <summary className="min-h-12 cursor-pointer py-3.5 text-[15px] font-bold">Pedidos recusados ({recusados.length})</summary>
+            <ul>{recusados.map(r => (
+              <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-[#EEF1F5] py-4">
+                <span className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.5"><strong>{r.usuario_nome}</strong>{r.motivo_decisao && <span className="text-sm text-[#55657C]">Motivo: {r.motivo_decisao}</span>}</span>
+                {r.solicitacao_id && <button type="button" onClick={() => abrir('aprovar')(r)} className={BOTAO_CLARO}>Rever pedido</button>}
+              </li>))}</ul>
+          </details>
+        )}
+      </>}
+
+      {janela?.tipo === 'aprovar' && <ApproveDialog pedido={item!} motoristas={motoristas} onFechar={fechar} onConfirmar={async dados => { await aprovar(dados); fechar(); }} />}
+      {janela?.tipo === 'recusar' && <ReasonDialog titulo={`Recusar ${item!.usuario_nome}?`} confirmar="Recusar pedido" exemplo="Ex.: não trabalha com a empresa"
+        texto="Ele não entra na equipe e não vê nenhuma rota. Você pode rever o pedido depois." onFechar={fechar} onConfirmar={async motivo => { await rejeitar(item!.solicitacao_id ?? item!.id, motivo); fechar(); }} />}
+      {janela?.tipo === 'suspender' && <ReasonDialog titulo={`Suspender ${item!.usuario_nome}?`} confirmar="Suspender acesso" exemplo="Ex.: veículo em manutenção"
+        texto="Ele para de receber e de ver rotas no app na mesma hora. Você pode liberar de novo quando quiser." onFechar={fechar} onConfirmar={async motivo => { await suspender(item!.membro_id ?? item!.id, motivo); fechar(); }} />}
+      {janela?.tipo === 'veiculo' && <VehicleReviewDialog item={item!} onClose={fechar} onReviewed={mensagem => { fechar(); setSucesso(mensagem); void carregarDados(); }} />}
+    </div>
+  );
 }

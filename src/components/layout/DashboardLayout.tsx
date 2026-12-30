@@ -1,41 +1,37 @@
-import React, { useState } from "react";
-import { Sidebar, type ActiveTab } from "./Sidebar";
+import type { ReactNode } from 'react';
 import { CompanySubscriptionNotice } from '../CompanySubscriptionNotice';
-import { Header } from "./Header";
+import { MobileNav, MobileTopBar } from './MobileNav';
+import { SectionTabs } from './SectionTabs';
+import { Sidebar } from './Sidebar';
+import { useMediaQuery } from '../../lib/useMediaQuery';
+import type { ActiveTab } from './navigation';
 
 interface DashboardLayoutProps {
-  children: React.ReactNode;
+  children: ReactNode;
   activeTab: ActiveTab;
   onTabChange: (tab: ActiveTab) => void;
-  onOpenNewDelivery?: () => void;
 }
 
-export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
-  children,
-  activeTab,
-  onTabChange,
-  onOpenNewDelivery,
-}) => {
-  const [menuOpen, setMenuOpen] = useState(false);
+export function DashboardLayout({ children, activeTab, onTabChange }: DashboardLayoutProps) {
+  // Só um menu existe por vez: cada um consulta os avisos de veículos.
+  const desktop = useMediaQuery('(min-width: 1024px)');
+  const changeTab = (tab: ActiveTab) => {
+    onTabChange(tab);
+    window.scrollTo({ top: 0 });
+  };
   return (
     <div className="flex min-h-screen bg-surface font-sans text-slate-800 antialiased">
-      <Sidebar activeTab={activeTab} onTabChange={onTabChange} open={menuOpen} onClose={() => setMenuOpen(false)} />
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Header
-          activeTab={activeTab}
-          onOpenMenu={() => setMenuOpen(true)}
-          onOpenSettings={() => onTabChange("settings")}
-          onOpenNewDelivery={onOpenNewDelivery}
-          onOpenOptimizer={() => onTabChange("new_route")}
-          showActions={activeTab !== "overview" && activeTab !== "new_route" && activeTab !== "deliveries"}
-        />
-
-        <CompanySubscriptionNotice />
-        <main className="flex-1 overflow-y-auto p-4 md:p-8">
-          <div className="mx-auto w-full max-w-[1400px]">{children}</div>
+      {desktop ? <Sidebar activeTab={activeTab} onTabChange={changeTab} /> : <MobileTopBar />}
+      <div className="flex min-w-0 flex-1 flex-col pb-24 pt-[52px] lg:pb-0 lg:pt-0">
+        {activeTab !== 'settings' && <CompanySubscriptionNotice />}
+        <main className="flex-1 px-3.5 py-5 md:p-8">
+          <div className="mx-auto w-full max-w-[1400px]">
+            <SectionTabs activeTab={activeTab} onTabChange={changeTab} />
+            {children}
+          </div>
         </main>
       </div>
+      {!desktop && <MobileNav activeTab={activeTab} onTabChange={changeTab} />}
     </div>
   );
-};
+}

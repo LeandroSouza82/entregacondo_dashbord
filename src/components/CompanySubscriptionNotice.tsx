@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { requireCompanyId } from '../lib/company';
 import { supabase } from '../lib/supabase';
+import { InfoCard } from './configuracoes/SettingsCard';
 
 type Subscription = {
   legado: boolean; operacional: boolean; estado?: string; dias_restantes?: number;
@@ -14,7 +15,8 @@ function dateTime(value?: string | null) {
   return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(value));
 }
 
-export function CompanySubscriptionNotice() {
+/** Faixa no topo das telas, ou cartão completo (`emCartao`) em Configurações. */
+export function CompanySubscriptionNotice({ emCartao = false }: { emCartao?: boolean }) {
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [companyId, setCompanyId] = useState('');
   const [error, setError] = useState('');
@@ -92,7 +94,7 @@ export function CompanySubscriptionNotice() {
     }
   }
   const returned = /^#\/?assinatura\/?$/.test(window.location.hash);
-  if (subscription?.legado) return null;
+  if (subscription?.legado) return emCartao ? <InfoCard titulo="Plano" texto="Sua empresa não tem cobrança de plano no momento." /> : null;
   if (!subscription) return error ? <section aria-label="Assinatura da empresa" className="px-6 py-3"><p role="alert">{error}</p><button onClick={() => setRevision(value => value + 1)} className="min-h-11 underline">Atualizar assinatura</button></section> : null;
   const trial = subscription.estado === 'teste';
   const paid = subscription.estado === 'ativa';
@@ -100,8 +102,11 @@ export function CompanySubscriptionNotice() {
   const authorized = subscription.checkout_estado === 'authorized';
   const paused = subscription.checkout_estado === 'paused';
   const canSubscribe = !paid && !suspended && !authorized && !paused;
+  // Plano pago e em dia não precisa de aviso em todas as telas.
+  if (!emCartao && paid && !message && !error && !returned) return null;
   const tone = !subscription.operacional || suspended ? 'border-red-200 bg-red-50' : 'border-[#E5E9F0] bg-white';
-  return <section id="assinatura" aria-label="Assinatura da empresa" className={`border-b px-4 py-3 text-sm text-slate-700 sm:px-8 ${tone}`}>
+  return <section id="assinatura" aria-label="Assinatura da empresa" className={`text-sm text-slate-700 ${emCartao ? 'rounded-2xl border p-5 sm:px-[22px]' : 'border-b px-4 py-3 sm:px-8'} ${tone}`}>
+    {emCartao && <h2 className="mb-3 text-[17px] font-extrabold text-navy-800">Plano</h2>}
     <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-3">
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -113,7 +118,7 @@ export function CompanySubscriptionNotice() {
         {authorized && <p className="mt-1.5 text-[13px] font-semibold text-navy-800">Contratação confirmada no Mercado Pago.{trial ? ` Primeira cobrança prevista para ${dateTime(subscription.cobranca_inicio || subscription.teste_fim)}.` : ' Aguardando confirmação da mensalidade para liberar o período pago.'}</p>}
         {subscription.checkout_pendente && !authorized && <p className="mt-1.5 text-[13px]">Contratação iniciada, ainda pendente. Continue no Mercado Pago para confirmar o meio de pagamento.</p>}
         {!subscription.operacional && <p className="mt-1.5 text-[13px] font-semibold text-red-800">Seus dados continuam disponíveis para consulta. Novas operações e conclusões de atendimentos ficam bloqueadas até a confirmação do pagamento.{suspended ? ' Consulte o suporte para regularizar a suspensão.' : ''}</p>}
-        <details className="group mt-1">
+        <details open={emCartao} className="group mt-1">
           <summary className="cursor-pointer list-none text-xs font-bold text-terracotta-700 hover:text-terracotta-800 [&::-webkit-details-marker]:hidden">
             <span className="group-open:hidden">Ver detalhes do plano</span><span className="hidden group-open:inline">Ocultar detalhes</span>
           </summary>

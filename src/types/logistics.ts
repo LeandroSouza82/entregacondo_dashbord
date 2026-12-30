@@ -59,6 +59,7 @@ export interface PontoParada {
   janelaInicio?: string;
   janelaFim?: string;
   coletaOrigemId?: string;
+  novaTentativaDe?: string; // entrega com problema que esta parada refaz
   horaPrevistaChegada?: string;
   horaPrevistaSaida?: string;
 }
