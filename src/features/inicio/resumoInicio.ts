@@ -37,31 +37,36 @@ export function andamentoDaEquipe({ motoristas, rotas }: Frota, entregas: Entreg
   return equipe;
 }
 
-/** Paradas de hoje e das rotas ainda abertas, com lugar conhecido no mapa. */
-export function paradasDoMapa(entregas: EntregaDaLista[], inicioDeHoje: string, rotasAbertas: Set<string>): PontoParada[] {
+/** Paradas de hoje e das rotas ainda abertas, na ordem da rota. */
+export function paradasEmOperacao(entregas: EntregaDaLista[], inicioDeHoje: string, rotasAbertas: Set<string>): EntregaDaLista[] {
   return entregas
     .filter(e => (movimentadaDesde(e, inicioDeHoje) || (e.rota_id && rotasAbertas.has(e.rota_id))) && !['canceladas', 'reenviadas'].includes(statusGroup(e.status)))
-    .sort((a, b) => (a.ordem_na_rota ?? 0) - (b.ordem_na_rota ?? 0))
-    .flatMap((e, i): PontoParada[] => {
-      const c = e.clientes_enderecos;
-      if (c?.latitude == null || c.longitude == null) return [];
-      const lat = Number(c.latitude), lng = Number(c.longitude);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return [];
-      return [{
-        id: e.id, status: e.status, rotaId: e.rota_id || undefined, sequencia: e.ordem_na_rota || i + 1,
-        clienteEnderecoId: e.cliente_endereco_id, nomeLocal: c.nome_identificador, destinatario: e.destinatario_nome,
-        enderecoFormatado: c.endereco_completo, coordenadas: { lat, lng }, tempoMedioAtendimentoMinutos: c.tempo_medio_minutos || 0,
-        tipoTarefa: e.tipo_tarefa as PontoParada['tipoTarefa'], prioridade: e.prioridade, codigoRastreio: e.codigo_rastreio,
-      }];
-    });
+    .sort((a, b) => (a.ordem_na_rota ?? 0) - (b.ordem_na_rota ?? 0));
 }
 
-/** "12 min" ou "3 h" sem mandar a posição. Vazio: online. Null: nunca mandou. */
+/** As que têm lugar conhecido no mapa. */
+export function paradasDoMapa(paradas: EntregaDaLista[]): PontoParada[] {
+  return paradas.flatMap((e, i): PontoParada[] => {
+    const c = e.clientes_enderecos;
+    if (c?.latitude == null || c.longitude == null) return [];
+    const lat = Number(c.latitude), lng = Number(c.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return [];
+    return [{
+      id: e.id, status: e.status, rotaId: e.rota_id || undefined, sequencia: e.ordem_na_rota || i + 1,
+      clienteEnderecoId: e.cliente_endereco_id, nomeLocal: c.nome_identificador, destinatario: e.destinatario_nome,
+      enderecoFormatado: c.endereco_completo, coordenadas: { lat, lng }, tempoMedioAtendimentoMinutos: c.tempo_medio_minutos || 0,
+      tipoTarefa: e.tipo_tarefa as PontoParada['tipoTarefa'], prioridade: e.prioridade, codigoRastreio: e.codigo_rastreio,
+    }];
+  });
+}
+
+/** "12 min", "3 h" ou "5 dias" sem mandar a posição. Vazio: online. Null: nunca mandou. */
 export function semSinalHa(atualizadaEm: string | null | undefined, agora = Date.now()): string | null {
   const passou = agora - Date.parse(atualizadaEm || '');
   if (!Number.isFinite(passou)) return null;
   if (passou < ONLINE_ATE) return '';
-  return passou < HORA ? `${Math.floor(passou / MINUTO)} min` : `${Math.floor(passou / HORA)} h`;
+  if (passou < HORA) return `${Math.floor(passou / MINUTO)} min`;
+  return passou < 48 * HORA ? `${Math.floor(passou / HORA)} h` : `${Math.floor(passou / (24 * HORA))} dias`;
 }
 
 /** Todos os online, e quem perdeu o sinal há pouco no último lugar em que foi visto. */

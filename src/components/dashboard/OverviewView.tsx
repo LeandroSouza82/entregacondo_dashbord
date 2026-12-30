@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { greeting, movimentadaDesde, periodRange } from '../../features/deliveries/deliveryList';
-import { andamentoDaEquipe, paradasDoMapa, resumoDeHoje } from '../../features/inicio/resumoInicio';
+import { andamentoDaEquipe, paradasEmOperacao, resumoDeHoje } from '../../features/inicio/resumoInicio';
 import { useMensagemProblema } from '../../features/empresa/mensagemProblema';
 import { useInicio } from '../../features/inicio/useInicio';
 import { useCompanyIdentity } from '../../lib/companyIdentity';
@@ -25,9 +25,9 @@ export function OverviewView({ onAbrir, onVerProblemas }: { onAbrir: (tela: Acti
   const deHoje = useMemo(() => lista.filter(e => movimentadaDesde(e, inicioDeHoje)), [lista, inicioDeHoje]);
   const problemas = useMemo(() => lista.filter(e => e.status === 'tentativa_falha'), [lista]);
   const equipe = useMemo(() => frota && dados ? andamentoDaEquipe(frota, lista) : null, [frota, dados, lista]);
-  const paradas = useMemo(() => paradasDoMapa(lista, inicioDeHoje, new Set(frota?.rotas.map(r => r.id))), [lista, inicioDeHoje, frota]);
-  // Quem terminou a rota sai do filtro: o mapa volta a mostrar todos.
-  const noMapa = equipe && equipe.naRua.length > 1 && equipe.naRua.some(a => a.motorista.id === motoristaId) ? motoristaId : '';
+  const paradas = useMemo(() => paradasEmOperacao(lista, inicioDeHoje, new Set(frota?.rotas.map(r => r.id))), [lista, inicioDeHoje, frota]);
+  // Quem saiu da equipe sai do filtro: o mapa volta a mostrar todos.
+  const noMapa = frota?.motoristas.some(m => m.id === motoristaId) ? motoristaId : '';
 
   return (
     <div className="flex flex-col gap-5 text-navy-800">
@@ -50,7 +50,7 @@ export function OverviewView({ onAbrir, onVerProblemas }: { onAbrir: (tela: Acti
           {equipe && <DriversOnRoad equipe={equipe} noMapa={noMapa} onMapa={setMotoristaId} onConvidar={() => onAbrir('drivers')} />}
           {(!dados || !frota) && !erro && <p role="status" className="py-4 text-[15px] text-[#55657C]">Carregando a operação...</p>}
         </div>
-        {frota && <LiveMap frota={frota} paradas={paradas} motoristaId={noMapa} />}
+        {frota && <LiveMap frota={frota} paradas={paradas} motoristaId={noMapa} onMotorista={setMotoristaId} />}
       </div>
     </div>
   );

@@ -30,6 +30,8 @@ interface RouteMapProps {
   onVeiculoClick?: (veiculo: MotoristaVeiculoMapa) => void;
   /** Classes de altura do mapa fora da tela cheia. */
   alturaMapa?: string;
+  /** Todos os nomes, para não encurtar igual quem tem o mesmo primeiro nome. */
+  nomesDaEquipe?: string[];
   /** URL do estilo Mapbox (controlado pelo componente pai). */
   estiloMapa?: string;
 }
@@ -51,6 +53,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   onVeiculoClick,
   estiloMapa = DEFAULT_MAP_STYLE,
   alturaMapa = 'h-[280px] md:h-[300px]',
+  nomesDaEquipe,
 }) => {
   const mapRef = useRef<MapRef | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -451,7 +454,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
             <VehicleMapMarker
               key={veiculo.id}
               veiculo={veiculo}
-              rotulo={nomeCurto(veiculo.nome || 'Motorista', veiculosComBearing.map(v => v.nome || 'Motorista'))}
+              rotulo={nomeCurto(veiculo.nome || 'Motorista', nomesDaEquipe ?? veiculosComBearing.map(v => v.nome || 'Motorista'))}
               selecionado={veiculoSelecionadoId === veiculo.id}
               onClick={(v) => {
                 setVeiculoSelecionadoId(v.id);

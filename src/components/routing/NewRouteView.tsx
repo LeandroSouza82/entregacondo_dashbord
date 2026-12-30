@@ -952,7 +952,7 @@ export const NewRouteView: React.FC = () => {
 
         <div className="w-full min-w-0 lg:sticky lg:top-6 lg:flex-1">
           <RouteSummary inteligente={otimizarAutomatico} onInteligente={() => setOtimizarAutomatico(prev => !prev)}
-            mapa={<RouteMap pontoPartida={pontoPartida} paradas={paradasParaOMapa} pontoPreview={pontoPreview} veiculosAtivos={veiculosNoMapa} otimizado={otimizarAutomatico} alturaMapa="h-[300px] lg:h-[430px]" />}
+            mapa={<RouteMap nomesDaEquipe={MOTORISTAS.map(m => m.nome)} pontoPartida={pontoPartida} paradas={paradasParaOMapa} pontoPreview={pontoPreview} veiculosAtivos={veiculosNoMapa} otimizado={otimizarAutomatico} alturaMapa="h-[300px] lg:h-[430px]" />}
             saida={<StartPoint texto={pontoPartidaTexto} empresaId={empresaId} fixado={isPadraoFixado}
               onTexto={texto => { setPontoPartidaTexto(texto); setIsPadraoFixado(false); }} onEscolher={handleEscolherPartida} onFixar={handleFixarPontoPartidaPadrao} />}
             condicoes={constrained && <PlanningConditions saida={saidaPrevista} onSaida={setSaidaPrevista} onAgora={() => setSaidaPrevista(planningNow())} onRecalcular={() => setScheduleRevision(v => v + 1)}

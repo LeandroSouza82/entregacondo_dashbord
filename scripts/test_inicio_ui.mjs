@@ -85,10 +85,17 @@ try {
   await espera('Ainda não saiu: Marcos Reis (1 parada)');await espera('Sem rota: Paula Dias');
   // Todos os online juntos; sem sinal fica apagado com o tempo; sem rota e sumido há horas sai.
   assert.deepEqual(await page.$$eval('[data-veiculo]',vs=>vs.map(v=>[v.textContent.trim(),v.innerHTML.includes('grayscale')])),[['AnaABC1D23',false],['Leandrovisto há 12 min',true]]);
-  await espera('Sem sinal há 12 min','[data-motorista="m2"]');assert.equal(await page.$eval('[data-motorista="m1"]',a=>a.textContent.includes('Sem sinal')),false);await espera('Veículo apagado: sem sinal');
+  await espera('Sem sinal há 12 min','[data-motorista="m2"]');assert.equal(await page.$eval('[data-motorista="m1"]',a=>a.textContent.includes('Sem sinal')),false);await espera('Veículo cinza: o app parou de enviar');
   // Mapa: escolher um motorista filtra e volta.
   assert.deepEqual(await mapa(),['1,4,6,3,5,2','m1,m2']);
   await clicar('Ver só esta rota','[data-motorista="m2"]');assert.deepEqual(await mapa(),['4,5','m2']);await clicar('Ver todas as rotas');assert.equal((await mapa())[1],'m1,m2');
+  const filtro='[aria-label="Motorista no mapa"]';
+  assert.deepEqual(await page.$$eval(filtro+' button',bs=>bs.map(b=>b.textContent)),['Todos','Ana Lima','Leandro Souza','Marcos Reis','Paula Dias']);
+  await clicar('Marcos Reis',filtro);assert.deepEqual(await mapa(),['6','']);await espera('Última posição enviada há 3 h','[data-paradas-de="m3"]');await espera('Recanto','[data-paradas-de="m3"]');
+  await clicar('Ana Lima',filtro);assert.deepEqual(await mapa(),['1,3,2','m1']);await espera('Online agora','[data-paradas-de="m1"]');await caber();await foto('motorista');
+  if(process.env.SCREENSHOT_DIR)await (await page.$('[aria-label="Onde eles estão"]')).screenshot({path:`${process.env.SCREENSHOT_DIR}/inicio-${tela.nome}-mapa-motorista.png`});
+  await clicar('Paula Dias',filtro);await espera('Nenhuma parada para hoje.','[data-paradas-de="m4"]');
+  await clicar('Todos',filtro);assert.equal((await mapa())[1],'m1,m2');assert.equal(await page.$('[data-paradas-de]'),null);
 
   // Atenção: WhatsApp só acende com o condomínio selecionado e com celular.
   await espera('Rafael Costa quer entrar na equipe');await espera('Honda Biz, esperando análise');
