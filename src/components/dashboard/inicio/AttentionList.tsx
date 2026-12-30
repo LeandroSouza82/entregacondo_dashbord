@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, UserPlus } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, UserPlus } from 'lucide-react';
 import { motoristasPara, type DadosEntregas, type EntregaDaLista } from '../../../features/deliveries/carregarEntregas';
 import { detalheEntrega } from '../../../features/deliveries/detalheEntrega';
 import { cancelarEntrega, guardarParaOutraRota, salvarCelularDoCliente, telefoneDaEntrega, tentarDeNovo } from '../../../features/deliveries/resolverOcorrencia';
@@ -9,7 +9,7 @@ import { PhoneForm } from '../../deliveries/PhoneForm';
 import { ProblemActions } from '../../deliveries/ProblemActions';
 import { ProofImages } from '../../deliveries/ProofImages';
 import { WhatsAppButton } from '../../deliveries/WhatsAppButton';
-import { BOTAO_CLARO, CARTAO } from '../../routing/nova-rota/estilos';
+import { BOTAO_ATENCAO, BOTAO_CLARO, CARTAO } from '../../routing/nova-rota/estilos';
 
 const MOSTRAR = 5;
 const LINHA = 'border-t border-[#F1DFC0] py-4';
@@ -80,7 +80,7 @@ export function AttentionList({ dados, problemas, equipe, empresa, mensagemProbl
             <li key={p.id} className={`${LINHA} flex flex-wrap items-center gap-x-3.5 gap-y-3`}>
               <span aria-hidden="true" className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl bg-[#FDEFC8] text-[#7A4A06]"><UserPlus className="h-5 w-5" /></span>
               <span className="flex min-w-0 flex-[1_1_160px] flex-col gap-0.5"><strong className="text-[15px]">{p.titulo}</strong><span className="text-sm text-[#55657C]">{p.texto}</span></span>
-              <button type="button" onClick={onAnalisar} aria-label={`Analisar: ${p.titulo}`} className={`${BOTAO_CLARO} ml-auto`}>Analisar</button>
+              <button type="button" onClick={onAnalisar} aria-label={`Analisar: ${p.titulo}`} className={`${BOTAO_ATENCAO} ml-auto`}><AlertTriangle aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />Analisar</button>
             </li>
           ))}
         </ul>

@@ -1,6 +1,7 @@
+import { AlertTriangle } from 'lucide-react';
 import { aguardandoAnalise } from '../../features/access-approvals/services/approvalFilters';
 import type { SolicitacaoAcessoItem } from '../../features/access-approvals/types/accessApproval';
-import { BOTAO_CLARO, BOTAO_ESCURO } from '../routing/nova-rota/estilos';
+import { BOTAO_ATENCAO, BOTAO_CLARO } from '../routing/nova-rota/estilos';
 
 interface Props { itens: SolicitacaoAcessoItem[]; carregando: boolean; onAprovar: (i: SolicitacaoAcessoItem) => void; onRecusar: (i: SolicitacaoAcessoItem) => void; onAnalisar: (i: SolicitacaoAcessoItem) => void }
 
@@ -22,9 +23,9 @@ export function PendingDrivers({ itens, carregando, onAprovar, onRecusar, onAnal
               <p className="text-sm text-[#55657C]">{!veiculo ? 'Ainda não enviou o veículo.' : entrando ? `${veiculo}. ${docs ? 'Documentos enviados.' : 'Faltam os documentos.'}` : `Solicitado: ${veiculo}`}</p>
             </div>
             <div className="flex flex-wrap gap-2.5">
-              {!entrando ? <button type="button" onClick={() => onAnalisar(item)} className={BOTAO_ESCURO}>Analisar solicitação</button> : item.solicitacao_id ? <>
+              {!entrando ? <button type="button" onClick={() => onAnalisar(item)} className={BOTAO_ATENCAO}><AlertTriangle aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />Analisar solicitação</button> : item.solicitacao_id ? <>
                 <button type="button" onClick={() => onRecusar(item)} aria-label={`Recusar ${item.usuario_nome}`} className={BOTAO_CLARO}>Recusar</button>
-                <button type="button" onClick={() => onAprovar(item)} aria-label={`Conferir e aprovar ${item.usuario_nome}`} className={BOTAO_ESCURO}>Conferir e aprovar</button>
+                <button type="button" onClick={() => onAprovar(item)} aria-label={`Conferir e aprovar ${item.usuario_nome}`} className={BOTAO_ATENCAO}><AlertTriangle aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />Conferir e aprovar</button>
               </> : <span className="text-sm text-[#55657C]">Peça para ele refazer o pedido pelo app.</span>}
             </div>
           </article>
