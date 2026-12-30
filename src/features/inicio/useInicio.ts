@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { supabase } from '../../lib/supabase';
 import { requireCompanyId } from '../../lib/company';
 import { carregarEntregas, type DadosEntregas } from '../deliveries/carregarEntregas';
+import { ouvirOperacao } from '../deliveries/ouvirOperacao';
 import { carregarFrota, carregarPendenciasEquipe, type Frota, type PendenciaDaEquipe } from './carregarInicio';
 
+const DESISTE_MS = 15_000;
 const FROTA_MS = 8_000, ENTREGAS_MS = 15_000, EQUIPE_MS = 60_000;
+
+function comLimite<T>(consulta: Promise<T>): Promise<T> {
+  let relogio = 0;
+  const limite = new Promise<never>((_, falhar) => { relogio = window.setTimeout(() => falhar(new Error('A consulta demorou demais.')), DESISTE_MS); });
+  return Promise.race([consulta, limite]).finally(() => window.clearTimeout(relogio));
+}
 
 /** Dados do Início, atualizados sozinhos enquanto a tela está visível. */
 export function useInicio() {
@@ -27,7 +34,8 @@ export function useInicio() {
             denovo = false;
             try {
               empresa ||= await requireCompanyId();
-              const dados = await buscar(empresa);
+              // Consulta presa (computador voltou da suspensão) não pode travar as próximas.
+              const dados = await comLimite(buscar(empresa));
               if (!ativo) return;
               guardar(dados);
               falhas.delete(nome);
@@ -57,13 +65,15 @@ export function useInicio() {
     ];
     const aoVoltar = visivel(tudo);
     document.addEventListener('visibilitychange', aoVoltar);
-    const canal = supabase.channel('realtime_fleet_overview')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'motoristas' }, visivel(buscarFrota)).subscribe();
+    let pararDeOuvir = () => {};
+    void requireCompanyId().then(id => {
+      if (ativo) pararDeOuvir = ouvirOperacao(id, () => { void buscarEntregas(); void buscarFrota(); });
+    }).catch(() => { /* os relógios continuam atualizando */ });
     return () => {
       ativo = false;
       relogios.forEach(r => window.clearInterval(r));
       document.removeEventListener('visibilitychange', aoVoltar);
-      void supabase.removeChannel(canal);
+      pararDeOuvir();
     };
   }, []);
 

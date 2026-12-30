@@ -3,6 +3,7 @@ import { CheckCircle2 } from 'lucide-react';
 import { useCompanyIdentity } from '../../lib/companyIdentity';
 import { LIMITE_ENTREGAS, carregarEntregas, motoristasPara, type DadosEntregas, type EntregaDaLista } from '../../features/deliveries/carregarEntregas';
 import { countByGroup, deliveriesCsv, filterDeliveries, type PeriodKey, type StatusGroup } from '../../features/deliveries/deliveryList';
+import { ouvirOperacao } from '../../features/deliveries/ouvirOperacao';
 import { detalheEntrega, quemRecebeu } from '../../features/deliveries/detalheEntrega';
 import { cancelarEntrega, guardarParaOutraRota, salvarCelularDoCliente, tentarDeNovo } from '../../features/deliveries/resolverOcorrencia';
 import { useMensagemProblema } from '../../features/empresa/mensagemProblema';
@@ -46,6 +47,17 @@ export function DeliveriesView({ onAbrirNovaRota, soProblemas = false }: { onAbr
       });
     return () => { ativo = false; };
   }, [consulta]);
+
+  // O que muda na rua aparece sozinho, sem fechar o que está aberto. Se falhar, a lista atual continua.
+  useEffect(() => {
+    if (!empresaId) return;
+    let ativo = true;
+    const parar = ouvirOperacao(empresaId, () => {
+      const [p, d] = consulta.split('|');
+      carregarEntregas(p as PeriodKey, d).then(novos => { if (ativo) setResultado({ consulta, dados: novos, erro: '' }); }).catch(() => {});
+    });
+    return () => { ativo = false; parar(); };
+  }, [empresaId, consulta]);
 
   // Outro filtro ou período recomeça a lista do topo, sem nada selecionado.
   const filtrar = <T,>(mudar: (v: T) => void) => (v: T) => { mudar(v); setLimite(POR_VEZ); setAberta(''); setAviso(''); };

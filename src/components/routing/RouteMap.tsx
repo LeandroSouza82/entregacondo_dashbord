@@ -5,6 +5,7 @@ import type { RoadCoordinate } from '../../features/routes/services/roadGeometry
 import { useRoadLines } from '../../features/routes/services/useRoadLines';
 import { MapPin, Maximize2, Minimize2 } from 'lucide-react';
 import { VehicleMapMarker } from './VehicleMapMarker';
+import { separarVeiculos } from '../../features/routes/utils/separarVeiculos';
 import { nomeCurto } from '../../lib/nomeCurto';
 import { IconeSedePartida } from '../../assets/icons/vehicles/VehicleIcons';
 import { type MotoristaVeiculoMapa, calcularBearing } from '../../features/routes/utils/vehicleMovement';
@@ -185,6 +186,8 @@ export const RouteMap: React.FC<RouteMapProps> = ({
     ...(pontoPreview ? [[pontoPreview.coordenadas.lng, pontoPreview.coordenadas.lat]] : []),
     ...veiculosComBearing.map(v => [v.coordenadas.lng, v.coordenadas.lat]),
   ]);
+  const [zoom, setZoom] = useState(12.8);
+  const afastamentos = useMemo(() => separarVeiculos(veiculosComBearing, zoom), [veiculosComBearing, zoom]);
   const boundsRef = useRef(boundsKey);
   useEffect(() => { boundsRef.current = boundsKey; }, [boundsKey]);
   // O veículo andar não mexe na câmera: senão o zoom do gestor se perderia a cada posição nova.
@@ -357,6 +360,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
           mapboxAccessToken={MAPBOX_TOKEN}
           mapStyle={estiloAtual}
           reuseMaps
+          onZoomEnd={e => setZoom(e.viewState.zoom)}
           attributionControl={true}
           onLoad={(evt) => {
             if (paradas.length || veiculosComBearing.length) fitRouteBounds();
@@ -450,6 +454,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
             <VehicleMapMarker
               key={veiculo.id}
               veiculo={veiculo}
+              afastamento={afastamentos[veiculo.id]}
               rotulo={nomeCurto(veiculo.nome || 'Motorista', nomesDaEquipe ?? veiculosComBearing.map(v => v.nome || 'Motorista'))}
               selecionado={veiculoSelecionadoId === veiculo.id}
               onClick={(v) => {

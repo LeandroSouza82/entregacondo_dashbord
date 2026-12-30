@@ -34,7 +34,8 @@ const q=table=>{const f=[];const o={};for(const m of ['select','order','limit','
  o.maybeSingle=o.single=()=>Promise.resolve({data:table==='empresas'?{id:empresa,nome:'Essenza Teste'}:null,error:null});
  o.then=(ok,bad)=>{const linhas=table==='ocorrencias_resolvidas'?banco.resolvidas:banco[table]||[];
   const r=table===banco.falhar?{data:null,error:{code:'XX',message:'falha'}}:table==='ocorrencias_resolvidas'&&banco.semTabela?{data:null,error:{code:'PGRST205',message:'ausente'}}:{data:structuredClone(linhas.filter(l=>f.every(t=>t(l)))),error:null};return Promise.resolve(r).then(ok,bad);};return o;};
-const canal={on(){return canal;},subscribe(){return canal;},unsubscribe(){}};
+window.ouvintes=[];window.mudou=t=>window.ouvintes.filter(o=>o.f.table===t&&o.f.filter==='empresa_id=eq.'+empresa).forEach(o=>o.cb());
+const canal={on(_t,f,cb){window.ouvintes.push({f,cb});return canal;},subscribe(){return canal;},unsubscribe(){}};
 export const supabase={auth:{getSession:async()=>({data:{session:{access_token:'t',user:{id:'u1'}}}}),getUser:async()=>({data:{user:{id:'u1',email:'g@example.com',user_metadata:{name:'Gestor'}}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
  storage:{from:b=>({createSignedUrl:async c=>{banco.calls.push({name:'imagem',p:{b,c}});return {data:{signedUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='},error:null};}})},
  channel:()=>canal,removeChannel:async()=>{},from:q,
@@ -81,6 +82,9 @@ try {
   assert.match(await zap('1'),/^https:\/\/wa\.me\/5548988887777\?text=Olá! Aqui é da Essenza Teste\. Nosso motorista/);
   assert.match(await zap('2'),/selecione o condomínio primeiro/);await caber();await foto('problema');
 
+  // O que muda na rua chega sozinho, sem fechar o detalhe aberto.
+  await page.evaluate(()=>{window.banco.entregas.find(x=>x.id==='4').status='entregue';window.mudou('entregas');});await espera('A caminho (9)');assert.equal(await page.$eval(linha('1')+' button',b=>b.getAttribute('aria-expanded')),'true');
+  await page.evaluate(()=>{window.banco.entregas.find(x=>x.id==='4').status='em_transito';window.mudou('entregas');});await espera('A caminho (10)');
   // A foto do motorista abre daqui mesmo.
   await clicar('Ver foto',linha('1'));await page.waitForSelector('[role="dialog"] img[alt="Foto enviada pelo motorista"]');
   assert.deepEqual((await chamadas('imagem'))[0].p??(await chamadas('imagem'))[0],{b:'entregas-comprovantes',c:'e/u/1/foto.jpg'});await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('[role="dialog"]'));
