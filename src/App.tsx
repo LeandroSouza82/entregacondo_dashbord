@@ -1,5 +1,5 @@
 import { ReceiptsView } from './components/dashboard/ReceiptsView';
-import { AttendanceHistoryView } from './components/dashboard/AttendanceHistoryView';
+import { ReportsView } from './components/relatorios/ReportsView';
 import { lazy, Suspense, useState, useEffect } from 'react';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import type { ActiveTab } from './components/layout/navigation';
@@ -90,7 +90,7 @@ export function App() {
       {activeTab === 'condos' && <ClientsView />}
 
       {activeTab === 'proofs' && <ReceiptsView />}
-      {activeTab === 'history' && <AttendanceHistoryView />}
+      {activeTab === 'history' && <ReportsView />}
 
       {activeTab === 'settings' && <div className="space-y-5"><CompanySettings /><FileCleanupPanel /></div>}
 

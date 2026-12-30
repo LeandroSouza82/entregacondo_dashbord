@@ -90,33 +90,6 @@ export function greeting(hour: number) {
   return hour < 5 ? 'Boa noite' : hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
 }
 
-export interface DayBar { key: string; label: string; total: number; delivered: number; isToday: boolean }
-
-function dayKey(date: Date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-/** Entregas por dia nos últimos 7 dias (hoje por último), no fuso do navegador. */
-export function lastSevenDays(rows: Pick<DeliveryLike, 'created_at' | 'status'>[], now = new Date()): DayBar[] {
-  const days: DayBar[] = [];
-  for (let offset = 6; offset >= 0; offset--) {
-    const day = new Date(now);
-    day.setHours(12, 0, 0, 0);
-    day.setDate(day.getDate() - offset);
-    const label = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' }).format(day).replace('.', '');
-    days.push({ key: dayKey(day), label: label.charAt(0).toLocaleUpperCase('pt-BR') + label.slice(1), total: 0, delivered: 0, isToday: offset === 0 });
-  }
-  const byKey = new Map(days.map(day => [day.key, day]));
-  for (const row of rows) {
-    if (!Number.isFinite(Date.parse(row.created_at)) || row.status === 'cancelada') continue;
-    const day = byKey.get(dayKey(new Date(row.created_at)));
-    if (!day) continue;
-    day.total++;
-    if (row.status === 'entregue') day.delivered++;
-  }
-  return days;
-}
-
 const STATUS_TEXT: Record<Exclude<StatusGroup, 'todas'>, string> = {
   a_caminho: 'A caminho', entregues: 'Entregue', com_problema: 'Com problema', canceladas: 'Cancelada', reenviadas: 'Enviada de novo',
 };

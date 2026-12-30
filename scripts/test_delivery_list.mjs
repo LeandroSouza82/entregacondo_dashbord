@@ -62,24 +62,6 @@ test('greeting follows the hour of day', () => {
   assert.equal(L.greeting(13), 'Boa tarde'); assert.equal(L.greeting(20), 'Boa noite');
 });
 
-test('last seven days count deliveries per local day and skip cancelled ones', () => {
-  const now = new Date('2026-12-06T15:00:00Z');
-  const days = L.lastSevenDays([
-    row({ created_at: '2026-12-06T02:00:00Z', status: 'entregue' }), // 05/12 23h em Brasília
-    row({ created_at: '2026-12-06T12:00:00Z', status: 'entregue' }),
-    row({ created_at: '2026-12-06T13:00:00Z' }),
-    row({ created_at: '2026-12-06T14:00:00Z', status: 'cancelada' }),
-    row({ created_at: '2026-11-29T12:00:00Z' }), // fora da janela
-  ], now);
-  assert.equal(days.length, 7);
-  assert.equal(days[6].key, '2026-12-06'); assert.equal(days[6].isToday, true);
-  assert.equal(days[6].total, 2); assert.equal(days[6].delivered, 1);
-  assert.equal(days[5].key, '2026-12-05'); assert.equal(days[5].total, 1);
-  assert.equal(days[0].key, '2026-11-30');
-  assert.equal(days.reduce((s, d) => s + d.total, 0), 3);
-  assert.match(days[6].label, /^Dom/);
-});
-
 test('CSV escapes quotes and separators and neutralizes spreadsheet formulas', () => {
   assert.equal(L.csvCell('=HYPERLINK("x")'), `"'=HYPERLINK(""x"")"`);
   assert.equal(L.csvCell('+55 48'), "'+55 48");
