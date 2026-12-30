@@ -1,4 +1,4 @@
-import type { Andamento, Equipe } from '../../../features/inicio/resumoInicio';
+import { semSinalHa, type Andamento, type Equipe } from '../../../features/inicio/resumoInicio';
 import { CARTAO } from '../../routing/nova-rota/estilos';
 
 const COR = { entregues: 'bg-[#15803D]', com_problema: 'bg-red-700', a_caminho: 'bg-[#D3DBE6]', canceladas: 'bg-slate-400', reenviadas: 'bg-slate-400' };
@@ -7,6 +7,7 @@ const nomes = (lista: string[]) => new Intl.ListFormat('pt-BR').format(lista);
 const paradas = (n: number) => `${n} ${n === 1 ? 'parada' : 'paradas'}`;
 
 function Cartao({ andamento: { motorista, paradas: lista, visitadas, proxima }, noMapa, onMapa }: { andamento: Andamento; noMapa: boolean; onMapa?: () => void }) {
+  const sumido = semSinalHa(motorista.localizacao_atualizada_em);
   return (
     <article data-motorista={motorista.id} className={`${CARTAO} flex flex-col gap-3.5 p-5`}>
       <div className="flex items-center gap-3">
@@ -15,6 +16,7 @@ function Cartao({ andamento: { motorista, paradas: lista, visitadas, proxima }, 
         <strong className="shrink-0 text-[15px]">{visitadas} de {lista.length} {lista.length === 1 ? 'visitada' : 'visitadas'}</strong>
       </div>
       <div aria-hidden="true" className={`flex ${lista.length > 15 ? 'gap-px' : 'gap-1.5'}`}>{lista.map((p, i) => <span key={i} className={`h-2 flex-1 rounded-full ${COR[p]}`} />)}</div>
+      {sumido !== '' && <p className="text-sm font-semibold text-[#7A4A06]">{sumido ? `Sem sinal há ${sumido}` : 'Ainda não enviou a posição'}</p>}
       <div className="flex items-end justify-between gap-3">
         <span className="flex min-w-0 flex-col gap-0.5"><span className="text-[13px] text-[#55657C]">Próxima parada</span><strong className="text-[15px]">{proxima || 'Todas visitadas'}</strong></span>
         {onMapa && <button type="button" aria-pressed={noMapa} onClick={onMapa} className="min-h-11 shrink-0 text-sm font-bold text-terracotta-700 underline-offset-4 hover:underline">{noMapa ? 'Ver todas as rotas' : 'Ver só esta rota'}</button>}

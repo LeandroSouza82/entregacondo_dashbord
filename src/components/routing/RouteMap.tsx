@@ -457,8 +457,8 @@ export const RouteMap: React.FC<RouteMapProps> = ({
                   longitude: v.coordenadas.lng,
                   latitude: v.coordenadas.lat,
                   titulo: `${v.nome} (${v.veiculo_tipo.toUpperCase()})`,
-                  subtitulo: `${v.veiculo_modelo} · ${v.veiculo_placa ? `Placa: ${v.veiculo_placa}` : 'Em operação'}`,
-                  tempo: v.status === 'em_rota' ? 0 : undefined,
+                  subtitulo: `${v.vistoHa ? `Sem sinal. Visto aqui há ${v.vistoHa} · ` : ''}${v.veiculo_modelo} · ${v.veiculo_placa ? `Placa: ${v.veiculo_placa}` : 'Em operação'}`,
+                  tempo: v.status === 'em_rota' && !v.vistoHa ? 0 : undefined,
                 });
                 onVeiculoClick?.(v);
               }}

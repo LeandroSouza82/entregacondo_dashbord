@@ -14,7 +14,7 @@ export const VehicleMapMarker: React.FC<VehicleMapMarkerProps> = ({
   onClick,
   selecionado = false,
 }) => {
-  const { coordenadas, nome, veiculo_tipo, veiculo_placa, status } = veiculo;
+  const { coordenadas, nome, veiculo_tipo, veiculo_placa, status, vistoHa } = veiculo;
   const bearing = coordenadas.bearing ?? 0;
   const isEmRota = status === 'em_rota';
   const primeiroNome = (nome || 'Motorista').split(' ')[0];
@@ -27,7 +27,7 @@ export const VehicleMapMarker: React.FC<VehicleMapMarkerProps> = ({
       style={{
         transition: 'all 1.2s cubic-bezier(0.25, 1, 0.5, 1)',
         willChange: 'transform',
-        zIndex: selecionado ? 40 : 30,
+        zIndex: selecionado ? 40 : vistoHa ? 20 : 30,
       }}
       onClick={(e: { originalEvent: MouseEvent }) => {
         e.originalEvent.stopPropagation();
@@ -45,11 +45,12 @@ export const VehicleMapMarker: React.FC<VehicleMapMarkerProps> = ({
         >
           <span
             className={`w-1.5 h-1.5 rounded-full ${
-              isEmRota ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+              vistoHa ? 'bg-slate-400' : isEmRota ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
             }`}
           />
           <span className="tracking-tight">{primeiroNome}</span>
-          {veiculo_placa && (
+          {vistoHa && <span className="font-semibold text-slate-300">visto há {vistoHa}</span>}
+          {veiculo_placa && !vistoHa && (
             <span className="text-[9px] text-slate-300 font-mono font-semibold bg-white/10 px-1 rounded">
               {veiculo_placa}
             </span>
@@ -58,7 +59,7 @@ export const VehicleMapMarker: React.FC<VehicleMapMarkerProps> = ({
 
         {/* Só o veículo visto de cima, girando conforme o rumo (estilo Uber/99/iFood) */}
         <div className={`transition-transform duration-300 ${selecionado ? 'scale-110' : 'group-hover:scale-105'}`}>
-          <VeiculoVistoDeCima tipo={veiculo_tipo} rumo={bearing} escala={0.95} destaque={selecionado} />
+          <VeiculoVistoDeCima tipo={veiculo_tipo} rumo={bearing} escala={0.95} apagado={!!vistoHa} destaque={selecionado} />
         </div>
       </div>
     </Marker>

@@ -5,7 +5,10 @@ import { countByGroup, statusGroup, type StatusGroup } from '../deliveries/deliv
 import { normalizarTipoVeiculo, type MotoristaVeiculoMapa } from '../routes/utils/vehicleMovement';
 import type { Frota, MotoristaDoInicio } from './carregarInicio';
 
-const GPS_VALE_POR_MS = 5 * 60_000;
+const MINUTO = 60_000, HORA = 60 * MINUTO;
+const ONLINE_ATE = 5 * MINUTO;
+// Depois disso a última posição não ajuda mais. Quem está em rota fica o turno todo.
+const SOME_APOS = 2 * HORA, SOME_APOS_EM_ROTA = 12 * HORA;
 type Situacao = Exclude<StatusGroup, 'todas'>;
 
 export function resumoDeHoje(entregas: EntregaDaLista[]) {
@@ -53,19 +56,28 @@ export function paradasDoMapa(entregas: EntregaDaLista[], inicioDeHoje: string, 
     });
 }
 
-/** Só entra no mapa quem mandou a posição nos últimos 5 minutos. */
+/** "12 min" ou "3 h" sem mandar a posição. Vazio: online. Null: nunca mandou. */
+export function semSinalHa(atualizadaEm: string | null | undefined, agora = Date.now()): string | null {
+  const passou = agora - Date.parse(atualizadaEm || '');
+  if (!Number.isFinite(passou)) return null;
+  if (passou < ONLINE_ATE) return '';
+  return passou < HORA ? `${Math.floor(passou / MINUTO)} min` : `${Math.floor(passou / HORA)} h`;
+}
+
+/** Todos os online, e quem perdeu o sinal há pouco no último lugar em que foi visto. */
 export function veiculosNoMapa({ motoristas, rotas }: Frota, agora = Date.now()): MotoristaVeiculoMapa[] {
   return motoristas.flatMap((m): MotoristaVeiculoMapa[] => {
     if (m.latitude_atual == null || m.longitude_atual == null || !m.localizacao_atualizada_em) return [];
-    if (!(agora - Date.parse(m.localizacao_atualizada_em) < GPS_VALE_POR_MS)) return [];
     const dele = rotas.filter(r => r.motorista_id === m.id);
     const rota = dele.find(r => r.status === 'em_execucao') ?? dele[0];
+    const limite = rota?.status === 'em_execucao' ? SOME_APOS_EM_ROTA : SOME_APOS;
+    if (!(agora - Date.parse(m.localizacao_atualizada_em) < limite)) return [];
     return [{
       id: m.id, nome: m.nome, veiculo_tipo: normalizarTipoVeiculo(m.veiculo_tipo, m.veiculo_modelo),
       veiculo_modelo: m.veiculo_modelo || 'Veículo', veiculo_placa: m.veiculo_placa || '',
       status: (m.status as MotoristaVeiculoMapa['status']) || (rota ? 'em_rota' : 'disponivel'),
       coordenadas: { lat: Number(m.latitude_atual), lng: Number(m.longitude_atual) },
-      localizacao_atualizada_em: m.localizacao_atualizada_em, rota_id: rota?.id,
+      localizacao_atualizada_em: m.localizacao_atualizada_em, vistoHa: semSinalHa(m.localizacao_atualizada_em, agora) || undefined, rota_id: rota?.id,
     }];
   });
 }

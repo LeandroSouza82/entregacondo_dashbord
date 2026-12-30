@@ -25,7 +25,7 @@ const rota=(id,m,status,dia=hoje)=>({id,motorista_id:m,status,configuracao_naveg
 const mot=(id,nome,gps)=>({id,nome,ativo:true,empresa_id:empresa,veiculo_tipo:'moto',veiculo_modelo:'Yamaha Crosser',veiculo_placa:'ABC1D23',status:'em_rota',latitude_atual:gps?-27.6:null,longitude_atual:gps?-48.6:null,localizacao_atualizada_em:gps?new Date(Date.now()-gps).toISOString():null});
 const pedidos=n=>Array.from({length:n},(_,i)=>e('v'+i,'Velho '+i,'tentativa_falha',{created_at:ontem.toISOString()}));
 const banco=window.banco={calls:[],falhar:'',semTabela:false,resolvidas:[],pedidos,
- motoristas:[mot('m1','Ana Lima',1000),mot('m2','Leandro Souza',1000),mot('m3','Marcos Reis',600000),mot('m4','Paula Dias')],
+ motoristas:[mot('m1','Ana Lima',1000),mot('m2','Leandro Souza',12*60000+5000),mot('m3','Marcos Reis',3*3600000),mot('m4','Paula Dias')],
  rotas_planejadas:[rota('r1','m1','em_execucao'),rota('r2','m2','em_execucao',ontem),rota('r3','m3','planejada'),rota('r0','m2','concluida')],
  solicitacoes_acesso:[{user_id:'u7',status:'pendente'}],veiculos_motoristas:[{user_id:'u7',marca:'Honda',modelo:'Biz',status_analise:'pendente'}],perfis_usuarios:[{id:'u7',nome:'Rafael Costa'}],
  entregas:[e('1','Porto Belo','tentativa_falha',{rota_id:'r1',ordem_na_rota:1,motorista_id:'m1',clientes_enderecos:cliente('Porto Belo','5548988887777')}),
@@ -54,8 +54,8 @@ export const supabase={auth:{getSession:async()=>({data:{session:{access_token:'
 `;
 const server=await createServer({server:{host:'127.0.0.1',port:0},plugins:[{
  name:'inicio-harness',enforce:'pre',
- resolveId(x){if(x==='virtual:inicio-harness')return id;},
- load(x){const p=x.replaceAll('\\','/');if(p.endsWith('/src/components/routing/RouteMap.tsx'))return 'import React from "react";export function RouteMap({alturaMapa,paradas,veiculosAtivos}){return React.createElement("div",{id:"mapa","data-paradas":paradas.map(p=>p.id).join(),"data-veiculos":veiculosAtivos.map(v=>v.id).join(),className:alturaMapa+" bg-slate-200"});}';if(p.endsWith('/src/lib/supabase.ts'))return fakeSupabase;if(x===id)return ts.transpileModule(harness,{compilerOptions:{jsx:4,module:99,target:9}}).outputText;},
+ resolveId(x){if(x==='virtual:inicio-harness')return id;if(x==='react-map-gl/mapbox')return '\0marker-falso';},
+ load(x){if(x==='\0marker-falso')return 'import React from "react";export const Marker=({children})=>React.createElement("div",{"data-veiculo":""},children);';const p=x.replaceAll('\\','/');if(p.endsWith('/src/components/routing/RouteMap.tsx'))return 'import React from "react";import {VehicleMapMarker} from "/src/components/routing/VehicleMapMarker.tsx";export function RouteMap({alturaMapa,paradas,veiculosAtivos}){return React.createElement("div",{id:"mapa","data-paradas":paradas.map(p=>p.id).join(),"data-veiculos":veiculosAtivos.map(v=>v.id).join(),className:alturaMapa+" bg-slate-200 flex flex-wrap items-center justify-around"},veiculosAtivos.map(v=>React.createElement(VehicleMapMarker,{key:v.id,veiculo:v})));}';if(p.endsWith('/src/lib/supabase.ts'))return fakeSupabase;if(x===id)return ts.transpileModule(harness,{compilerOptions:{jsx:4,module:99,target:9}}).outputText;},
  configureServer(s){s.middlewares.use('/__inicio',async(_req,res)=>{res.setHeader('Content-Type','text/html');res.end(await s.transformIndexHtml('/__inicio','<html><head><meta name="viewport" content="width=device-width,initial-scale=1"/></head><body><div id="root"></div><script type="module" src="/@id/__x00__virtual:inicio-harness"></script></body></html>'));});},
 }]});
 let browser;
@@ -82,7 +82,10 @@ try {
   // Motoristas: rota de ontem ainda aberta continua valendo; quem não saiu e quem está sem rota não somem.
   assert.deepEqual(await page.$$eval('[data-motorista]',as=>as.map(a=>a.querySelector('strong').textContent+'|'+(a.textContent.match(/\d+ de \d+/)||[])[0]+'|'+a.textContent.match(/Próxima parada(.*?)Ver só/)[1])),['Ana Lima|2 de 3|Atlântico','Leandro Souza|1 de 2|Vogue']);
   await espera('Ainda não saiu: Marcos Reis (1 parada)');await espera('Sem rota: Paula Dias');
-  // Mapa: GPS velho fora; escolher um motorista filtra e volta.
+  // Todos os online juntos; sem sinal fica apagado com o tempo; sem rota e sumido há horas sai.
+  assert.deepEqual(await page.$$eval('[data-veiculo]',vs=>vs.map(v=>[v.textContent.trim(),v.innerHTML.includes('grayscale')])),[['AnaABC1D23',false],['Leandrovisto há 12 min',true]]);
+  await espera('Sem sinal há 12 min','[data-motorista="m2"]');assert.equal(await page.$eval('[data-motorista="m1"]',a=>a.textContent.includes('Sem sinal')),false);await espera('Veículo apagado: sem sinal');
+  // Mapa: escolher um motorista filtra e volta.
   assert.deepEqual(await mapa(),['1,4,6,3,5,2','m1,m2']);
   await clicar('Ver só esta rota','[data-motorista="m2"]');assert.deepEqual(await mapa(),['4,5','m2']);await clicar('Ver todas as rotas');assert.equal((await mapa())[1],'m1,m2');
 
