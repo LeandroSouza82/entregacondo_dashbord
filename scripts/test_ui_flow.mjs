@@ -255,7 +255,7 @@ async function runTest() {
     console.log('  👉 Alternando para a tela "Visão geral"...');
     await page.evaluate(() => {
       const buttons = Array.from(document.querySelectorAll('aside button, nav button'));
-      const btn = buttons.find(b => b.innerText && b.innerText.includes('Visão geral'));
+      const btn = buttons.find(b => b.innerText && b.innerText.includes('Início'));
       if (btn) btn.click();
     });
     await new Promise(r => setTimeout(r, 800));
@@ -414,14 +414,14 @@ async function runTest() {
     console.log('\n[Passo 5] Testando Mapa Operacional em "Visão Geral":');
     await page.evaluate(() => {
       const buttons = Array.from(document.querySelectorAll('aside button'));
-      const btn = buttons.find(b => b.innerText && b.innerText.includes('Visão geral'));
+      const btn = buttons.find(b => b.innerText && b.innerText.includes('Início'));
       if (btn) btn.click();
     });
     await new Promise(r => setTimeout(r, 1200));
 
     const overviewMapCheck = await page.evaluate(() => {
       const text = document.body.innerText;
-      const hasOperationalMapTitle = text.includes('Rotas em tempo real');
+      const hasOperationalMapTitle = text.includes('Onde eles estão');
       const hasStartingPointBadge = text.includes('Ponto de partida:');
       const mapContainer = document.querySelector('.mapboxgl-map, [class*="mapbox"]');
       return {
@@ -432,9 +432,9 @@ async function runTest() {
     });
 
     if (!overviewMapCheck.hasOperationalMapTitle) {
-      throw new Error('Título "Rotas em tempo real" não encontrado em Visão Geral.');
+      throw new Error('Título "Onde eles estão" não encontrado em Visão Geral.');
     }
-    console.log('  ✅ Seção "Rotas em tempo real" renderizada na Visão Geral.');
+    console.log('  ✅ Seção "Onde eles estão" renderizada na Visão Geral.');
     console.log('  ✅ Resumo do Ponto de Partida e dados sincronizados confirmados no rodapé do mapa.');
 
     // 6. Relatório final de integridade do console e rede

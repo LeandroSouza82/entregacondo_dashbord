@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { useCompanyIdentity } from '../../lib/companyIdentity';
-import { LIMITE_ENTREGAS, carregarEntregas, type DadosEntregas, type EntregaDaLista } from '../../features/deliveries/carregarEntregas';
+import { LIMITE_ENTREGAS, carregarEntregas, motoristasPara, type DadosEntregas, type EntregaDaLista } from '../../features/deliveries/carregarEntregas';
 import { countByGroup, deliveriesCsv, filterDeliveries, type PeriodKey, type StatusGroup } from '../../features/deliveries/deliveryList';
 import { detalheEntrega, quemRecebeu } from '../../features/deliveries/detalheEntrega';
 import { cancelarEntrega, guardarParaOutraRota, salvarCelularDoCliente, tentarDeNovo } from '../../features/deliveries/resolverOcorrencia';
@@ -16,12 +16,13 @@ const diaLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).pad
 const formatoQuando = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const formatoHora = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-export function DeliveriesView({ onAbrirNovaRota }: { onAbrirNovaRota: () => void }) {
+/** `soProblemas`: abre já nos problemas da semana, vindo do Início. */
+export function DeliveriesView({ onAbrirNovaRota, soProblemas = false }: { onAbrirNovaRota: () => void; soProblemas?: boolean }) {
   const empresa = useCompanyIdentity().name;
   const hoje = diaLocal(new Date());
-  const [periodo, setPeriodo] = useState<PeriodKey>('hoje');
+  const [periodo, setPeriodo] = useState<PeriodKey>(soProblemas ? '7d' : 'hoje');
   const [dia, setDia] = useState(hoje);
-  const [situacao, setSituacao] = useState<StatusGroup>('todas');
+  const [situacao, setSituacao] = useState<StatusGroup>(soProblemas ? 'com_problema' : 'todas');
   const [busca, setBusca] = useState('');
   const [limite, setLimite] = useState(POR_VEZ);
   const [aberta, setAberta] = useState('');
@@ -67,11 +68,6 @@ export function DeliveriesView({ onAbrirNovaRota }: { onAbrirNovaRota: () => voi
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function motoristasPara(entrega: EntregaDaLista) {
-    const ativos = dados.motoristas.filter(m => m.ativo);
-    return [...ativos.filter(m => m.id === entrega.motorista_id), ...ativos.filter(m => m.id !== entrega.motorista_id)];
-  }
-
   return (
     <div className="flex flex-col gap-5 text-navy-800">
       <header>
@@ -97,7 +93,7 @@ export function DeliveriesView({ onAbrirNovaRota }: { onAbrirNovaRota: () => voi
               quando={(periodo === '7d' ? formatoQuando : formatoHora).format(new Date(e.created_at))}
               detalhe={detalheEntrega(e, dados.comprovantes[e.id], dados.motivos[e.id])} onSalvarCelular={celular => salvarCelular(e, celular)}>
               {e.status === 'tentativa_falha' && (
-                <ProblemActions nome={e.destinatario_nome} motoristas={motoristasPara(e)}
+                <ProblemActions nome={e.destinatario_nome} motoristas={motoristasPara(e, dados.motoristas)}
                   onTentar={async m => { await tentarDeNovo(e.id, m.id); resolvida(`Pedido enviado de novo para ${m.nome}.`); }}
                   onOutraRota={() => { guardarParaOutraRota(e); onAbrirNovaRota(); }}
                   onCancelar={async () => { await cancelarEntrega(e.id); resolvida(`Entrega de ${e.destinatario_nome} cancelada.`); }} />

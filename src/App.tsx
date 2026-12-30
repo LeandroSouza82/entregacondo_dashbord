@@ -21,6 +21,8 @@ const EntregaCondoPresentation = lazy(() => import('./components/public/EntregaC
 export function App() {
   const [emailActionKey, setEmailActionKey] = useState(() => window.location.hash);
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => /^#\/?assinatura\/?$/.test(window.location.hash) ? 'settings' : 'overview');
+  const [soProblemas, setSoProblemas] = useState(false);
+  const abrirTela = (tela: ActiveTab) => { setSoProblemas(false); setActiveTab(tela); };
   const [currentPath, setCurrentPath] = useState(() => ({
     pathname: typeof window !== 'undefined' ? window.location.pathname : '',
     hash: typeof window !== 'undefined' ? window.location.hash : '',
@@ -69,18 +71,14 @@ export function App() {
   return (
     <AuthGate key={/^#\/?cadastro\/?$/.test(currentPath.hash) ? 'cadastro' : 'login'} initialMode={/^#\/?cadastro\/?$/.test(currentPath.hash) ? 'cadastro' : 'login'}><DashboardLayout
       activeTab={activeTab}
-      onTabChange={setActiveTab}
+      onTabChange={abrirTela}
     >
       {activeTab === 'new_route' && (
         <NewRouteView />
       )}
 
       {activeTab === 'overview' && (
-        <OverviewView 
-          onGoToOptimizer={() => setActiveTab('new_route')}
-          onOpenNewDelivery={() => setActiveTab('new_route')}
-          onNavigate={setActiveTab}
-        />
+        <OverviewView onAbrir={abrirTela} onVerProblemas={() => { setSoProblemas(true); setActiveTab('deliveries'); }} />
       )}
 
       {activeTab === 'approvals' && (
@@ -88,7 +86,7 @@ export function App() {
       )}
 
       {activeTab === 'deliveries' && (
-        <DeliveriesView onAbrirNovaRota={() => setActiveTab('new_route')} />
+        <DeliveriesView soProblemas={soProblemas} onAbrirNovaRota={() => setActiveTab('new_route')} />
       )}
 
       {activeTab === 'drivers' && <DriversView />}

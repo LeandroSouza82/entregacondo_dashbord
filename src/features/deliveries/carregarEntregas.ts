@@ -14,6 +14,8 @@ export interface ClienteDaEntrega {
 }
 export interface EntregaDaLista extends DeliveryLike {
   cliente_endereco_id: string;
+  rota_id: string | null;
+  ordem_na_rota: number | null;
   destinatario_telefone: string | null;
   descricao_outro: string | null;
   prioridade: 'baixa' | 'normal' | 'alta' | 'urgente';
@@ -41,12 +43,12 @@ export interface DadosEntregas {
 /** Banco que ainda não recebeu a atualização: a tela funciona, só não há problemas resolvidos. */
 const tabelaAusente = (codigo?: string) => codigo === '42P01' || codigo === 'PGRST205';
 
-export async function carregarEntregas(periodo: PeriodKey, dia: string): Promise<DadosEntregas> {
-  const empresa = await requireCompanyId();
+export async function carregarEntregas(periodo: PeriodKey, dia = '', empresaId?: string): Promise<DadosEntregas> {
+  const empresa = empresaId ?? await requireCompanyId();
   const { start, end } = periodRange(periodo, dia);
   const [entregas, motoristas] = await Promise.all([
     supabase.from('entregas')
-      .select('id,codigo_rastreio,cliente_endereco_id,destinatario_nome,destinatario_telefone,unidade_apartamento,status,tipo_tarefa,descricao_outro,prioridade,observacoes_gestor,motorista_id,janela_inicio,janela_fim,data_hora_entrega,created_at,clientes_enderecos(nome_identificador,endereco_completo,latitude,longitude,whatsapp_cliente,tempo_medio_minutos)')
+      .select('id,codigo_rastreio,cliente_endereco_id,rota_id,ordem_na_rota,destinatario_nome,destinatario_telefone,unidade_apartamento,status,tipo_tarefa,descricao_outro,prioridade,observacoes_gestor,motorista_id,janela_inicio,janela_fim,data_hora_entrega,created_at,clientes_enderecos(nome_identificador,endereco_completo,latitude,longitude,whatsapp_cliente,tempo_medio_minutos)')
       .eq('empresa_id', empresa).gte('created_at', start).lt('created_at', end)
       .order('created_at', { ascending: false }).limit(LIMITE_ENTREGAS + 1),
     supabase.from('motoristas').select('id,nome,ativo').eq('empresa_id', empresa).order('nome'),
@@ -80,4 +82,10 @@ export async function carregarEntregas(periodo: PeriodKey, dia: string): Promise
     motoristas: (motoristas.data || []) as MotoristaDaLista[],
     comprovantes, motivos,
   };
+}
+
+/** Quem pode refazer a entrega: o motorista dela primeiro, depois os outros ativos. */
+export function motoristasPara(entrega: Pick<EntregaDaLista, 'motorista_id'>, motoristas: MotoristaDaLista[]): MotoristaDaLista[] {
+  const ativos = motoristas.filter(m => m.ativo);
+  return [...ativos.filter(m => m.id === entrega.motorista_id), ...ativos.filter(m => m.id !== entrega.motorista_id)];
 }
