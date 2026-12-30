@@ -26,7 +26,7 @@ const banco=window.banco={calls:[],falhar:'',semTabela:false,resolvidas:[],
  motoristas:['Ana Lima','Leandro Souza','Marcos Reis','Paula Dias','Zeca Antigo'].map((nome,i)=>({id:'m'+(i+1),nome,ativo:i<4,empresa_id:empresa})),
  entregas:[e('1','Porto Belo','tentativa_falha',{clientes_enderecos:cliente('Porto Belo','5548988887777'),observacoes_gestor:'Boletos'}),e('2','Dona Helena','tentativa_falha'),e('3','Jardim América','entregue',{destinatario_telefone:'5548933332222'}),e('4','Atlântico','em_transito',{janela_inicio:'14:00:00',janela_fim:'15:00:00',tipo_tarefa:'coleta'}),e('5','Terceiro','tentativa_falha'),
   ...Array.from({length:9},(_,i)=>e('9'+i,'Bloco '+i,'atribuida')),e('8','Só Ontem','entregue',{created_at:ontem.toISOString()})],
- entrega_comprovantes:[{entrega_id:'3',recebedor_tipo:'zelador',recebedor_nome:'Sônia',observacao:null,foto_path:'x',assinatura_path:'y',concluida_em:hoje.toISOString(),duracao_segundos:300},{entrega_id:'1',recebedor_tipo:'tentativa_falha',recebedor_nome:null,observacao:null,foto_path:null,assinatura_path:null,concluida_em:hoje.toISOString(),duracao_segundos:300}],
+ entrega_comprovantes:[{entrega_id:'3',recebedor_tipo:'zelador',recebedor_nome:'Sônia',observacao:null,foto_path:'x',assinatura_path:'y',concluida_em:hoje.toISOString(),duracao_segundos:300},{entrega_id:'1',recebedor_tipo:'tentativa_falha',recebedor_nome:null,observacao:null,foto_path:'e/u/1/foto.jpg',assinatura_path:null,concluida_em:hoje.toISOString(),duracao_segundos:300}],
  historico_atendimentos:[{entrega_id:'1',motivo_falha:'Ninguém para receber'},{entrega_id:'2',motivo_falha:'Portaria fechada'}]};
 const q=table=>{const f=[];const o={};for(const m of ['select','order','limit','or','ilike','not','neq','is'])o[m]=()=>o;
  for(const [m,t] of [['eq',(a,b)=>a===b],['gte',(a,b)=>a>=b],['lt',(a,b)=>a<b],['in',(a,b)=>b.includes(a)]])o[m]=(c,v)=>{if(c!=='empresa_id')f.push(r=>t(r[c],v));return o;};
@@ -36,6 +36,7 @@ const q=table=>{const f=[];const o={};for(const m of ['select','order','limit','
   const r=table===banco.falhar?{data:null,error:{code:'XX',message:'falha'}}:table==='ocorrencias_resolvidas'&&banco.semTabela?{data:null,error:{code:'PGRST205',message:'ausente'}}:{data:structuredClone(linhas.filter(l=>f.every(t=>t(l)))),error:null};return Promise.resolve(r).then(ok,bad);};return o;};
 const canal={on(){return canal;},subscribe(){return canal;},unsubscribe(){}};
 export const supabase={auth:{getSession:async()=>({data:{session:{access_token:'t',user:{id:'u1'}}}}),getUser:async()=>({data:{user:{id:'u1',email:'g@example.com',user_metadata:{name:'Gestor'}}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
+ storage:{from:b=>({createSignedUrl:async c=>{banco.calls.push({name:'imagem',p:{b,c}});return {data:{signedUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='},error:null};}})},
  channel:()=>canal,removeChannel:async()=>{},from:q,
  rpc:async(name,p)=>{banco.calls.push({name,p});
   if(name==='obter_meu_status_acesso')return {data:{empresa_id:empresa,status:'aprovado',papel:'gestor'},error:null};
@@ -80,6 +81,9 @@ try {
   assert.match(await zap('1'),/^https:\/\/wa\.me\/5548988887777\?text=Olá! Aqui é da Essenza Teste\. Nosso motorista/);
   assert.match(await zap('2'),/selecione o condomínio primeiro/);await caber();await foto('problema');
 
+  // A foto do motorista abre daqui mesmo.
+  await clicar('Ver foto',linha('1'));await page.waitForSelector('[role="dialog"] img[alt="Foto enviada pelo motorista"]');
+  assert.deepEqual((await chamadas('imagem'))[0].p??(await chamadas('imagem'))[0],{b:'entregas-comprovantes',c:'e/u/1/foto.jpg'});await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('[role="dialog"]'));
   // Sem celular: continua apagado; número errado avisa; salvo, acende na hora.
   await clicar('Dona Helena',linha('2'));assert.match(await zap('2'),/sem celular salvo/);assert.match(await zap('1'),/selecione/);
   await page.type(linha('2')+' input[type="tel"]','4899');await clicar('Salvar celular',linha('2'));await page.waitForSelector(linha('2')+' [role="alert"]');

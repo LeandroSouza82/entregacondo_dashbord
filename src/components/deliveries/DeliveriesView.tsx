@@ -10,6 +10,7 @@ import { CARTAO } from '../routing/nova-rota/estilos';
 import { DeliveryFilters } from './DeliveryFilters';
 import { DeliveryRow } from './DeliveryRow';
 import { ProblemActions } from './ProblemActions';
+import { ProofImages } from './ProofImages';
 
 const POR_VEZ = 10;
 const VAZIO: DadosEntregas = { entregas: [], passouDoLimite: false, motoristas: [], comprovantes: {}, motivos: {} };
@@ -94,6 +95,7 @@ export function DeliveriesView({ onAbrirNovaRota, soProblemas = false }: { onAbr
               motorista={e.motorista_id ? nomes[e.motorista_id] || 'Motorista' : 'Sem motorista'}
               quando={(periodo === '7d' ? formatoQuando : formatoHora).format(new Date(e.data_hora_entrega ?? e.created_at))}
               detalhe={detalheEntrega(e, dados.comprovantes[e.id], dados.motivos[e.id])} onSalvarCelular={celular => salvarCelular(e, celular)}>
+              <ProofImages comprovante={dados.comprovantes[e.id]} />
               {e.status === 'tentativa_falha' && (
                 <ProblemActions nome={e.destinatario_nome} motoristas={motoristasPara(e, dados.motoristas)}
                   onTentar={async m => { await tentarDeNovo(e.id, m.id); resolvida(`Pedido enviado de novo para ${m.nome}.`); }}
