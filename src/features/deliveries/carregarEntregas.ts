@@ -1,6 +1,6 @@
 import { supabase } from '../../lib/supabase';
 import { requireCompanyId } from '../../lib/company';
-import { periodRange, statusComResolucao, type DeliveryLike, type PeriodKey } from './deliveryList';
+import { filtroDoPeriodo, periodRange, statusComResolucao, type DeliveryLike, type PeriodKey } from './deliveryList';
 
 export const LIMITE_ENTREGAS = 2000;
 
@@ -45,11 +45,10 @@ const tabelaAusente = (codigo?: string) => codigo === '42P01' || codigo === 'PGR
 
 export async function carregarEntregas(periodo: PeriodKey, dia = '', empresaId?: string): Promise<DadosEntregas> {
   const empresa = empresaId ?? await requireCompanyId();
-  const { start, end } = periodRange(periodo, dia);
   const [entregas, motoristas] = await Promise.all([
     supabase.from('entregas')
       .select('id,codigo_rastreio,cliente_endereco_id,rota_id,ordem_na_rota,destinatario_nome,destinatario_telefone,unidade_apartamento,status,tipo_tarefa,descricao_outro,prioridade,observacoes_gestor,motorista_id,janela_inicio,janela_fim,data_hora_entrega,created_at,clientes_enderecos(nome_identificador,endereco_completo,latitude,longitude,whatsapp_cliente,tempo_medio_minutos)')
-      .eq('empresa_id', empresa).gte('created_at', start).lt('created_at', end)
+      .eq('empresa_id', empresa).or(filtroDoPeriodo(periodRange(periodo, dia)))
       .order('created_at', { ascending: false }).limit(LIMITE_ENTREGAS + 1),
     supabase.from('motoristas').select('id,nome,ativo').eq('empresa_id', empresa).order('nome'),
   ]);

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { periodRange, greeting } from '../../features/deliveries/deliveryList';
+import { greeting, movimentadaDesde, periodRange } from '../../features/deliveries/deliveryList';
 import { andamentoDaEquipe, paradasDoMapa, resumoDeHoje } from '../../features/inicio/resumoInicio';
 import { useMensagemProblema } from '../../features/empresa/mensagemProblema';
 import { useInicio } from '../../features/inicio/useInicio';
@@ -22,7 +22,7 @@ export function OverviewView({ onAbrir, onVerProblemas }: { onAbrir: (tela: Acti
   const inicioDeHoje = periodRange('hoje').start;
 
   const lista = useMemo(() => dados?.entregas ?? [], [dados]);
-  const deHoje = useMemo(() => lista.filter(e => Date.parse(e.created_at) >= Date.parse(inicioDeHoje)), [lista, inicioDeHoje]);
+  const deHoje = useMemo(() => lista.filter(e => movimentadaDesde(e, inicioDeHoje)), [lista, inicioDeHoje]);
   const problemas = useMemo(() => lista.filter(e => e.status === 'tentativa_falha'), [lista]);
   const equipe = useMemo(() => frota && dados ? andamentoDaEquipe(frota, lista) : null, [frota, dados, lista]);
   const paradas = useMemo(() => paradasDoMapa(lista, inicioDeHoje, new Set(frota?.rotas.map(r => r.id))), [lista, inicioDeHoje, frota]);

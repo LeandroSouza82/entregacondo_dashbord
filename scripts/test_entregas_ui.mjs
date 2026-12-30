@@ -30,6 +30,7 @@ const banco=window.banco={calls:[],falhar:'',semTabela:false,resolvidas:[],
  historico_atendimentos:[{entrega_id:'1',motivo_falha:'Ninguém para receber'},{entrega_id:'2',motivo_falha:'Portaria fechada'}]};
 const q=table=>{const f=[];const o={};for(const m of ['select','order','limit','or','ilike','not','neq','is'])o[m]=()=>o;
  for(const [m,t] of [['eq',(a,b)=>a===b],['gte',(a,b)=>a>=b],['lt',(a,b)=>a<b],['in',(a,b)=>b.includes(a)]])o[m]=(c,v)=>{if(c!=='empresa_id')f.push(r=>t(r[c],v));return o;};
+ o.or=q=>{const g=[...q.matchAll(/and\\((\\w+)\\.gte\\."([^"]+)",\\w+\\.lt\\."([^"]+)"\\)/g)];if(!g.length)throw Error('filtro or: '+q);f.push(r=>g.some(([,c,a,b])=>r[c]&&r[c]>=a&&r[c]<b));return o;};
  o.maybeSingle=o.single=()=>Promise.resolve({data:table==='empresas'?{id:empresa,nome:'Essenza Teste'}:null,error:null});
  o.then=(ok,bad)=>{const linhas=table==='ocorrencias_resolvidas'?banco.resolvidas:banco[table]||[];
   const r=table===banco.falhar?{data:null,error:{code:'XX',message:'falha'}}:table==='ocorrencias_resolvidas'&&banco.semTabela?{data:null,error:{code:'PGRST205',message:'ausente'}}:{data:structuredClone(linhas.filter(l=>f.every(t=>t(l)))),error:null};return Promise.resolve(r).then(ok,bad);};return o;};

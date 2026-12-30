@@ -48,7 +48,7 @@ export function AttentionList({ dados, problemas, equipe, empresa, mensagemProbl
         <ul>
           {problemas.slice(0, MOSTRAR).map(e => {
             const nome = e.destinatario_nome, aberta = selecionada === e.id, telefone = telefoneDaEntrega(e);
-            const antiga = Date.parse(e.created_at) < Date.parse(inicioDeHoje);
+            const quando = new Date(e.data_hora_entrega ?? e.created_at), antiga = quando.getTime() < Date.parse(inicioDeHoje);
             return (
               <li key={e.id} data-problema={e.id} className={LINHA}>
                 <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3">
@@ -56,7 +56,7 @@ export function AttentionList({ dados, problemas, equipe, empresa, mensagemProbl
                     <span aria-hidden="true" className={`h-6 w-6 shrink-0 rounded-full bg-white ${aberta ? 'border-8 border-[#166534]' : 'border-2 border-[#7A899D]'}`} />
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <strong className="text-[15px]">{nome}</strong>
-                      <span className="text-sm text-[#55657C]">{antiga && `Dia ${new Date(e.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}: `}{detalheEntrega(e, dados.comprovantes[e.id], dados.motivos[e.id])}</span>
+                      <span className="text-sm text-[#55657C]">{antiga && `Dia ${quando.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}: `}{detalheEntrega(e, dados.comprovantes[e.id], dados.motivos[e.id])}</span>
                     </span>
                   </button>
                   <span className="ml-auto"><WhatsAppButton nome={nome} link={aberta ? linkWhatsApp(telefone, empresa, e.status, mensagemProblema) : null} motivoApagado={aberta ? 'cliente sem celular salvo' : 'selecione o condomínio primeiro'} /></span>

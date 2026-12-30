@@ -1,7 +1,7 @@
 /** Contas da tela Início, sem React nem Supabase. */
 import type { PontoParada } from '../../types/logistics';
 import type { EntregaDaLista } from '../deliveries/carregarEntregas';
-import { countByGroup, statusGroup, type StatusGroup } from '../deliveries/deliveryList';
+import { countByGroup, movimentadaDesde, statusGroup, type StatusGroup } from '../deliveries/deliveryList';
 import { normalizarTipoVeiculo, type MotoristaVeiculoMapa } from '../routes/utils/vehicleMovement';
 import type { Frota, MotoristaDoInicio } from './carregarInicio';
 
@@ -40,7 +40,7 @@ export function andamentoDaEquipe({ motoristas, rotas }: Frota, entregas: Entreg
 /** Paradas de hoje e das rotas ainda abertas, com lugar conhecido no mapa. */
 export function paradasDoMapa(entregas: EntregaDaLista[], inicioDeHoje: string, rotasAbertas: Set<string>): PontoParada[] {
   return entregas
-    .filter(e => (Date.parse(e.created_at) >= Date.parse(inicioDeHoje) || (e.rota_id && rotasAbertas.has(e.rota_id))) && !['canceladas', 'reenviadas'].includes(statusGroup(e.status)))
+    .filter(e => (movimentadaDesde(e, inicioDeHoje) || (e.rota_id && rotasAbertas.has(e.rota_id))) && !['canceladas', 'reenviadas'].includes(statusGroup(e.status)))
     .sort((a, b) => (a.ordem_na_rota ?? 0) - (b.ordem_na_rota ?? 0))
     .flatMap((e, i): PontoParada[] => {
       const c = e.clientes_enderecos;

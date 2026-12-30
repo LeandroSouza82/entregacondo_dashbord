@@ -50,6 +50,17 @@ test('periods cover whole local days in Brasília', () => {
   assert.equal(r('dia', '2026-11-20'), '2026-11-20T03 2026-11-21T03');
 });
 
+test('a stop counts on the day it was created and on the day it was done', () => {
+  const inicio = '2026-12-30T03:00:00.000Z';
+  const vale = (created_at, data_hora_entrega = null) => L.movimentadaDesde({ created_at, data_hora_entrega }, inicio);
+  assert.equal(vale('2026-12-30T09:12:54+00:00'), true);
+  assert.equal(vale('2026-12-12T17:38:50+00:00'), false);
+  assert.equal(vale('2026-12-12T17:38:50+00:00', '2026-12-30T09:15:52+00:00'), true);
+  assert.equal(vale('2026-12-12T17:38:50+00:00', '2026-12-13T09:15:52+00:00'), false);
+  assert.equal(L.filtroDoPeriodo({ start: 'A', end: 'B' }),
+    'and(created_at.gte."A",created_at.lt."B"),and(data_hora_entrega.gte."A",data_hora_entrega.lt."B")');
+});
+
 test('window label prefers the agreed window, then the completion time', () => {
   assert.equal(L.windowLabel({ janela_inicio: '14:00:00', janela_fim: '15:30:00', data_hora_entrega: null }), '14:00–15:30');
   assert.equal(L.windowLabel({ janela_inicio: '09:00:00', janela_fim: null, data_hora_entrega: null }), 'a partir de 09:00');

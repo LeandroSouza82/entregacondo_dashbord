@@ -62,6 +62,17 @@ export function filterDeliveries<T extends DeliveryLike>(
   });
 }
 
+/** Vale o dia em que a parada foi criada ou o dia em que foi feita: rota de ontem concluída hoje é trabalho de hoje. */
+export function movimentadaDesde(entrega: Pick<DeliveryLike, 'created_at' | 'data_hora_entrega'>, inicio: string): boolean {
+  const desde = Date.parse(inicio);
+  return Date.parse(entrega.created_at) >= desde || Date.parse(entrega.data_hora_entrega ?? '') >= desde;
+}
+
+/** A mesma regra, escrita como filtro para o banco. */
+export function filtroDoPeriodo({ start, end }: { start: string; end: string }): string {
+  return ['created_at', 'data_hora_entrega'].map(c => `and(${c}.gte."${start}",${c}.lt."${end}")`).join(',');
+}
+
 /** Começo e fim do período em ISO, contando dias no fuso do navegador. `dia` é AAAA-MM-DD. */
 export function periodRange(period: PeriodKey, dia = '', now = new Date()): { start: string; end: string } {
   const start = period === 'dia' && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? new Date(`${dia}T00:00:00`) : new Date(now);
