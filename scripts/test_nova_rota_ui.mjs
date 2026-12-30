@@ -33,7 +33,7 @@ export const supabase={auth:{getSession:async()=>({data:{session:{access_token:'
  channel:()=>canal,removeChannel:async()=>{},from:q,
  functions:{invoke:async(name,{body})=>{const n=body?.pontos?.length??0;return {data:body?.tipo==='matriz'?{disponivel:true,duracoes_s:Array.from({length:n},(_,i)=>Array.from({length:n},(__,j)=>i===j?0:60)),distancias_m:Array.from({length:n},(_,i)=>Array.from({length:n},(__,j)=>Math.abs(i-j)*1000))}:{disponivel:true,linha:[[-48.67,-27.62],[-48.68,-27.63]],distancia_m:7600,duracao_s:1200},error:null};}},
  rpc:async(name,params)=>{window.rpcCalls.push({name,params});
-  const data=name==='obter_meu_status_acesso'?{empresa_id:empresa,status:'aprovado',papel:'gestor'}:name==='enviar_pedidos_motorista'?{sucesso:true,mensagem:'Pedidos enviados.'}:name==='salvar_cliente_endereco'?{cliente:{id:'e1000000-0000-0000-0000-000000000001'}}:null;return {data,error:null};}};
+  const data=name==='avisos_dos_motoristas'?[{motorista_id:'c1000000-0000-0000-0000-000000000001',avisos_ligados:!window.semAviso}]:name==='obter_meu_status_acesso'?{empresa_id:empresa,status:'aprovado',papel:'gestor'}:name==='enviar_pedidos_motorista'?{sucesso:true,mensagem:'Pedidos enviados.'}:name==='salvar_cliente_endereco'?{cliente:{id:'e1000000-0000-0000-0000-000000000001'}}:null;return {data,error:null};}};
 `;
 const server=await createServer({server:{host:'127.0.0.1',port:0},plugins:[{
  name:'nova-rota-harness',enforce:'pre',
@@ -61,6 +61,11 @@ try {
   await page.waitForFunction(()=>document.body.textContent.includes('Última posição há 50 min'));assert.equal(await page.evaluate(()=>/Sem rota/.test(document.body.textContent)&&/mesmo com o app do motorista fechado/.test(document.body.textContent)),true);
   await foto('inicio',!celular);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'cabe na largura da tela');
+
+  // Avisos desligados: alerta, sem impedir o envio.
+  await page.evaluate(()=>{window.semAviso=true;document.dispatchEvent(new Event('visibilitychange'));});
+  await page.waitForFunction(()=>document.body.textContent.includes('Avisos desligados')&&document.body.textContent.includes('O celular de Marcos Teste não vai tocar'));await foto('sem-aviso');
+  await page.evaluate(()=>{window.semAviso=false;document.dispatchEvent(new Event('visibilitychange'));});await page.waitForFunction(()=>!document.body.textContent.includes('Avisos desligados'));
 
   // Funções puras: observações e telefone.
   assert.deepEqual(await page.evaluate(()=>{const p=window.puras;return [

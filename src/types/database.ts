@@ -549,6 +549,7 @@ export interface Database {
       vincular_nova_tentativa: { Args: { p_entrega_id: string; p_nova_entrega_id: string }; Returns: Json }
       cancelar_entrega_com_problema: { Args: { p_entrega_id: string }; Returns: Json }
       configurar_mensagem_problema: { Args: { p_empresa_id: string; p_texto: string }; Returns: Json }
+      avisos_dos_motoristas: { Args: { p_empresa_id: string }; Returns: { motorista_id: string; avisos_ligados: boolean }[] }
       limpar_observacao_cliente: { Args: { p_id: string }; Returns: Json }
       remover_contato_cliente: { Args: { p_id: string }; Returns: Json }
       excluir_cliente_endereco: { Args: { p_id: string }; Returns: Json }
