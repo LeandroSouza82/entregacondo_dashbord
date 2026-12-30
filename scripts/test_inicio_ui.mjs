@@ -95,6 +95,14 @@ try {
   await clicar('Marcos Reis',filtro);assert.deepEqual(await mapa(),['6','']);await espera('Última posição enviada há 3 h','[data-paradas-de="m3"]');await espera('Recanto','[data-paradas-de="m3"]');
   await clicar('Ana Lima',filtro);assert.deepEqual(await mapa(),['1,3,2','m1']);await espera('Online agora','[data-paradas-de="m1"]');await caber();await foto('motorista');
   if(process.env.SCREENSHOT_DIR)await (await page.$('[aria-label="Onde eles estão"]')).screenshot({path:`${process.env.SCREENSHOT_DIR}/inicio-${tela.nome}-mapa-motorista.png`});
+  // Só o que falta aparece; as finalizadas abrem no botão e, mesmo com muitas, a tela não cresce.
+  const nomesDe=()=>page.$$eval('[data-paradas-de] li strong',ls=>ls.map(l=>l.textContent));
+  const abertas=(await nomesDe()).length;await clicar('Ver finalizadas (','[data-paradas-de="m1"]');assert.ok((await nomesDe()).length>abertas);await clicar('Esconder finalizadas','[data-paradas-de="m1"]');assert.equal((await nomesDe()).length,abertas);
+  await page.evaluate(()=>{const b=window.banco;const m=b.entregas.find(x=>x.id==='3');b.muitas=Array.from({length:40},(_,i)=>({...structuredClone(m),id:'q'+i}));b.entregas.push(...b.muitas);window.mudou('entregas');});
+  await page.waitForFunction(()=>/Ver finalizadas \(4\d\)/.test(document.querySelector('[data-paradas-de="m1"]').textContent),{timeout:6000});
+  await clicar('Ver finalizadas (','[data-paradas-de="m1"]');assert.ok(await page.$eval('[data-paradas-de="m1"]',d=>d.offsetHeight)<800);assert.equal(await page.$eval('[data-paradas-de="m1"] ol[aria-label="Finalizadas"]',o=>o.offsetHeight<=302&&o.scrollHeight>o.offsetHeight),true);await caber();
+  if(process.env.SCREENSHOT_DIR)await (await page.$('[data-paradas-de="m1"]')).screenshot({path:`${process.env.SCREENSHOT_DIR}/inicio-${tela.nome}-paradas.png`});
+  await page.evaluate(()=>{window.banco.entregas=window.banco.entregas.filter(x=>!String(x.id).startsWith('q'));window.mudou('entregas');});await page.waitForFunction(()=>!/\(4\d\)/.test(document.querySelector('[data-paradas-de="m1"]').textContent));
   await clicar('Paula Dias',filtro);await espera('Nenhuma parada para hoje.','[data-paradas-de="m4"]');
   await clicar('Todos',filtro);assert.equal((await mapa())[1],'m1,m2');assert.equal(await page.$('[data-paradas-de]'),null);
 

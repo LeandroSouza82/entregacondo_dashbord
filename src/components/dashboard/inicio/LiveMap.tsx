@@ -32,7 +32,7 @@ export function LiveMap({ frota, paradas, motoristaId, onMotorista }: { frota: F
       <div className="px-3 sm:px-[22px]">
         <RouteMap estiloMapa={estilo} showStartPoint={false} routeOrigins={origens} pontoPartida={partida} paradas={pontos} nomesDaEquipe={nomes} veiculosAtivos={veiculos} otimizado alturaMapa="h-[340px] xl:h-[520px]" />
       </div>
-      {escolhido && <DriverStops motorista={escolhido} paradas={visiveis} />}
+      {escolhido && <DriverStops key={escolhido.id} motorista={escolhido} paradas={visiveis} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-[22px] py-3.5 text-[13px] font-semibold text-[#55657C]">
         {LEGENDA.filter(([, nome]) => escolhido || nome !== 'Entregue').map(([cor, nome]) => <span key={nome} className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${cor}`} />{nome}</span>)}
         {!escolhido && <span className="w-full font-medium">Entregou, sai do mapa. Toque no motorista para ver a rota inteira.</span>}
