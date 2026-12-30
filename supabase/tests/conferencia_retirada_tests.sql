@@ -1,0 +1,90 @@
+-- Conferir pacotes e cancelar pedido que está com o motorista. Usa o veículo aprovado do teste de pedidos.
+BEGIN;
+DO $$
+DECLARE company uuid:='11111111-1111-1111-1111-111111111111'; driver uuid:='c1000000-0000-0000-0000-000000000001';
+ gestor text:='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'; motorista text:='cccccccc-cccc-cccc-cccc-cccccccccccc';
+ car uuid; angle text; res jsonb; p text; rev int; addr uuid; rt uuid; ids uuid[]:='{}'; i int; novo uuid; r jsonb; hist int; media numeric; feitas int;
+BEGIN
+ PERFORM set_config('request.jwt.claim.sub',motorista,true);
+ SELECT id INTO car FROM public.veiculos_motoristas WHERE user_id=auth.uid();
+ FOREACH angle IN ARRAY ARRAY['frente','lado_direito','lado_esquerdo','traseira'] LOOP
+  res:=public.reservar_upload_evidencia(company,'foto_veiculo',angle||'.jpg',angle); p:=res->>'storage_path';
+  INSERT INTO storage.objects(bucket_id,name,metadata) VALUES('veiculos-documentos',p,'{"size":500,"mimetype":"image/jpeg"}');
+  PERFORM public.anexar_documento_veiculo(car,'foto_veiculo',angle||'.jpg',p,500,angle);
+ END LOOP;
+ res:=public.reservar_upload_evidencia(company,'crlv','crlv.pdf'); p:=res->>'storage_path';
+ INSERT INTO storage.objects(bucket_id,name,metadata) VALUES('veiculos-documentos',p,'{"size":500,"mimetype":"application/pdf"}');
+ PERFORM public.anexar_documento_veiculo(car,'crlv','crlv.pdf',p,500);
+ PERFORM set_config('request.jwt.claim.sub',gestor,true);
+ SELECT revisao INTO rev FROM public.veiculos_motoristas WHERE id=car;
+ PERFORM public.analisar_veiculo_motorista(car,true,rev);
+ UPDATE public.rotas_planejadas SET status='concluida' WHERE motorista_id=driver AND status IN ('planejada','em_execucao');
+ INSERT INTO public.clientes_enderecos(empresa_id,nome_identificador,endereco_completo,numero,bairro,cidade,cep,latitude,longitude)
+ VALUES(company,'Conferência','Rua C','1','Centro','Palhoça','88000000',-27.6,-48.6) RETURNING id INTO addr;
+ INSERT INTO public.rotas_planejadas(empresa_id,motorista_id,status,idempotency_key,distancia_original_km,tempo_original_minutos,distancia_otimizada_km,tempo_otimizado_minutos,percentual_economia_km,percentual_economia_tempo,ordem_paradas_json) VALUES(company,driver,'planejada','conf-1',10,20,10,20,0,0,'[]') RETURNING id INTO rt;
+ FOR i IN 1..5 LOOP
+  INSERT INTO public.entregas(empresa_id,motorista_id,rota_id,cliente_endereco_id,codigo_rastreio,destinatario_nome,status,tipo_tarefa,ordem_na_rota)
+  VALUES(company,driver,rt,addr,'CONF-'||i,'Cliente '||i,'atribuida','entrega',i) RETURNING id INTO novo; ids:=ids||novo;
+ END LOOP;
+ INSERT INTO public.pedidos_fluxo(entrega_id,empresa_id,motorista_id,lote_id) SELECT unnest(ids),company,driver,rt;
+ SELECT tempo_medio_minutos,total_entregas_realizadas INTO media,feitas FROM public.clientes_enderecos WHERE id=addr;
+
+ PERFORM set_config('request.jwt.claim.sub',motorista,true);
+ BEGIN PERFORM public.conferir_retirada_pedidos(ids[1:1],'[]'); RAISE EXCEPTION 'FURO aceitou sem aceite';
+ EXCEPTION WHEN OTHERS THEN IF SQLERRM LIKE 'FURO%' THEN RAISE; END IF; END;
+ PERFORM public.aceitar_pedidos_motorista(ids);
+ -- Tudo ou nada: motivo inválido não libera os outros.
+ BEGIN PERFORM public.conferir_retirada_pedidos(ids[1:3],jsonb_build_array(jsonb_build_object('id',ids[4],'motivo','x'))); RAISE EXCEPTION 'FURO motivo';
+ EXCEPTION WHEN OTHERS THEN IF SQLERRM LIKE 'FURO%' THEN RAISE; END IF; END;
+ IF EXISTS(SELECT 1 FROM public.pedidos_fluxo WHERE entrega_id=ANY(ids) AND etapa<>'aguardando_retirada') THEN RAISE EXCEPTION 'liberou pela metade'; END IF;
+ PERFORM set_config('request.jwt.claim.sub','ffffffff-ffff-ffff-ffff-ffffffffffff',true);
+ BEGIN PERFORM public.conferir_retirada_pedidos(ids,'[]'); RAISE EXCEPTION 'FURO outro motorista';
+ EXCEPTION WHEN OTHERS THEN IF SQLERRM LIKE 'FURO%' THEN RAISE; END IF; END;
+ PERFORM set_config('request.jwt.claim.sub',motorista,true);
+ FOR i IN 1..2 LOOP -- a segunda vez é a resposta que se perdeu
+  r:=public.conferir_retirada_pedidos(ARRAY[ids[1],ids[3],ids[4],ids[5]],jsonb_build_array(jsonb_build_object('id',ids[2],'motivo','nao_pronto')));
+ END LOOP;
+ IF (SELECT count(*) FROM public.pedidos_fluxo WHERE entrega_id=ANY(ids) AND retirado_em IS NOT NULL)<>4 THEN RAISE EXCEPTION 'retirada errada'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.entregas WHERE id=ids[2] AND status='tentativa_falha' AND rota_id IS NULL) THEN RAISE EXCEPTION 'faltante ficou na rota'; END IF;
+ IF (SELECT array_agg(ordem_na_rota ORDER BY ordem_na_rota) FROM public.entregas WHERE rota_id=rt)<>ARRAY[1,2,3,4] THEN RAISE EXCEPTION 'ordem com buraco'; END IF;
+ IF (SELECT jsonb_array_length(ordem_paradas_json) FROM public.rotas_planejadas WHERE id=rt)<>4 THEN RAISE EXCEPTION 'mapa desatualizado'; END IF;
+ SELECT count(*) INTO hist FROM public.historico_atendimentos WHERE entrega_id=ids[2] AND motivo_falha='Pedido não estava pronto na retirada' AND NOT sucesso;
+ IF hist<>1 THEN RAISE EXCEPTION 'histórico do faltante: %',hist; END IF;
+ IF (SELECT (tempo_medio_minutos,total_entregas_realizadas) IS DISTINCT FROM (media,feitas) FROM public.clientes_enderecos WHERE id=addr) THEN RAISE EXCEPTION 'mexeu nas médias'; END IF;
+
+ -- A gestão resolve com o que já existia.
+ BEGIN PERFORM public.cancelar_pedido_com_motorista(ids[1]); RAISE EXCEPTION 'FURO motorista cancelou';
+ EXCEPTION WHEN OTHERS THEN IF SQLERRM LIKE 'FURO%' THEN RAISE; END IF; END;
+ PERFORM set_config('request.jwt.claim.sub',gestor,true);
+ r:=public.tentar_entrega_novamente(ids[2],driver);
+ IF r->>'sucesso' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'não reenviou: %',r; END IF;
+ novo:=(r->>'nova_entrega_id')::uuid;
+ -- Oferta que o motorista nem aceitou: some, e a rota vazia não fica aberta.
+ PERFORM public.cancelar_pedido_com_motorista(novo);
+ IF NOT EXISTS(SELECT 1 FROM public.entregas WHERE id=novo AND status='cancelada' AND rota_id IS NULL) THEN RAISE EXCEPTION 'oferta cancelada'; END IF;
+ IF EXISTS(SELECT 1 FROM public.rotas_planejadas WHERE motorista_id=driver AND id<>rt AND status IN ('planejada','em_execucao')) THEN RAISE EXCEPTION 'rota vazia aberta'; END IF;
+
+ PERFORM set_config('request.jwt.claim.sub',motorista,true);
+ PERFORM public.iniciar_rota(rt);
+ PERFORM public.iniciar_atendimento_entrega(ids[1],now());
+ PERFORM set_config('request.jwt.claim.sub',gestor,true);
+ BEGIN PERFORM public.cancelar_pedido_com_motorista(ids[1]); RAISE EXCEPTION 'FURO cancelou com motorista no local';
+ EXCEPTION WHEN OTHERS THEN IF SQLERRM NOT LIKE '%já chegou%' THEN RAISE; END IF; END;
+ PERFORM public.cancelar_pedido_com_motorista(ids[3]);
+ PERFORM public.cancelar_pedido_com_motorista(ids[3]);
+ IF NOT EXISTS(SELECT 1 FROM public.entregas WHERE id=ids[3] AND status='cancelada' AND rota_id=rt) THEN RAISE EXCEPTION 'cancelado sumiu da rota'; END IF;
+ PERFORM set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',true);
+ BEGIN PERFORM public.cancelar_pedido_com_motorista(ids[4]); RAISE EXCEPTION 'FURO outra empresa cancelou';
+ EXCEPTION WHEN OTHERS THEN IF SQLERRM NOT LIKE '%Sem permissão%' THEN RAISE; END IF; END;
+ PERFORM set_config('request.jwt.claim.sub',motorista,true);
+ PERFORM public.concluir_atendimento_entrega(ids[1],true,now(),now(),'{"recebedor_tipo":"zelador"}');
+ PERFORM public.concluir_atendimento_entrega(ids[4],true,now(),now(),'{"recebedor_tipo":"zelador"}');
+ r:=public.concluir_rota(rt);
+ IF r->>'sucesso'='true' THEN RAISE EXCEPTION 'fechou com parada aberta'; END IF;
+ PERFORM public.concluir_atendimento_entrega(ids[5],true,now(),now(),'{"recebedor_tipo":"zelador"}');
+ r:=public.concluir_rota(rt);
+ IF r->>'sucesso' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'cancelada prendeu a rota: %',r; END IF;
+ IF has_function_privilege('anon','public.conferir_retirada_pedidos(uuid[],jsonb)','EXECUTE') OR has_function_privilege('anon','public.cancelar_pedido_com_motorista(uuid)','EXECUTE')
+  OR has_function_privilege('authenticated','ec_private.reorganizar_rota(uuid)','EXECUTE') THEN RAISE EXCEPTION 'permissões excessivas'; END IF;
+END $$;
+ROLLBACK;

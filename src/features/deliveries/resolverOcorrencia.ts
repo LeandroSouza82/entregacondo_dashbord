@@ -28,6 +28,11 @@ export async function cancelarEntrega(entregaId: string): Promise<void> {
   removerTentativaDoRascunho(entregaId);
 }
 
+export async function cancelarPedidoComMotorista(entregaId: string): Promise<void> {
+  conferir(await supabase.rpc('cancelar_pedido_com_motorista', { p_entrega_id: entregaId }),
+    'Não foi possível cancelar. Confira a internet e tente outra vez.');
+}
+
 /** Deixa a parada pronta na Nova rota. O problema só some da lista quando a rota for enviada. */
 export function guardarParaOutraRota(entrega: EntregaDaLista): void {
   const cliente = entrega.clientes_enderecos;

@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { useCompanyIdentity } from '../../lib/companyIdentity';
 import { LIMITE_ENTREGAS, carregarEntregas, motoristasPara, type DadosEntregas, type EntregaDaLista } from '../../features/deliveries/carregarEntregas';
-import { countByGroup, deliveriesCsv, filterDeliveries, type PeriodKey, type StatusGroup } from '../../features/deliveries/deliveryList';
+import { countByGroup, deliveriesCsv, filterDeliveries, statusGroup, type PeriodKey, type StatusGroup } from '../../features/deliveries/deliveryList';
 import { ouvirOperacao } from '../../features/deliveries/ouvirOperacao';
 import { detalheEntrega, quemRecebeu } from '../../features/deliveries/detalheEntrega';
-import { cancelarEntrega, guardarParaOutraRota, salvarCelularDoCliente, tentarDeNovo } from '../../features/deliveries/resolverOcorrencia';
+import { cancelarEntrega, cancelarPedidoComMotorista, guardarParaOutraRota, salvarCelularDoCliente, tentarDeNovo } from '../../features/deliveries/resolverOcorrencia';
 import { useMensagemProblema } from '../../features/empresa/mensagemProblema';
 import { CARTAO } from '../routing/nova-rota/estilos';
+import { CancelWithDriver } from './CancelWithDriver';
 import { DeliveryFilters } from './DeliveryFilters';
 import { DeliveryRow } from './DeliveryRow';
 import { ProblemActions } from './ProblemActions';
@@ -113,6 +114,10 @@ export function DeliveriesView({ onAbrirNovaRota, soProblemas = false }: { onAbr
                   onTentar={async m => { await tentarDeNovo(e.id, m.id); resolvida(`Pedido enviado de novo para ${m.nome}.`); }}
                   onOutraRota={() => { guardarParaOutraRota(e); onAbrirNovaRota(); }}
                   onCancelar={async () => { await cancelarEntrega(e.id); resolvida(`Entrega de ${e.destinatario_nome} cancelada.`); }} />
+              )}
+              {statusGroup(e.status) === 'a_caminho' && (
+                <CancelWithDriver key={e.chegada_em ?? 'a-caminho'} nome={e.destinatario_nome} motorista={(e.motorista_id && nomes[e.motorista_id]) || 'O motorista'} chegou={Boolean(e.chegada_em)}
+                  onCancelar={async () => { await cancelarPedidoComMotorista(e.id); resolvida(`Pedido de ${e.destinatario_nome} cancelado.`); }} />
               )}
             </DeliveryRow>
           ))}

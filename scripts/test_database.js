@@ -93,6 +93,8 @@ try {
    if(process.argv.includes('--planning-only')) continue;
    await db.query(read('supabase/tests/driver_order_inbox_tests.sql'));
    console.log(name+': aceitação, retirada e isolamento de pedidos passaram.');
+   await db.query(read('supabase/tests/conferencia_retirada_tests.sql'));
+   console.log(name+': conferência dos pacotes e cancelamento com o motorista passaram.');
    const tests=await db.query(read('supabase/tests/security_and_approval_tests.sql'));
    const summary=(Array.isArray(tests)?tests:[tests]).find(r=>r.fields?.some(f=>f.name==='passed'));
    if(!summary || summary.rows[0].passed < 35) throw new Error('Suíte incompleta.');
