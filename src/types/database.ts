@@ -200,6 +200,12 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['motoristas']['Insert']>
         Relationships: []
       }
+      ocorrencias_resolvidas: {
+        Row: { entrega_id: string; empresa_id: string; resolucao: 'nova_tentativa' | 'cancelada'; nova_entrega_id: string | null; resolvida_em: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       clientes_contatos: {
         Row: { id: string; empresa_id: string; cliente_endereco_id: string; telefone: string; funcao: string | null; nome: string | null; vezes_usado: number; ultimo_uso_em: string; created_at: string }
         Insert: never
@@ -538,6 +544,9 @@ export interface Database {
 
       salvar_cliente_endereco: { Args: { p_dados: Json }; Returns: Json }
       salvar_contato_cliente: { Args: { p_cliente_endereco_id: string; p_telefone: string; p_funcao?: string | null; p_nome?: string | null }; Returns: Json }
+      tentar_entrega_novamente: { Args: { p_entrega_id: string; p_motorista_id: string }; Returns: Json }
+      vincular_nova_tentativa: { Args: { p_entrega_id: string; p_nova_entrega_id: string }; Returns: Json }
+      cancelar_entrega_com_problema: { Args: { p_entrega_id: string }; Returns: Json }
       remover_contato_cliente: { Args: { p_id: string }; Returns: Json }
       excluir_cliente_endereco: { Args: { p_id: string }; Returns: Json }
       obter_comprovante_publico: { Args: { p_entrega_id: string }; Returns: Json }

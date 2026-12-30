@@ -4,9 +4,10 @@ export type StatusLabel = ReturnType<typeof deliveryStatus>;
 
 const STYLES: Record<StatusLabel, { pill: string; dot: string; text: string }> = {
   Entregue: { pill: 'bg-emerald-50 text-emerald-800', dot: 'bg-emerald-500', text: 'Entregue' },
-  'Em rota': { pill: 'bg-terracotta-50 text-terracotta-800', dot: 'bg-terracotta-500', text: 'Em trânsito' },
-  Ocorrência: { pill: 'bg-red-50 text-red-800', dot: 'bg-red-500', text: 'Ocorrência' },
-  Cancelada: { pill: 'bg-slate-100 text-slate-500 line-through', dot: 'bg-slate-400', text: 'Cancelada' },
+  'Em rota': { pill: 'bg-navy-100 text-navy-700', dot: 'bg-navy-600', text: 'A caminho' },
+  Ocorrência: { pill: 'bg-red-50 text-red-800', dot: 'bg-red-500', text: 'Com problema' },
+  Cancelada: { pill: 'bg-slate-100 text-slate-600', dot: 'bg-slate-400', text: 'Cancelada' },
+  Reenviada: { pill: 'bg-slate-100 text-slate-700', dot: 'bg-slate-400', text: 'Enviada de novo' },
   Pendente: { pill: 'bg-slate-100 text-slate-700', dot: 'bg-slate-400', text: 'Pendente' },
 };
 

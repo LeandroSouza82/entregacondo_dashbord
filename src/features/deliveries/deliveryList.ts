@@ -3,8 +3,8 @@
  * para poderem ser testadas isoladamente.
  */
 
-export type StatusGroup = 'todas' | 'pendentes' | 'em_transito' | 'entregues' | 'ocorrencias' | 'canceladas';
-export type PeriodKey = 'hoje' | '7d' | '30d' | 'todas';
+export type StatusGroup = 'todas' | 'a_caminho' | 'entregues' | 'com_problema' | 'canceladas' | 'reenviadas';
+export type PeriodKey = 'hoje' | 'ontem' | '7d' | 'dia';
 
 export interface DeliveryLike {
   id: string;
@@ -23,14 +23,19 @@ export interface DeliveryLike {
 
 export function statusGroup(status: string): Exclude<StatusGroup, 'todas'> {
   if (status === 'entregue') return 'entregues';
-  if (status === 'tentativa_falha' || status === 'falha' || status === 'falhou') return 'ocorrencias';
-  if (status === 'em_transito' || status === 'atribuida') return 'em_transito';
+  if (status === 'tentativa_falha' || status === 'falha' || status === 'falhou') return 'com_problema';
   if (status === 'cancelada') return 'canceladas';
-  return 'pendentes';
+  if (status === 'nova_tentativa') return 'reenviadas';
+  return 'a_caminho';
+}
+
+/** A decisão da gestão vale por cima da situação original, que continua no banco como histórico. */
+export function statusComResolucao(status: string, resolucao?: string): string {
+  return status === 'tentativa_falha' && resolucao ? resolucao : status;
 }
 
 export function countByGroup(rows: Pick<DeliveryLike, 'status'>[]): Record<StatusGroup, number> {
-  const counts: Record<StatusGroup, number> = { todas: rows.length, pendentes: 0, em_transito: 0, entregues: 0, ocorrencias: 0, canceladas: 0 };
+  const counts: Record<StatusGroup, number> = { todas: rows.length, a_caminho: 0, entregues: 0, com_problema: 0, canceladas: 0, reenviadas: 0 };
   for (const row of rows) counts[statusGroup(row.status)]++;
   return counts;
 }
@@ -41,14 +46,12 @@ function normalize(text: string) {
 
 export function filterDeliveries<T extends DeliveryLike>(
   rows: T[],
-  { group = 'todas', driverId = '', kind = '', search = '' }: { group?: StatusGroup; driverId?: string; kind?: string; search?: string },
+  { group = 'todas', search = '' }: { group?: StatusGroup; search?: string },
   driverNames: Record<string, string> = {},
 ): T[] {
   const term = normalize(search.trim());
   return rows.filter(row => {
     if (group !== 'todas' && statusGroup(row.status) !== group) return false;
-    if (driverId === 'sem_motorista' ? row.motorista_id : driverId && row.motorista_id !== driverId) return false;
-    if (kind && row.tipo_tarefa !== kind) return false;
     if (!term) return true;
     const haystack = [
       row.codigo_rastreio, row.destinatario_nome, row.unidade_apartamento,
@@ -59,21 +62,15 @@ export function filterDeliveries<T extends DeliveryLike>(
   });
 }
 
-/** Início do período em ISO, contando dias no fuso do navegador. `todas` não filtra. */
-export function periodStart(period: PeriodKey, now = new Date()): string | null {
-  if (period === 'todas') return null;
-  const start = new Date(now);
+/** Começo e fim do período em ISO, contando dias no fuso do navegador. `dia` é AAAA-MM-DD. */
+export function periodRange(period: PeriodKey, dia = '', now = new Date()): { start: string; end: string } {
+  const start = period === 'dia' && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? new Date(`${dia}T00:00:00`) : new Date(now);
   start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  if (period === 'ontem') { start.setDate(start.getDate() - 1); end.setDate(end.getDate() - 1); }
   if (period === '7d') start.setDate(start.getDate() - 6);
-  if (period === '30d') start.setDate(start.getDate() - 29);
-  return start.toISOString();
-}
-
-export function paginate<T>(rows: T[], page: number, size: number) {
-  const pages = Math.max(1, Math.ceil(rows.length / size));
-  const current = Math.min(Math.max(1, page), pages);
-  const from = (current - 1) * size;
-  return { items: rows.slice(from, from + size), page: current, pages, from: rows.length ? from + 1 : 0, to: Math.min(from + size, rows.length) };
+  return { start: start.toISOString(), end: end.toISOString() };
 }
 
 const time = (value: string) => value.slice(0, 5);
@@ -121,7 +118,7 @@ export function lastSevenDays(rows: Pick<DeliveryLike, 'created_at' | 'status'>[
 }
 
 const STATUS_TEXT: Record<Exclude<StatusGroup, 'todas'>, string> = {
-  pendentes: 'Pendente', em_transito: 'Em trânsito', entregues: 'Entregue', ocorrencias: 'Ocorrência', canceladas: 'Cancelada',
+  a_caminho: 'A caminho', entregues: 'Entregue', com_problema: 'Com problema', canceladas: 'Cancelada', reenviadas: 'Enviada de novo',
 };
 const KIND_TEXT: Record<string, string> = { entrega: 'Entrega', coleta: 'Coleta', outros: 'Outros' };
 

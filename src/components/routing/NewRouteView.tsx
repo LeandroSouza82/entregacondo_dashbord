@@ -19,6 +19,8 @@ import { normalizarTipoVeiculo } from '../../features/routes/utils/vehicleMoveme
 import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { sendRouteToWhatsApp, copyRouteToClipboard } from '../../utils/whatsappRouteFormatter';
 
+import { limparRascunhoRota, obterRascunhoRota, salvarRascunhoRota } from '../../features/routes/services/rascunhoRota';
+import { vincularNovasTentativas } from '../../features/deliveries/resolverOcorrencia';
 import { salvarChipCustomizado } from '../../features/routes/services/chipsCustomizadosStorage';
 import { formatarTelefoneDigitado } from '../../features/routes/utils/telefone';
 import { BOTAO_ESCURO, CAMPO, CARTAO, ROTULO } from './nova-rota/estilos';
@@ -58,53 +60,6 @@ interface MotoristaItem {
   status: string;
   corAvatar: string;
   empresa_id?: string;
-}
-
-const STORAGE_KEY_ROTA_RASCUNHO = 'ec_draft_current_route';
-
-export interface RotaRascunho {
-  motoristaAtivo: string;
-  entregasDaRota: PontoParada[];
-  observacaoTexto: string;
-  otimizarAutomatico: boolean;
-  pontoPartida?: PontoPartidaItem;
-  pontoPartidaTexto?: string;
-  timestamp: number;
-  condicoesNovoPedido?: DraftRule;
-  saidaPrevista?: string;
-}
-
-export function obterRascunhoRota(): RotaRascunho | null {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY_ROTA_RASCUNHO);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed && Array.isArray(parsed.entregasDaRota)) {
-      return parsed;
-    }
-  } catch (e) {
-    console.warn('[NewRouteView] Falha ao recuperar rascunho da rota:', e);
-  }
-  return null;
-}
-
-export function salvarRascunhoRota(rascunho: RotaRascunho): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY_ROTA_RASCUNHO, JSON.stringify(rascunho));
-  } catch (e) {
-    console.warn('[NewRouteView] Falha ao salvar rascunho da rota:', e);
-  }
-}
-
-export function limparRascunhoRota(): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    window.localStorage.removeItem(STORAGE_KEY_ROTA_RASCUNHO);
-  } catch (e) {
-    console.warn('[NewRouteView] Falha ao limpar rascunho da rota:', e);
-  }
 }
 
 export const NewRouteView: React.FC = () => {
@@ -825,6 +780,11 @@ export const NewRouteView: React.FC = () => {
         setMensagemSucesso(resp.mensagem);
         setDespachoEnviado(resp.mensagem);
         setTimeout(() => setDespachoEnviado(null), 6000);
+        // Paradas que vieram de "Tentar de novo": tira o problema da lista de pendências.
+        if (!(await vincularNovasTentativas(paradasParaOMapa))) {
+          setMensagemErro('A rota foi enviada, mas um problema antigo continua aberto na tela Entregas.');
+          setTimeout(() => setMensagemErro(null), 8000);
+        }
         limparRascunhoRota();
         setEntregasDaRota([]);
         despachoKey.current = crypto.randomUUID();

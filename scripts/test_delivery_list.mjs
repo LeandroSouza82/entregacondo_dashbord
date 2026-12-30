@@ -19,41 +19,35 @@ const row = (over = {}) => ({
 
 test('statuses fall into the same groups as the overview', () => {
   assert.equal(L.statusGroup('entregue'), 'entregues');
-  assert.equal(L.statusGroup('tentativa_falha'), 'ocorrencias');
-  assert.equal(L.statusGroup('atribuida'), 'em_transito');
-  assert.equal(L.statusGroup('em_transito'), 'em_transito');
+  assert.equal(L.statusGroup('tentativa_falha'), 'com_problema');
+  assert.equal(L.statusGroup('atribuida'), 'a_caminho');
+  assert.equal(L.statusGroup('em_transito'), 'a_caminho');
   assert.equal(L.statusGroup('cancelada'), 'canceladas');
-  assert.equal(L.statusGroup('pendente'), 'pendentes');
+  assert.equal(L.statusGroup('pendente'), 'a_caminho');
+  assert.equal(L.statusGroup(L.statusComResolucao('tentativa_falha', 'cancelada')), 'canceladas');
+  assert.equal(L.statusGroup(L.statusComResolucao('tentativa_falha', 'nova_tentativa')), 'reenviadas');
+  assert.equal(L.statusComResolucao('entregue', 'cancelada'), 'entregue');
   const counts = L.countByGroup([row(), row({ status: 'entregue' }), row({ status: 'entregue' }), row({ status: 'tentativa_falha' })]);
-  assert.equal(counts.todas, 4); assert.equal(counts.entregues, 2); assert.equal(counts.ocorrencias, 1); assert.equal(counts.pendentes, 1);
+  assert.equal(counts.todas, 4); assert.equal(counts.entregues, 2); assert.equal(counts.com_problema, 1); assert.equal(counts.a_caminho, 1);
 });
 
-test('filters combine status, driver, kind and accent-insensitive search', () => {
+test('filters combine status and accent-insensitive search', () => {
   const rows = [row({ id: 'a' }), row({ id: 'b', motorista_id: 'm2', tipo_tarefa: 'coleta', status: 'entregue' }), row({ id: 'c', motorista_id: null, destinatario_nome: 'Atlântico', clientes_enderecos: { nome_identificador: 'Atlântico', endereco_completo: 'Rua Esteves Júnior, 605' } })];
   const ids = f => L.filterDeliveries(rows, f, { m2: 'Marcos Ribeiro' }).map(r => r.id).join(',');
   assert.equal(ids({ group: 'entregues' }), 'b');
-  assert.equal(ids({ driverId: 'm2' }), 'b');
-  assert.equal(ids({ driverId: 'sem_motorista' }), 'c');
-  assert.equal(ids({ kind: 'coleta' }), 'b');
   assert.equal(ids({ search: 'atlantico' }), 'c');
   assert.equal(ids({ search: 'BOCAIUVA' }), 'a,b');
   assert.equal(ids({ search: 'marcos' }), 'b');
-  assert.equal(ids({ search: 'ec-1', group: 'pendentes' }), 'a,c');
+  assert.equal(ids({ search: 'ec-1', group: 'a_caminho' }), 'a,c');
 });
 
-test('periods start at local midnight in Brasília', () => {
+test('periods cover whole local days in Brasília', () => {
   const now = new Date('2026-12-06T02:30:00Z'); // 05/12 23:30 em Brasília
-  assert.equal(L.periodStart('hoje', now), '2026-12-05T03:00:00.000Z');
-  assert.equal(L.periodStart('7d', now), '2026-11-29T03:00:00.000Z');
-  assert.equal(L.periodStart('30d', now), '2026-11-06T03:00:00.000Z');
-  assert.equal(L.periodStart('todas', now), null);
-});
-
-test('pagination clamps pages and reports the visible range', () => {
-  const items = Array.from({ length: 45 }, (_, i) => i);
-  assert.deepEqual({ ...L.paginate(items, 3, 20), items: undefined }, { items: undefined, page: 3, pages: 3, from: 41, to: 45 });
-  assert.equal(L.paginate(items, 9, 20).page, 3);
-  assert.deepEqual({ ...L.paginate([], 1, 20), items: undefined }, { items: undefined, page: 1, pages: 1, from: 0, to: 0 });
+  const r = (p, dia) => { const { start, end } = L.periodRange(p, dia, now); return [start.slice(0, 13), end.slice(0, 13)].join(' '); };
+  assert.equal(r('hoje'), '2026-12-05T03 2026-12-06T03');
+  assert.equal(r('ontem'), '2026-12-04T03 2026-12-05T03');
+  assert.equal(r('7d'), '2026-11-29T03 2026-12-06T03');
+  assert.equal(r('dia', '2026-11-20'), '2026-11-20T03 2026-11-21T03');
 });
 
 test('window label prefers the agreed window, then the completion time', () => {

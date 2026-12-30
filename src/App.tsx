@@ -88,7 +88,7 @@ export function App() {
       )}
 
       {activeTab === 'deliveries' && (
-        <DeliveriesView onOpenNewDelivery={() => setActiveTab('new_route')} />
+        <DeliveriesView onAbrirNovaRota={() => setActiveTab('new_route')} />
       )}
 
       {activeTab === 'drivers' && <DriversView />}
