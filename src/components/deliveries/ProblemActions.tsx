@@ -1,3 +1,4 @@
+import { nomeCurto } from '../../lib/nomeCurto';
 import { useState } from 'react';
 import type { MotoristaDaLista } from '../../features/deliveries/carregarEntregas';
 import { BOTAO_CLARO, CAMPO } from '../routing/nova-rota/estilos';
@@ -22,7 +23,7 @@ export function ProblemActions({ nome, motoristas, onTentar, onOutraRota, onCanc
     try { await acao(); } catch (e) { setErro((e as Error).message); setOcupado(false); }
   }
   const mudar = (p: typeof passo) => { setErro(''); setPasso(p); };
-  const primeiroNome = (m: MotoristaDaLista) => m.nome.split(' ')[0];
+  const nomes = motoristas.map(m => m.nome);
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -36,7 +37,7 @@ export function ProblemActions({ nome, motoristas, onTentar, onOutraRota, onCanc
         <>
           <strong className="text-[15px]">Quando tentar de novo?</strong>
           <div className={LINHA}>
-            {motoristas.slice(0, 3).map(m => <button key={m.id} type="button" disabled={ocupado} onClick={() => void executar(() => onTentar(m))} className={BOTAO_CLARO}>Agora, com {primeiroNome(m)}</button>)}
+            {motoristas.slice(0, 3).map(m => <button key={m.id} type="button" disabled={ocupado} onClick={() => void executar(() => onTentar(m))} className={BOTAO_CLARO}>Agora, com {nomeCurto(m.nome, nomes)}</button>)}
             {motoristas.length > 3 && (
               <select aria-label="Enviar agora com outro motorista" value="" disabled={ocupado} className={`${CAMPO} sm:!w-56`}
                 onChange={e => { const m = motoristas.find(x => x.id === e.target.value); if (m) void executar(() => onTentar(m)); }}>

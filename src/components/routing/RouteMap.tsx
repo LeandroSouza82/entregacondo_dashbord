@@ -5,6 +5,7 @@ import type { Feature, MultiLineString } from 'geojson';
 import { fetchRoadGeometry, type RoadCoordinate } from '../../features/routes/services/roadGeometry';
 import { MapPin, Maximize2, Minimize2 } from 'lucide-react';
 import { VehicleMapMarker } from './VehicleMapMarker';
+import { nomeCurto } from '../../lib/nomeCurto';
 import { IconeSedePartida } from '../../assets/icons/vehicles/VehicleIcons';
 import { type MotoristaVeiculoMapa, calcularBearing } from '../../features/routes/utils/vehicleMovement';
 import { DEFAULT_MAP_STYLE } from './mapStyles';
@@ -450,6 +451,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
             <VehicleMapMarker
               key={veiculo.id}
               veiculo={veiculo}
+              rotulo={nomeCurto(veiculo.nome || 'Motorista', veiculosComBearing.map(v => v.nome || 'Motorista'))}
               selecionado={veiculoSelecionadoId === veiculo.id}
               onClick={(v) => {
                 setVeiculoSelecionadoId(v.id);

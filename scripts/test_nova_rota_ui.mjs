@@ -78,6 +78,15 @@ try {
   await page.type('input[name="whatsapp_cliente_ec"]','48988887777');
   assert.equal(await page.$eval('input[name="whatsapp_cliente_ec"]',e=>e.value),'(48) 98888-7777');
 
+  // Cliente novo: o aviso não cobre o endereço, e a busca atrasada não abre por cima do próximo campo.
+  const busca='input[name="cliente_condominio_busca_ec"]',endereco='input[placeholder^="Digite o endereço"]';
+  await page.type(busca,'Cliente Que Não Existe');await page.waitForFunction(()=>document.body.textContent.includes('Cliente novo. Escreva o endereço'),{timeout:8000});
+  const livre=()=>page.$eval(endereco,e=>{const r=e.getBoundingClientRect();return document.elementFromPoint(r.left+80,r.top+r.height/2)===e;});
+  assert.equal(await livre(),true,'endereço livre para clicar');await foto('cliente-novo');
+  await page.click(busca,{clickCount:3});await page.keyboard.press('Backspace');await page.type(busca,'Outro');await page.click(endereco);
+  await new Promise(r=>setTimeout(r,900));assert.equal(await livre(),true);assert.equal(await page.evaluate(e=>document.activeElement===document.querySelector(e),endereco),true);
+  await page.click(busca,{clickCount:3});await page.keyboard.press('Backspace');
+
   // Ordem à mão: arrastar e teclado. A rota inteligente desliga.
   const antes=await ordem();
   const alcas=await page.$$('[data-parada] button[aria-label^="Mudar a ordem"]');await alcas[0].scrollIntoView();

@@ -51,6 +51,7 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
   const selectionRevisionRef = useRef(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const debounceTimerRef = useRef<number | null>(null);
+  const escolhendoRef = useRef(false);
   const sessionTokenRef = useRef<string>(crypto.randomUUID());
 
   const [erroLocalizacao, setErroLocalizacao] = useState<string | null>(null);
@@ -60,6 +61,7 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
   const [sugestoesGoogle, setSugestoesGoogle] = useState<GooglePlaceItem[]>([]);
   const [indiceFocado, setIndiceFocado] = useState<number>(-1);
   const [selecionadoManual, setSelecionadoManual] = useState<boolean>(false);
+  const [semResultado, setSemResultado] = useState('');
   const [excluindoId, setExcluindoId] = useState<string | null>(null);
 
   // Fecha o dropdown ao clicar fora
@@ -84,11 +86,8 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
   }, [value]);
 
   // Consulta resiliente: tenta Google Places API (New) e faz fallback para Nominatim
-  const buscarGooglePlaces = useCallback(async (query: string) => {
-    if (!query.trim() || query.length < 2) {
-      setSugestoesGoogle([]);
-      return;
-    }
+  const buscarGooglePlaces = useCallback(async (query: string): Promise<GooglePlaceItem[]> => {
+    if (!query.trim() || query.length < 2) return [];
 
     let parsedGoogle: GooglePlaceItem[] = [];
 
@@ -114,23 +113,19 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
     }
 
     // CAMADA 3: Fallback Geocoding / Nominatim se Google não retornou resultados ou falhou
-    if (parsedGoogle.length > 0) {
-      setSugestoesGoogle(parsedGoogle);
-    } else {
-      try {
-        const nomResults = await buscarSugestoesNominatim(query);
-        const mapped: GooglePlaceItem[] = nomResults.map((n) => ({
-          placeId: n.placeId,
-          mainText: n.mainText,
-          secondaryText: n.secondaryText,
-          fullText: n.fullText,
-          coordenadas: n.coordenadas,
-          origem: 'nominatim' as const,
-        }));
-        setSugestoesGoogle(mapped);
-      } catch {
-        setSugestoesGoogle([]);
-      }
+    if (parsedGoogle.length > 0) return parsedGoogle;
+    try {
+      const nomResults = await buscarSugestoesNominatim(query);
+      return nomResults.map((n) => ({
+        placeId: n.placeId,
+        mainText: n.mainText,
+        secondaryText: n.secondaryText,
+        fullText: n.fullText,
+        coordenadas: n.coordenadas,
+        origem: 'nominatim' as const,
+      }));
+    } catch {
+      return [];
     }
   }, []);
 
@@ -158,11 +153,10 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
       // Só pula quando o nome digitado já é exatamente um cliente salvo.
       const t = termo.trim().toLowerCase();
       const jaSalvo = resultadosLocais.some(r => (r.nome_identificador || '').trim().toLowerCase() === t);
-      if (!jaSalvo && t.length >= (resultadosLocais.length ? 3 : 2)) {
-        await buscarGooglePlaces(termo);
-      } else {
-        setSugestoesGoogle([]);
-      }
+      const novos = !jaSalvo && t.length >= (resultadosLocais.length ? 3 : 2) ? await buscarGooglePlaces(termo) : [];
+      if (revision !== selectionRevisionRef.current) return;
+      setSugestoesGoogle(novos);
+      setSemResultado(!resultadosLocais.length && !novos.length && t.length >= 2 ? termo : '');
     } catch (err) {
       if (revision !== selectionRevisionRef.current) return;
       console.warn('Erro na busca inteligente de clientes:', err);
@@ -234,6 +228,7 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
   // Seleção de item de sugestão externa (Google Places ou Nominatim)
   const handleSelectGoogle = async (item: GooglePlaceItem) => {
     const revision = ++selectionRevisionRef.current;
+    escolhendoRef.current = true;
     setCarregando(true);
     setErroLocalizacao(null);
     try {
@@ -295,8 +290,19 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
     } catch (err) {
       console.warn('Erro ao obter detalhes do Place selecionado:', err);
     } finally {
+      escolhendoRef.current = false;
       setCarregando(false);
     }
+  };
+
+  // Quem já foi para outro campo não quer mais a lista: ela abriria por cima do que está sendo preenchido.
+  const aoSairDoCampo = (e: React.FocusEvent<HTMLDivElement>) => {
+    const destino = e.relatedTarget;
+    if (!destino || escolhendoRef.current || containerRef.current?.contains(destino)) return;
+    selectionRevisionRef.current++;
+    if (debounceTimerRef.current) window.clearTimeout(debounceTimerRef.current);
+    setCarregando(false);
+    setIsOpen(false);
   };
 
   const totalOpcoes = sugestoesLocais.length + sugestoesGoogle.length;
@@ -328,7 +334,7 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
   };
 
   return (
-    <div ref={containerRef} className="relative w-full">
+    <div ref={containerRef} onBlur={aoSairDoCampo} className="relative w-full">
       <div className="relative">
         <input
           ref={inputRef}
@@ -368,8 +374,12 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
       </div>
 
       {erroLocalizacao && <p role="alert" className="mt-2 text-sm text-red-700">{erroLocalizacao}</p>}
+      {/* Aviso no fluxo da página: não pode cobrir o campo do endereço, que é o próximo passo. */}
+      {semResultado && semResultado === value && !selecionadoManual && (
+        <p role="status" className="mt-1.5 text-[13px] text-[#55657C]">Cliente novo. Escreva o endereço abaixo e ele fica salvo para as próximas rotas.</p>
+      )}
       {/* Dropdown de Resultados Inteligentes */}
-      {isOpen && (
+      {isOpen && totalOpcoes > 0 && (
         <div className="absolute left-0 top-full mt-2 w-full sm:w-[580px] md:w-[660px] lg:w-[720px] max-w-[94vw] bg-white border border-slate-200/90 rounded-2xl shadow-2xl z-50 overflow-hidden animate-fadeIn max-h-[440px] overflow-y-auto ring-1 ring-slate-900/5">
           {/* SEÇÃO 1: BANCO PRIMEIRO (CONDOMÍNIOS SALVOS NA EMPRESA) */}
           {sugestoesLocais.length > 0 && (
@@ -508,18 +518,6 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
                   </button>
                 );
               })}
-            </div>
-          )}
-
-          {/* VAZIO: NENHUM RESULTADO LOCAL NEM GOOGLE */}
-          {sugestoesLocais.length === 0 && sugestoesGoogle.length === 0 && value.trim().length >= 2 && !carregando && (
-            <div className="p-4 text-center text-xs space-y-1.5 text-slate-600 bg-slate-50/50">
-              <div className="font-bold text-[#0F1B2D] text-sm">
-                Nenhum resultado para "{value}"
-              </div>
-              <div className="text-xs text-slate-500 max-w-md mx-auto">
-                Digite o endereço completo no campo abaixo. O cliente fica salvo para as próximas rotas.
-              </div>
             </div>
           )}
         </div>

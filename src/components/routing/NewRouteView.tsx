@@ -38,6 +38,7 @@ import { StepTitle } from './nova-rota/StepTitle';
 import { StopList } from './nova-rota/StopList';
 import type { PontoParada, PontoCoordenada } from '../../types/logistics';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
+import { nomeCurto } from '../../lib/nomeCurto';
 import {
   obterPontoPartidaPadrao,
   salvarPontoPartidaPadrao,
@@ -824,7 +825,7 @@ export const NewRouteView: React.FC = () => {
     setIsPadraoFixado(false);
   };
 
-  const primeiroNome = motoristaSelecionado?.nome.split(' ')[0] || '';
+  const nomeDoMotorista = motoristaSelecionado ? nomeCurto(motoristaSelecionado.nome, MOTORISTAS.map(m => m.nome)) : '';
   const paradasParaCompartilhar = entregasDaRota.length > 0 ? paradasParaOMapa : ultimaRotaDespachada?.paradas ?? [];
   const calculado = !!verifiedTotals && entregasDaRota.length > 0;
   const tempoCompleto = calculado && serviceEstimate.complete;
@@ -954,13 +955,13 @@ export const NewRouteView: React.FC = () => {
               { rotulo: tempoCompleto ? 'Tempo total' : 'Só o trajeto', valor: tempoTexto },
             ]}
             aviso={avisoResumo} economia={temEconomia}
-            acoes={<RouteActions motorista={primeiroNome} enviando={despachando} temParadas={entregasDaRota.length > 0} temUltimaRota={!!ultimaRotaDespachada?.paradas.length}
+            acoes={<RouteActions motorista={nomeDoMotorista} enviando={despachando} temParadas={entregasDaRota.length > 0} temUltimaRota={!!ultimaRotaDespachada?.paradas.length}
               onEnviar={handleEnviarParaMotorista} onWhatsApp={() => handleEnviarWhatsApp(paradasParaCompartilhar)} onCopiar={() => handleCopiarRota(paradasParaCompartilhar)} />} />
         </div>
       </div>
 
       {entregasDaRota.length > 0 && <div aria-hidden="true" className="h-14 lg:hidden" />}
-      {entregasDaRota.length > 0 && <SendBar paradas={entregasDaRota.length} detalhe={calculado ? `${kmTexto(metricasRota.distanciaOtimizadaKm)}, ${tempoTexto}` : 'Calculando o trajeto'} motorista={primeiroNome} enviando={despachando} onEnviar={handleEnviarParaMotorista} />}
+      {entregasDaRota.length > 0 && <SendBar paradas={entregasDaRota.length} detalhe={calculado ? `${kmTexto(metricasRota.distanciaOtimizadaKm)}, ${tempoTexto}` : 'Calculando o trajeto'} motorista={nomeDoMotorista} enviando={despachando} onEnviar={handleEnviarParaMotorista} />}
     </div>
   );
 };

@@ -1,23 +1,26 @@
 import React from 'react';
 import { Marker } from 'react-map-gl/mapbox';
 import { VeiculoVistoDeCima } from '../../assets/icons/vehicles/TopDownVehicles';
+import { nomeCurto } from '../../lib/nomeCurto';
 import type { MotoristaVeiculoMapa } from '../../features/routes/utils/vehicleMovement';
 
 interface VehicleMapMarkerProps {
   veiculo: MotoristaVeiculoMapa;
+  rotulo?: string;
   onClick?: (veiculo: MotoristaVeiculoMapa) => void;
   selecionado?: boolean;
 }
 
 export const VehicleMapMarker: React.FC<VehicleMapMarkerProps> = ({
   veiculo,
+  rotulo,
   onClick,
   selecionado = false,
 }) => {
   const { coordenadas, nome, veiculo_tipo, veiculo_placa, status, vistoHa } = veiculo;
   const bearing = coordenadas.bearing ?? 0;
   const isEmRota = status === 'em_rota';
-  const primeiroNome = (nome || 'Motorista').split(' ')[0];
+  const etiqueta = rotulo || nomeCurto(nome || 'Motorista', []);
 
   return (
     <Marker
@@ -48,7 +51,7 @@ export const VehicleMapMarker: React.FC<VehicleMapMarkerProps> = ({
               vistoHa ? 'bg-slate-400' : isEmRota ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
             }`}
           />
-          <span className="tracking-tight">{primeiroNome}</span>
+          <span className="tracking-tight">{etiqueta}</span>
           {vistoHa && <span className="font-semibold text-slate-300">visto há {vistoHa}</span>}
           {veiculo_placa && !vistoHa && (
             <span className="text-[9px] text-slate-300 font-mono font-semibold bg-white/10 px-1 rounded">
