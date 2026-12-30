@@ -72,8 +72,11 @@ BEGIN
  IF arrival IS NULL OR arrival>finish OR finish>now()+interval '5 minutes' THEN
  RETURN jsonb_build_object('sucesso',false,'mensagem','Marque sua chegada e confira o horário do aparelho.'); END IF;
  IF p_sucesso AND (jsonb_typeof(p_comprovante) IS DISTINCT FROM 'object' OR COALESCE(p_comprovante->>'recebedor_tipo','') NOT IN
- ('sindico','zelador','faxineiro','porteiro','vizinho','proprio_cliente','familiar','recepcao','funcionario','responsavel_coleta','outro')) THEN
+ ('sindico','zelador','faxineiro','porteiro','vizinho','proprio_cliente','familiar','recepcao','funcionario','responsavel_coleta','outro','locker','correio')) THEN
  RETURN jsonb_build_object('sucesso',false,'mensagem','Informe quem recebeu ou entregou o pacote.'); END IF;
+ -- Sem ninguém para assinar, a foto é a prova.
+ IF p_sucesso AND p_comprovante->>'recebedor_tipo' IN ('locker','correio') AND NULLIF(p_comprovante->>'foto_path','') IS NULL THEN
+ RETURN jsonb_build_object('sucesso',false,'mensagem','Tire a foto para confirmar no locker ou no correio.'); END IF;
  IF length(COALESCE(p_comprovante->>'recebedor_nome',''))>160 OR length(COALESCE(p_comprovante->>'observacao',''))>1000 THEN
  RETURN jsonb_build_object('sucesso',false,'mensagem','Nome ou observação excede o limite.'); END IF;
  FOREACH proof_path IN ARRAY ARRAY[NULLIF(p_comprovante->>'foto_path',''),NULLIF(p_comprovante->>'assinatura_path','')] LOOP

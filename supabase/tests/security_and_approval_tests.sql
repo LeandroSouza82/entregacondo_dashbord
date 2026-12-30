@@ -277,7 +277,7 @@ BEGIN
       PERFORM pg_temp.check_result((SELECT count(*)=1 AND bool_and(motivo_falha='Cliente ausente' AND NOT sucesso) FROM public.historico_atendimentos WHERE entrega_id=failure_id),'failure stores written reason exactly once');
     END;
     DECLARE
-      proof_id uuid; t timestamptz:=now()-interval '95 seconds'; photo text; receipt jsonb;
+      proof_id uuid; t timestamptz:=now()-interval '95 seconds'; photo text; receipt jsonb; place text;
     BEGIN
       INSERT INTO public.entregas(empresa_id,codigo_rastreio,cliente_endereco_id,destinatario_nome,motorista_id,rota_id,status)
       VALUES(company_a,'RECEIPT-TEST',addr_id,'Receipt','c1000000-0000-0000-0000-000000000001',route_id,'em_transito') RETURNING id INTO proof_id;
@@ -296,6 +296,18 @@ BEGIN
       result:=public.concluir_atendimento_entrega(proof_id,true,t,now(),receipt);
       PERFORM set_config('role','postgres',true);
       PERFORM pg_temp.check_result(result->>'sucesso'='true' AND (SELECT duracao_segundos=95 AND recebedor_tipo='zelador' AND foto_path=photo FROM public.entrega_comprovantes WHERE entrega_id=proof_id),'receipt and exact elapsed seconds committed');
+      DECLARE locker_id uuid; BEGIN
+        INSERT INTO public.entregas(empresa_id,codigo_rastreio,cliente_endereco_id,destinatario_nome,motorista_id,rota_id,status)
+        VALUES(company_a,'LOCKER-TEST',addr_id,'Locker','c1000000-0000-0000-0000-000000000001',route_id,'em_transito') RETURNING id INTO locker_id;
+        photo:=company_a::text||'/'||driver_a::text||'/'||locker_id::text||'/photo.jpg';
+        INSERT INTO storage.objects(bucket_id,name) VALUES('entregas-comprovantes',photo);
+        FOREACH place IN ARRAY ARRAY['locker','correio'] LOOP
+          result:=public.concluir_atendimento_entrega(locker_id,true,t,now(),jsonb_build_object('recebedor_tipo',place));
+          PERFORM pg_temp.check_result(result->>'sucesso'='false' AND (SELECT status='em_transito' FROM public.entregas WHERE id=locker_id),place||' without photo rejected');
+        END LOOP;
+        result:=public.concluir_atendimento_entrega(locker_id,true,t,now(),jsonb_build_object('recebedor_tipo','locker','foto_path',photo));
+        PERFORM pg_temp.check_result(result->>'sucesso'='true' AND (SELECT recebedor_tipo='locker' AND recebedor_nome IS NULL AND assinatura_path IS NULL FROM public.entrega_comprovantes WHERE entrega_id=locker_id),'locker with photo and no signature committed');
+      END;
       result:=public.concluir_atendimento_entrega(proof_id,true,t,now(),jsonb_build_object('recebedor_tipo','vizinho'));
       PERFORM pg_temp.check_result(result->>'codigo'='ENTREGA_JA_REGISTRADA' AND (SELECT count(*)=1 FROM public.historico_atendimentos WHERE entrega_id=proof_id) AND (SELECT recebedor_tipo='zelador' FROM public.entrega_comprovantes WHERE entrega_id=proof_id),'receipt retry is immutable and idempotent');
       PERFORM set_config('request.jwt.claim.sub',admin_b::text,true);

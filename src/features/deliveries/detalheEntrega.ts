@@ -11,6 +11,8 @@ export function quemRecebeu(c?: ComprovanteDaLista): string {
   return c.recebedor_nome ? `${c.recebedor_nome} (${tipo.toLocaleLowerCase('pt-BR')})` : tipo;
 }
 
+const LOCAL_SEM_PESSOA: Record<string, string> = { locker: 'no locker', correio: 'no correio' };
+
 /** Uma frase que responde: chegou, quem recebeu, a que horas, ou o que deu errado. */
 export function detalheEntrega(entrega: EntregaDaLista, comprovante?: ComprovanteDaLista, motivo?: string): string {
   const grupo = statusGroup(entrega.status);
@@ -24,7 +26,8 @@ export function detalheEntrega(entrega: EntregaDaLista, comprovante?: Comprovant
   if (grupo === 'entregues') {
     if (!comprovante) return `Entrega concluída${as}.`;
     const provas = [comprovante.foto_path && 'foto', comprovante.assinatura_path && 'assinatura'].filter(Boolean).join(' e ');
-    return `Recebido por ${quemRecebeu(comprovante)}${as}.${provas ? ` Com ${provas}.` : ''}`;
+    const local = LOCAL_SEM_PESSOA[comprovante.recebedor_tipo];
+    return `${local ? `${entrega.tipo_tarefa === 'coleta' ? 'Retirado' : 'Deixado'} ${local}` : `Recebido por ${quemRecebeu(comprovante)}`}${as}.${provas ? ` Com ${provas}.` : ''}`;
   }
   const razao = (motivo || comprovante?.observacao || 'O motorista não conseguiu entregar').replace(/[.\s]+$/, '');
   const fim = grupo === 'canceladas' ? ' Entrega cancelada.' : grupo === 'reenviadas' ? ' Já foi enviada de novo.' : '';

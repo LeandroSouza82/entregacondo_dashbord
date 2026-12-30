@@ -11,6 +11,8 @@ const labels: Record<string, string> = {
   seguranca: "Segurança",
   responsavel_coleta: "Responsável pela coleta",
   outro: "Outra pessoa",
+  locker: "Locker",
+  correio: "Correio",
   tentativa_falha: "Ocorrência",
 };
 export const receiptLabel = (value: string) =>
