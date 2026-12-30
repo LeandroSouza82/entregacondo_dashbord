@@ -2,7 +2,7 @@ import { ReceiptsView } from './components/dashboard/ReceiptsView';
 import { AttendanceHistoryView } from './components/dashboard/AttendanceHistoryView';
 import { lazy, Suspense, useState, useEffect } from 'react';
 import { DashboardLayout } from './components/layout/DashboardLayout';
-import type { ActiveTab } from './components/layout/Sidebar';
+import type { ActiveTab } from './components/layout/navigation';
 import { OverviewView } from './components/dashboard/OverviewView';
 import { NewRouteView } from './components/routing/NewRouteView';
 import { DriverApprovalsView } from './components/drivers/DriverApprovalsView';
@@ -70,7 +70,6 @@ export function App() {
     <AuthGate key={/^#\/?cadastro\/?$/.test(currentPath.hash) ? 'cadastro' : 'login'} initialMode={/^#\/?cadastro\/?$/.test(currentPath.hash) ? 'cadastro' : 'login'}><DashboardLayout
       activeTab={activeTab}
       onTabChange={setActiveTab}
-      onOpenNewDelivery={() => setActiveTab('new_route')}
     >
       {activeTab === 'new_route' && (
         <NewRouteView />

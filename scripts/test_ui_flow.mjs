@@ -69,14 +69,14 @@ async function runTest() {
 
     // 2. Navegação completa pelo menu lateral
     const menuTabs = [
-      { id: 'overview', label: 'Visão geral' },
+      { id: 'overview', label: 'Início' },
       { id: 'new_route', label: 'Nova rota' },
       { id: 'deliveries', label: 'Entregas' },
-      { id: 'drivers', label: 'Motoristas' },
-      { id: 'condos', label: 'Endereços' },
-      { id: 'approvals', label: 'Aprovações' },
       { id: 'proofs', label: 'Comprovantes' },
-      { id: 'history', label: 'Relatórios e histórico' },
+      { id: 'drivers', label: 'Motoristas' },
+      { id: 'approvals', label: 'Aprovações' },
+      { id: 'condos', label: 'Clientes' },
+      { id: 'history', label: 'Relatórios' },
       { id: 'settings', label: 'Configurações' },
     ];
 
