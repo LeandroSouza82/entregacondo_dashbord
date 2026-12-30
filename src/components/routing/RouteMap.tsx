@@ -185,9 +185,13 @@ export const RouteMap: React.FC<RouteMapProps> = ({
     ...(pontoPreview ? [[pontoPreview.coordenadas.lng, pontoPreview.coordenadas.lat]] : []),
     ...veiculosComBearing.map(v => [v.coordenadas.lng, v.coordenadas.lat]),
   ]);
+  const boundsRef = useRef(boundsKey);
+  useEffect(() => { boundsRef.current = boundsKey; }, [boundsKey]);
+  // O veículo andar não mexe na câmera: senão o zoom do gestor se perderia a cada posição nova.
+  const enquadrar = JSON.stringify([paradas.map(p => [p.id, p.coordenadas.lng, p.coordenadas.lat]), veiculosComBearing.map(v => v.id)]);
   const fitRouteBounds = useCallback(() => {
     if (!mapRef.current) return;
-    const coordinates = JSON.parse(boundsKey) as RoadCoordinate[];
+    const coordinates = JSON.parse(boundsRef.current) as RoadCoordinate[];
     if (coordinates.length === 0) return;
 
     let minLng = coordinates[0][0];
@@ -209,15 +213,15 @@ export const RouteMap: React.FC<RouteMapProps> = ({
       ],
       { padding: { top: 64, bottom: 44, left: 76, right: 76 }, duration: 800, maxZoom: 15 }
     );
-  }, [boundsKey]);
+  }, []);
 
-  // Dispara fitBounds apenas quando o número de paradas muda
+  // Reenquadra só quando mudam as paradas ou os veículos mostrados
   useEffect(() => {
     const timer = setTimeout(() => {
       fitRouteBounds();
     }, 200);
     return () => clearTimeout(timer);
-  }, [paradas.length, fitRouteBounds]);
+  }, [enquadrar, fitRouteBounds]);
 
   // Se o ponto de partida mudar (novas coordenadas selecionadas), reposiciona a câmera imediatamente no novo ponto
   useEffect(() => {
@@ -355,7 +359,8 @@ export const RouteMap: React.FC<RouteMapProps> = ({
           reuseMaps
           attributionControl={true}
           onLoad={(evt) => {
-            if (pontoPartida?.coordenadas) {
+            if (paradas.length || veiculosComBearing.length) fitRouteBounds();
+            else if (pontoPartida?.coordenadas) {
               const { lng, lat } = pontoPartida.coordenadas;
               if (typeof lng === 'number' && typeof lat === 'number' && !isNaN(lng) && !isNaN(lat)) {
                 evt.target.flyTo({
