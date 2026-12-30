@@ -32,4 +32,7 @@ supabase/.temp/
 .env*
 
 # Generated mobile installation packages
+# BEGIN ENTREGA_CONDO_ANDROID_RELEASE
 public/downloads/*.apk
+!public/downloads/entregacondo-0.1.35.apk
+# END ENTREGA_CONDO_ANDROID_RELEASE

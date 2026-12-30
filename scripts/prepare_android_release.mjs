@@ -47,9 +47,11 @@ export function prepareAndroidRelease({root,apk}){
  const previous=fs.existsSync(downloads)?fs.readdirSync(downloads).filter(f=>/^entregacondo-[0-9A-Za-z.+_-]+\.apk$/.test(f)):[];
  const configFile=path.join(root,'vercel.json');const config=releaseConfig(JSON.parse(fs.readFileSync(configFile,'utf8')),manifest,previous);
  const ignoreFile=path.join(root,'.vercelignore');const ignore=releaseIgnore(fs.existsSync(ignoreFile)?fs.readFileSync(ignoreFile,'utf8'):'.env*\nnode_modules\ndist\ndocs\nsupabase\nscripts/test_*\n',name);
+ // O site é publicado pelo GitHub: o APK atual precisa ir junto com o projeto.
+ const gitIgnoreFile=path.join(root,'.gitignore');const gitIgnore=releaseIgnore(fs.existsSync(gitIgnoreFile)?fs.readFileSync(gitIgnoreFile,'utf8'):'',name);
  fs.mkdirSync(path.dirname(manifestFile),{recursive:true});
  const target=path.join(downloads,name);if(path.resolve(apk)!==path.resolve(target))fs.copyFileSync(apk,target);
- fs.writeFileSync(configFile,JSON.stringify(config,null,2)+'\n');fs.writeFileSync(ignoreFile,ignore);
+ fs.writeFileSync(configFile,JSON.stringify(config,null,2)+'\n');fs.writeFileSync(ignoreFile,ignore);fs.writeFileSync(gitIgnoreFile,gitIgnore);
  fs.writeFileSync(manifestFile+'.tmp',JSON.stringify(manifest,null,2)+'\n');fs.renameSync(manifestFile+'.tmp',manifestFile);
  return manifest;
 }
