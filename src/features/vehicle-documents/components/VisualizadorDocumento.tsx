@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { X, ExternalLink, Download, FileText, Image, AlertCircle, Loader2 } from 'lucide-react';
 import { obterUrlVisualizacaoDocumento } from '../services/obterUrlVisualizacaoDocumento';
-import type { DocumentoVeiculoItem } from '../types/vehicleDocument';
+import type { DocumentoParaVer } from '../types/vehicleDocument';
 
 interface VisualizadorDocumentoProps {
-  documento: DocumentoVeiculoItem | null;
+  documento: DocumentoParaVer | null;
   onFechar: () => void;
 }
 

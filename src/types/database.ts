@@ -207,6 +207,12 @@ export interface Database {
         Update: never
         Relationships: []
       }
+      motoristas_identificacao: {
+        Row: { empresa_id: string; user_id: string; nome: string; cpf: string; cnh_storage_path: string | null; cnh_mime_type: string | null; cnh_tamanho_bytes: number | null; cnh_enviada_em: string | null; created_at: string; updated_at: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       clientes_contatos: {
         Row: { id: string; empresa_id: string; cliente_endereco_id: string; telefone: string; funcao: string | null; nome: string | null; vezes_usado: number; ultimo_uso_em: string; created_at: string }
         Insert: never

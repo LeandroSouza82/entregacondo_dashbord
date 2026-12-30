@@ -5,8 +5,9 @@ import { BOTAO_CLARO, CAMPO, ROTULO } from '../../../components/routing/nova-rot
 import { formatarTelefoneDigitado } from '../../routes/utils/telefone';
 import { ListaDocumentosVeiculo } from '../../vehicle-documents/components/ListaDocumentosVeiculo';
 import { VisualizadorDocumento } from '../../vehicle-documents/components/VisualizadorDocumento';
-import type { DocumentoVeiculoItem } from '../../vehicle-documents/types/vehicleDocument';
+import type { DocumentoParaVer } from '../../vehicle-documents/types/vehicleDocument';
 import { CartaoVeiculoDeclarado } from '../../vehicles/components/CartaoVeiculoDeclarado';
+import { DriverIdentity } from './DriverIdentity';
 import type { ParametrosAprovacao } from '../services/aprovarSolicitacaoMotorista';
 import type { MotoristaFrotaItem, SolicitacaoAcessoItem } from '../types/accessApproval';
 
@@ -21,7 +22,7 @@ export function ApproveDialog({ pedido, motoristas, onConfirmar, onFechar }: {
   const [telefone, setTelefone] = useState(() => telefoneInicial(pedido.usuario_telefone));
   const [cadastroId, setCadastroId] = useState('');
   const [comVeiculo, setComVeiculo] = useState(false);
-  const [documento, setDocumento] = useState<DocumentoVeiculoItem | null>(null);
+  const [documento, setDocumento] = useState<DocumentoParaVer | null>(null);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
@@ -41,6 +42,10 @@ export function ApproveDialog({ pedido, motoristas, onConfirmar, onFechar }: {
     <Dialog titulo={`Aprovar ${pedido.usuario_nome}`} ocupado={ocupado} onFechar={onFechar} onEscape={documento ? () => setDocumento(null) : undefined}>
       <p className="text-sm text-[#55657C]">{pedido.usuario_email}</p>
       <form onSubmit={e => { e.preventDefault(); void aprovar(); }} className="flex flex-col gap-4">
+        <section aria-label="Quem é" className="flex flex-col gap-3">
+          <h3 className="text-[13.5px] font-bold">Dados enviados pelo motorista</h3>
+          <DriverIdentity dados={pedido.identificacao} onVerCnh={setDocumento} />
+        </section>
         {semDono.length > 0 && (
           <label className={ROTULO}>Cadastro
             <select value={cadastroId} onChange={e => setCadastroId(e.target.value)} className={CAMPO}>

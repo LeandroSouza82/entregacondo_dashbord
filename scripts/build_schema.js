@@ -77,6 +77,7 @@ const FILE_ORDER = [
   path.join(MODULES_DIR, '23_limpar_observacao_cliente.sql'),
   path.join(MODULES_DIR, '24_mensagem_problema.sql'),
   path.join(MODULES_DIR, '25_avisos_motoristas.sql'),
+  path.join(MODULES_DIR, '26_identificacao_motorista.sql'),
 ];
 
 function buildSchema() {

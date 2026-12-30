@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase';
+import { carregarIdentificacoes } from '../access-approvals/services/identificacao';
 import type { Database } from '../../types/database';
 import { periodRange } from '../deliveries/deliveryList';
 
@@ -25,20 +26,22 @@ export async function carregarFrota(empresa: string): Promise<Frota> {
 
 /** Quem pediu para entrar na equipe ou enviou veículo para análise. */
 export async function carregarPendenciasEquipe(empresa: string): Promise<PendenciaDaEquipe[]> {
-  const [pedidos, veiculos] = await Promise.all([
+  const [pedidos, veiculos, identificacoes] = await Promise.all([
     supabase.from('solicitacoes_acesso').select('user_id,status').eq('empresa_id', empresa).in('status', ['pendente', 'rejeitado']),
     supabase.from('veiculos_motoristas').select('user_id,marca,modelo').eq('empresa_id', empresa).eq('status_analise', 'pendente'),
+    carregarIdentificacoes(empresa),
   ]);
   if (pedidos.error) throw pedidos.error;
   if (veiculos.error) throw veiculos.error;
   const com = (status: string) => new Set(pedidos.data.filter(p => p.status === status).map(p => p.user_id));
   const entrando = com('pendente'), recusados = com('rejeitado');
-  const ids = [...new Set([...entrando, ...veiculos.data.map(v => v.user_id).filter(id => !recusados.has(id))])];
+  const semCnh = (id: string) => entrando.has(id) && identificacoes.get(id)?.cnh === null; // cadastro pela metade não conta
+  const ids = [...new Set([...entrando, ...veiculos.data.map(v => v.user_id).filter(id => !recusados.has(id))])].filter(id => !semCnh(id));
   if (!ids.length) return [];
   const perfis = await supabase.from('perfis_usuarios').select('id,nome').in('id', ids);
   if (perfis.error) throw perfis.error;
   return ids.map(id => {
-    const nome = perfis.data.find(p => p.id === id)?.nome || 'Um motorista';
+    const nome = identificacoes.get(id)?.nome || perfis.data.find(p => p.id === id)?.nome || 'Um motorista';
     const veiculo = veiculos.data.find(v => v.user_id === id);
     const enviado = veiculo && `${veiculo.marca} ${veiculo.modelo}`.trim();
     return {

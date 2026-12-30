@@ -1,5 +1,5 @@
 import { AlertTriangle } from 'lucide-react';
-import { aguardandoAnalise } from '../../features/access-approvals/services/approvalFilters';
+import { aguardandoAnalise, faltaCnh } from '../../features/access-approvals/services/approvalFilters';
 import type { SolicitacaoAcessoItem } from '../../features/access-approvals/types/accessApproval';
 import { BOTAO_ATENCAO, BOTAO_CLARO } from '../routing/nova-rota/estilos';
 
@@ -7,7 +7,7 @@ interface Props { itens: SolicitacaoAcessoItem[]; carregando: boolean; onAprovar
 
 /** Quem espera uma resposta: pedidos de entrada e veículos novos de quem já está na equipe. */
 export function PendingDrivers({ itens, carregando, onAprovar, onRecusar, onAnalisar }: Props) {
-  const fila = itens.filter(aguardandoAnalise);
+  const fila = itens.filter(aguardandoAnalise), incompletos = itens.filter(faltaCnh);
   return (
     <section aria-label="Aguardando você" className="rounded-2xl border border-[#F1DFC0] bg-[#FFFBF1] px-4 pb-1.5 pt-5 sm:px-[22px]">
       <h2 className="mb-3 text-[17px] font-extrabold">Aguardando você ({fila.length})</h2>
@@ -32,6 +32,7 @@ export function PendingDrivers({ itens, carregando, onAprovar, onRecusar, onAnal
           </article>
         );
       })}
+      {incompletos.map(i => <p key={i.id} data-falta-cnh={i.id} className="border-t border-[#F1DFC0] py-3.5 text-sm text-[#55657C]"><strong>{i.usuario_nome}</strong> começou o cadastro, mas ainda não mandou a foto da CNH.</p>)}
     </section>
   );
 }

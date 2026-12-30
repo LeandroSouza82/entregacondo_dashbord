@@ -2,6 +2,15 @@ export type TipoDocumentoVeiculo = 'foto_veiculo' | 'crlv' | 'complementar';
 export type AnguloFotoVeiculo = 'frente' | 'lado_direito' | 'lado_esquerdo' | 'traseira';
 export type StatusDocumento = 'pendente' | 'aprovado' | 'rejeitado';
 
+/** O mínimo para abrir um arquivo do depósito fechado. */
+export interface DocumentoParaVer {
+  tipo_documento: TipoDocumentoVeiculo | 'cnh';
+  nome_arquivo: string;
+  storage_path: string;
+  mime_type: string;
+  tamanho_bytes: number;
+}
+
 export interface DocumentoVeiculoItem {
   id: string;
   veiculo_id: string;

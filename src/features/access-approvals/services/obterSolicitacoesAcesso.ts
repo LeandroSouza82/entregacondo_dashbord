@@ -2,6 +2,7 @@ import { requireCompanyId, hasActiveSupabaseSession } from '../../../lib/company
 import { supabase, isSupabaseConfigured } from '../../../lib/supabase';
 import type { SolicitacaoAcessoItem, MotoristaFrotaItem, StatusAcesso } from '../types/accessApproval';
 import type { VeiculoDeclarado } from '../../vehicles/types/vehicle';
+import { carregarIdentificacoes } from './identificacao';
 import type { DocumentoVeiculoItem } from '../../vehicle-documents/types/vehicleDocument';
 
 export interface ResultadoConsultaSolicitacoes {
@@ -13,13 +14,14 @@ export async function obterSolicitacoesAcesso(): Promise<ResultadoConsultaSolici
   if (!isSupabaseConfigured) throw new Error('Supabase não configurado. Verifique as variáveis de ambiente.');
   if (!(await hasActiveSupabaseSession())) throw new Error('Entre novamente na sua conta para consultar os cadastros.');
   const companyId = await requireCompanyId();
-  const [company, requests, members, vehicles, documents, drivers] = await Promise.all([
+  const [company, requests, members, vehicles, documents, drivers, identificacoes] = await Promise.all([
     supabase.from('empresas').select('nome').eq('id', companyId).single(),
     supabase.from('solicitacoes_acesso').select('id, empresa_id, user_id, papel_solicitado, status, motorista_vinculado_id, motivo_decisao, decidido_em, created_at').eq('empresa_id', companyId).order('created_at', { ascending: false }),
     supabase.from('empresa_membros').select('id, user_id, empresa_id, papel, status, motorista_id, motivo_decisao, created_at').eq('empresa_id', companyId).eq('papel', 'motorista'),
     supabase.from('veiculos_motoristas').select('*').eq('empresa_id', companyId),
     supabase.from('veiculos_documentos').select('*').eq('empresa_id', companyId),
     supabase.from('motoristas').select('*').eq('empresa_id', companyId),
+    carregarIdentificacoes(companyId),
   ]);
   for (const [label, result] of [['empresa', company], ['solicitações', requests], ['vínculos', members], ['veículos', vehicles], ['documentos', documents], ['motoristas', drivers]] as const) {
     if (result.error) throw new Error(`Falha ao consultar ${label}: ${result.error.message}. Atualize antes de analisar.`);
@@ -49,13 +51,14 @@ export async function obterSolicitacoesAcesso(): Promise<ResultadoConsultaSolici
     return {
       id: row.id, solicitacao_id: row.solicitacao_id, membro_id: member?.id,
       empresa_id: companyId, empresa_nome: company.data?.nome ?? 'Empresa', user_id: row.user_id,
-      usuario_nome: profile?.nome || `Condutor (${row.user_id.slice(0, 8)})`,
+      usuario_nome: identificacoes.get(row.user_id)?.nome || profile?.nome || `Condutor (${row.user_id.slice(0, 8)})`,
       usuario_email: profile?.email || 'E-mail não disponível', usuario_telefone: profile?.telefone,
       usuario_avatar: profile?.avatar_url, papel_solicitado: 'motorista', status: (member?.status ?? row.status) as StatusAcesso,
       motorista_vinculado_id: driverId, motorista_nome: driver?.nome,
       motorista_veiculo: driver?.veiculo_modelo, motorista_placa: driver?.veiculo_placa,
       veiculo_declarado: vehicle ?? null,
       documentos: vehicle ? evidence.filter(document => document.veiculo_id === vehicle.id && document.empresa_id === companyId) : [],
+      identificacao: identificacoes.get(row.user_id) ?? null,
       motivo_decisao: member?.motivo_decisao ?? row.motivo_decisao, decidido_em: row.decidido_em, created_at: row.created_at,
     };
   }) };

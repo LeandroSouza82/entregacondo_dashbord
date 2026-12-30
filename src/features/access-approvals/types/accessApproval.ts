@@ -1,4 +1,5 @@
 import type { VeiculoDeclarado } from '../../vehicles/types/vehicle';
+import type { Identificacao } from '../services/identificacao';
 import type { DocumentoVeiculoItem } from '../../vehicle-documents/types/vehicleDocument';
 
 export type StatusAcesso = 'pendente' | 'aprovado' | 'rejeitado' | 'suspenso';
@@ -22,6 +23,7 @@ export interface SolicitacaoAcessoItem {
   motorista_placa?: string | null;
   veiculo_declarado?: VeiculoDeclarado | null;
   documentos?: DocumentoVeiculoItem[];
+  identificacao?: Identificacao | null;
   motivo_decisao?: string | null;
   decidido_por_nome?: string | null;
   decidido_em?: string | null;

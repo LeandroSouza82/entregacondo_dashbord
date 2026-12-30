@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import type { MembroDaEquipe, TomEquipe } from '../../features/access-approvals/services/equipe';
 import type { SolicitacaoAcessoItem } from '../../features/access-approvals/types/accessApproval';
+import { DriverIdentity } from '../../features/access-approvals/components/DriverIdentity';
+import { VisualizadorDocumento } from '../../features/vehicle-documents/components/VisualizadorDocumento';
+import type { DocumentoParaVer } from '../../features/vehicle-documents/types/vehicleDocument';
 import { normalizeCustomerWhatsApp } from '../../features/routes/services/customerContact';
 import { WhatsAppButton } from '../deliveries/WhatsAppButton';
 import { formatarTelefone } from '../routing/SavedContactsPicker';
@@ -15,6 +18,7 @@ interface Props { equipe: MembroDaEquipe[]; carregando: boolean; onVeiculo: (i: 
 export function TeamList({ equipe, carregando, onVeiculo, onSuspender, onReativar }: Props) {
   const [aberto, setAberto] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [cnh, setCnh] = useState<DocumentoParaVer | null>(null);
   return (
     <section aria-label="Sua equipe" className={`${CARTAO} px-4 pb-1 pt-5 sm:px-[22px]`}>
       <h2 className="mb-2 text-[17px] font-extrabold">Sua equipe</h2>
@@ -34,6 +38,7 @@ export function TeamList({ equipe, carregando, onVeiculo, onSuspender, onReativa
                 <div className="mt-3.5 flex flex-col gap-3 rounded-xl bg-[#F4F6F9] p-4 text-[14.5px]">
                   {m.aviso && <p className="font-semibold text-[#7A4A06]">{m.aviso}</p>}
                   <p>Celular: {telefone ? formatarTelefone(telefone) : m.telefone || 'não informado'}{m.email && <><br />E-mail: <span className="break-all">{m.email}</span></>}</p>
+                  {item?.identificacao && <DriverIdentity dados={item.identificacao} onVerCnh={setCnh} />}
                   <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
                     {telefone && <WhatsAppButton nome={m.nome} link={`https://wa.me/${telefone}`} texto="Falar no WhatsApp" />}
                     {item?.veiculo_declarado && <button type="button" onClick={() => onVeiculo(item)} className={BOTAO_CLARO}>Ver veículo e documentos</button>}
@@ -46,6 +51,7 @@ export function TeamList({ equipe, carregando, onVeiculo, onSuspender, onReativa
           );
         })}
       </ul>
+      <VisualizadorDocumento documento={cnh} onFechar={() => setCnh(null)} />
     </section>
   );
 }
