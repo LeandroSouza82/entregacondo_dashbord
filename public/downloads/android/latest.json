@@ -2,10 +2,10 @@
   "schema_version": 1,
   "platform": "android",
   "application_id": "br.com.entregacondo.entregacondo",
-  "version_name": "0.1.46",
-  "version_code": 48,
-  "apk_url": "https://entregacondo.com.br/downloads/entregacondo-0.1.46.apk",
-  "sha256": "70a6317fc14962b1a078deef1359ffe9b5b372a687655d1baebdc3cf0864927f",
+  "version_name": "0.1.47",
+  "version_code": 49,
+  "apk_url": "https://entregacondo.com.br/downloads/entregacondo-0.1.47.apk",
+  "sha256": "cec55f5d826caa03ace667d3788700b0a087974ac68c24b2583be050c8dbece0",
   "size_bytes": 64016481,
-  "published_at": "2026-12-30T22:10:27.727Z"
+  "published_at": "2026-12-30T22:44:15.128Z"
 }
