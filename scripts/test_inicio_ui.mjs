@@ -39,7 +39,8 @@ const q=table=>{const f=[];const o={};for(const m of ['select','order','limit','
  o.maybeSingle=o.single=()=>Promise.resolve({data:table==='empresas'?{id:empresa,nome:'Essenza Teste'}:null,error:null});
  o.then=(ok,bad)=>{const linhas=table==='ocorrencias_resolvidas'?banco.resolvidas:banco[table]||[];
   const r=table===banco.falhar?{data:null,error:{code:'XX',message:'falha'}}:table==='ocorrencias_resolvidas'&&banco.semTabela?{data:null,error:{code:'PGRST205',message:'ausente'}}:{data:structuredClone(linhas.filter(l=>f.every(t=>t(l)))),error:null};return Promise.resolve(r).then(ok,bad);};return o;};
-const canal={on(){return canal;},subscribe(){return canal;},unsubscribe(){}};
+window.ouvintes=[];window.mudou=t=>window.ouvintes.filter(o=>o.f.table===t&&o.f.filter==='empresa_id=eq.'+empresa).forEach(o=>o.cb());
+const canal={on(_t,f,cb){window.ouvintes.push({f,cb});return canal;},subscribe(){return canal;},unsubscribe(){}};
 export const supabase={auth:{getSession:async()=>({data:{session:{access_token:'t',user:{id:'u1'}}}}),getUser:async()=>({data:{user:{id:'u1',email:'g@example.com',user_metadata:{name:'Gestor'}}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
  channel:()=>canal,removeChannel:async()=>{},from:q,
  rpc:async(name,p)=>{banco.calls.push({name,p});
@@ -87,7 +88,7 @@ try {
   assert.deepEqual(await page.$$eval('[data-veiculo]',vs=>vs.map(v=>[v.textContent.trim(),v.innerHTML.includes('grayscale')])),[['AnaABC1D23',false],['Leandrovisto há 12 min',true]]);
   await espera('Sem sinal há 12 min','[data-motorista="m2"]');assert.equal(await page.$eval('[data-motorista="m1"]',a=>a.textContent.includes('Sem sinal')),false);await espera('Veículo cinza: o app parou de enviar');
   // Mapa: escolher um motorista filtra e volta.
-  assert.deepEqual(await mapa(),['1,4,6,3,5,2','m1,m2']);
+  assert.deepEqual(await mapa(),['1,4,6,5,2','m1,m2'],'entregue sai do mapa de todos');
   await clicar('Ver só esta rota','[data-motorista="m2"]');assert.deepEqual(await mapa(),['4,5','m2']);await clicar('Ver todas as rotas');assert.equal((await mapa())[1],'m1,m2');
   const filtro='[aria-label="Motorista no mapa"]';
   assert.deepEqual(await page.$$eval(filtro+' button',bs=>bs.map(b=>b.textContent)),['Todos','Ana Lima','Leandro Souza','Marcos Reis','Paula Dias']);
@@ -112,6 +113,11 @@ try {
   // Sozinha: a novidade chega sem apertar nada, e sem pendência a tela diz que está tudo certo.
   await page.evaluate(()=>{window.banco.solicitacoes_acesso=[];window.banco.veiculos_motoristas=[];document.dispatchEvent(new Event('visibilitychange'));});await espera('Nada precisa da sua atenção');
   await page.evaluate(()=>{window.banco.entregas.push(...window.banco.pedidos(7));document.dispatchEvent(new Event('visibilitychange'));});await espera('Ver todos os problemas (7)');assert.equal((await page.$$('[data-problema]')).length,5);
+
+  // O aviso do banco atualiza na hora, bem antes do relógio de 15 segundos.
+  await page.evaluate(()=>{window.banco.entregas.find(x=>x.id==='6').status='entregue';window.mudou('entregas');});
+  await page.waitForFunction(()=>!document.querySelector('#mapa').dataset.paradas.split(',').includes('6'),{timeout:4000});
+  await page.evaluate(()=>{window.banco.entregas.find(x=>x.id==='6').status='atribuida';window.mudou('entregas');});await page.waitForFunction(()=>document.querySelector('#mapa').dataset.paradas.split(',').includes('6'),{timeout:4000});
 
   // Falha avisa, mantém o que já estava na tela e se recupera.
   await page.evaluate(()=>{window.banco.falhar='rotas_planejadas';document.dispatchEvent(new Event('visibilitychange'));});await page.waitForSelector('main [role="alert"]');assert.equal((await page.$$('[data-motorista]')).length,2);

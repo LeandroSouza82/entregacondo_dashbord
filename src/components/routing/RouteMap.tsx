@@ -1,10 +1,11 @@
 import React, { useRef, useMemo, useEffect, useState, useCallback } from 'react';
 import Map, { Marker, Source, Layer, Popup, NavigationControl, type MapRef } from 'react-map-gl/mapbox';
 import type { PontoParada, PontoCoordenada } from '../../types/logistics';
-import type { Feature, MultiLineString } from 'geojson';
-import { fetchRoadGeometry, type RoadCoordinate } from '../../features/routes/services/roadGeometry';
+import type { RoadCoordinate } from '../../features/routes/services/roadGeometry';
+import { useRoadLines } from '../../features/routes/services/useRoadLines';
 import { MapPin, Maximize2, Minimize2 } from 'lucide-react';
 import { VehicleMapMarker } from './VehicleMapMarker';
+import { separarVeiculos } from '../../features/routes/utils/separarVeiculos';
 import { nomeCurto } from '../../lib/nomeCurto';
 import { IconeSedePartida } from '../../assets/icons/vehicles/VehicleIcons';
 import { type MotoristaVeiculoMapa, calcularBearing } from '../../features/routes/utils/vehicleMovement';
@@ -125,8 +126,6 @@ export const RouteMap: React.FC<RouteMapProps> = ({
     };
   }, [pontoPartida.coordenadas.lng, pontoPartida.coordenadas.lat]);
 
-  const [routeGeoJson, setRouteGeoJson] = useState<Feature<MultiLineString> | null>(null);
-  const [roadError, setRoadError] = useState<string | null>(null);
   const plannedOrigins = Object.entries(routeOrigins || {}).flatMap(([id, origin]) => {
     const latitude = origin.origem_atual?.lat ?? origin.latitude;
     const longitude = origin.origem_atual?.lng ?? origin.longitude;
@@ -149,19 +148,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
     ? [[[pontoPartida.coordenadas.lng, pontoPartida.coordenadas.lat], ...paradas.map(p => [p.coordenadas.lng, p.coordenadas.lat]), ...(pontoPreview ? [[pontoPreview.coordenadas.lng, pontoPreview.coordenadas.lat]] : [])]]
     : Object.values(groups));
 
-  useEffect(() => {
-    const controller = new AbortController();
-
-    if (!MAPBOX_TOKEN) return () => controller.abort();
-    const groups = JSON.parse(geometryKey) as RoadCoordinate[][];
-    // Espera o mapa parar de mudar antes de pedir o trajeto (economiza cota).
-    const timer = setTimeout(() => {
-      Promise.all(groups.map(points => fetchRoadGeometry(points, MAPBOX_TOKEN, controller.signal)))
-        .then(results => { if (!controller.signal.aborted) { setRoadError(null); setRouteGeoJson({type: 'Feature', properties: {}, geometry: {type: 'MultiLineString', coordinates: results.flat()}}); } })
-        .catch(() => { if (!controller.signal.aborted) { setRouteGeoJson(null); setRoadError('Trajeto indisponível. Os pontos continuam no mapa; tente atualizar.'); } });
-    }, 800);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [geometryKey]);
+  const { linhas: routeGeoJson, erro: roadError, tentarAgora } = useRoadLines(geometryKey, !!MAPBOX_TOKEN);
 
   // Layer styling memoizado com contorno de alto contraste
   const routeCasingStyle = useMemo(() => ({
@@ -199,9 +186,15 @@ export const RouteMap: React.FC<RouteMapProps> = ({
     ...(pontoPreview ? [[pontoPreview.coordenadas.lng, pontoPreview.coordenadas.lat]] : []),
     ...veiculosComBearing.map(v => [v.coordenadas.lng, v.coordenadas.lat]),
   ]);
+  const [zoom, setZoom] = useState(12.8);
+  const afastamentos = useMemo(() => separarVeiculos(veiculosComBearing, zoom), [veiculosComBearing, zoom]);
+  const boundsRef = useRef(boundsKey);
+  useEffect(() => { boundsRef.current = boundsKey; }, [boundsKey]);
+  // O veículo andar não mexe na câmera: senão o zoom do gestor se perderia a cada posição nova.
+  const enquadrar = JSON.stringify([paradas.map(p => [p.id, p.coordenadas.lng, p.coordenadas.lat]), veiculosComBearing.map(v => v.id)]);
   const fitRouteBounds = useCallback(() => {
     if (!mapRef.current) return;
-    const coordinates = JSON.parse(boundsKey) as RoadCoordinate[];
+    const coordinates = JSON.parse(boundsRef.current) as RoadCoordinate[];
     if (coordinates.length === 0) return;
 
     let minLng = coordinates[0][0];
@@ -223,15 +216,15 @@ export const RouteMap: React.FC<RouteMapProps> = ({
       ],
       { padding: { top: 64, bottom: 44, left: 76, right: 76 }, duration: 800, maxZoom: 15 }
     );
-  }, [boundsKey]);
+  }, []);
 
-  // Dispara fitBounds apenas quando o número de paradas muda
+  // Reenquadra só quando mudam as paradas ou os veículos mostrados
   useEffect(() => {
     const timer = setTimeout(() => {
       fitRouteBounds();
     }, 200);
     return () => clearTimeout(timer);
-  }, [paradas.length, fitRouteBounds]);
+  }, [enquadrar, fitRouteBounds]);
 
   // Se o ponto de partida mudar (novas coordenadas selecionadas), reposiciona a câmera imediatamente no novo ponto
   useEffect(() => {
@@ -342,7 +335,12 @@ export const RouteMap: React.FC<RouteMapProps> = ({
         isFullscreen ? 'h-screen flex flex-col rounded-none' : 'rounded-2xl border-[3px] border-terracotta-600 shadow-card'
       }`}
     >
-      {roadError && <div role="status" className="p-2 text-sm text-amber-900 bg-amber-50">{roadError}</div>}
+      {roadError && (
+        <div role="status" className="flex flex-wrap items-center gap-x-3 bg-amber-50 px-4 py-1.5 text-sm text-amber-900">
+          {roadError}
+          <button type="button" onClick={tentarAgora} className="min-h-11 font-bold underline underline-offset-4">Tentar agora</button>
+        </div>
+      )}
 
       {/* Botão de Tela Cheia */}
       <button
@@ -362,9 +360,11 @@ export const RouteMap: React.FC<RouteMapProps> = ({
           mapboxAccessToken={MAPBOX_TOKEN}
           mapStyle={estiloAtual}
           reuseMaps
+          onZoomEnd={e => setZoom(e.viewState.zoom)}
           attributionControl={true}
           onLoad={(evt) => {
-            if (pontoPartida?.coordenadas) {
+            if (paradas.length || veiculosComBearing.length) fitRouteBounds();
+            else if (pontoPartida?.coordenadas) {
               const { lng, lat } = pontoPartida.coordenadas;
               if (typeof lng === 'number' && typeof lat === 'number' && !isNaN(lng) && !isNaN(lat)) {
                 evt.target.flyTo({
@@ -454,6 +454,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
             <VehicleMapMarker
               key={veiculo.id}
               veiculo={veiculo}
+              afastamento={afastamentos[veiculo.id]}
               rotulo={nomeCurto(veiculo.nome || 'Motorista', nomesDaEquipe ?? veiculosComBearing.map(v => v.nome || 'Motorista'))}
               selecionado={veiculoSelecionadoId === veiculo.id}
               onClick={(v) => {

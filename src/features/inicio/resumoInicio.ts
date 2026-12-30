@@ -44,6 +44,9 @@ export function paradasEmOperacao(entregas: EntregaDaLista[], inicioDeHoje: stri
     .sort((a, b) => (a.ordem_na_rota ?? 0) - (b.ordem_na_rota ?? 0));
 }
 
+/** Ainda precisa de alguém: a caminho ou com problema em aberto. */
+export const faltaResolver = (e: Pick<EntregaDaLista, 'status'>) => statusGroup(e.status) !== 'entregues';
+
 /** As que têm lugar conhecido no mapa. */
 export function paradasDoMapa(paradas: EntregaDaLista[]): PontoParada[] {
   return paradas.flatMap((e, i): PontoParada[] => {

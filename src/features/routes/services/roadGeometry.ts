@@ -36,10 +36,18 @@ function unavailable(r: Resposta): Error {
   return new Error(r?.motivo === 'cota_diaria' ? QUOTA_MESSAGE : 'Não foi possível calcular o trajeto pelas ruas agora.');
 }
 
+/** Só resposta boa fica guardada: uma falha passageira não pode prender o mapa sem caminho. */
+async function pedir(tipo: 'matriz' | 'trajeto', pontos: RoadCoordinate[], signal?: AbortSignal): Promise<Resposta> {
+  return cached(tipo + JSON.stringify(pontos), async () => {
+    const r = podeChamar(tipo) ? await transport({tipo, pontos}, signal) : {disponivel: false, motivo: 'limite_aba'};
+    if (!r?.disponivel) throw unavailable(r);
+    return r;
+  });
+}
+
 async function segment(points: RoadCoordinate[], signal?: AbortSignal) {
-  const r = await cached('t:' + JSON.stringify(points), () => podeChamar('trajeto') ? transport({tipo: 'trajeto', pontos: points}, signal) : Promise.resolve({disponivel: false, motivo: 'limite_aba'}));
+  const r = await pedir('trajeto', points, signal);
   signal?.throwIfAborted();
-  if (!r?.disponivel) throw unavailable(r);
   const line = r.linha as RoadCoordinate[];
   const meters = Number(r.distancia_m), seconds = Number(r.duracao_s);
   if (!Array.isArray(line) || line.length < 2 || !Number.isFinite(meters) || !Number.isFinite(seconds) || meters < 0 || seconds < 0)
@@ -65,9 +73,8 @@ export async function fetchRoadGeometry(points: RoadCoordinate[], _token?: strin
 /** Matriz completa de tempos (s) e distâncias (m) pelas ruas, até 100 pontos. */
 export async function fetchRoadMatrix(points: RoadCoordinate[], signal?: AbortSignal): Promise<RoadMatrix> {
   if (points.length < 2 || points.length > 100) throw new Error('Cálculo viário aceita de 2 a 100 pontos.');
-  const r = await cached('m:' + JSON.stringify(points), () => podeChamar('matriz') ? transport({tipo: 'matriz', pontos: points}, signal) : Promise.resolve({disponivel: false, motivo: 'limite_aba'}));
+  const r = await pedir('matriz', points, signal);
   signal?.throwIfAborted();
-  if (!r?.disponivel) throw unavailable(r);
   const ok = (m: unknown) => Array.isArray(m) && m.length === points.length && m.every(l => Array.isArray(l) && l.length === points.length);
   if (!ok(r.duracoes_s) || !ok(r.distancias_m)) throw new Error('Resposta viária incompleta.');
   return {seconds: r.duracoes_s as (number | null)[][], meters: r.distancias_m as (number | null)[][]};
