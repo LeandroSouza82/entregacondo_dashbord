@@ -335,8 +335,8 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full overflow-hidden border border-gray-300 bg-white shadow-card ${
-        isFullscreen ? 'h-screen flex flex-col rounded-none' : 'rounded-2xl'
+      className={`relative w-full overflow-hidden bg-white ${
+        isFullscreen ? 'h-screen flex flex-col rounded-none' : 'rounded-2xl border-[3px] border-terracotta-600 shadow-card'
       }`}
     >
       {roadError && <div role="status" className="p-2 text-sm text-amber-900 bg-amber-50">{roadError}</div>}

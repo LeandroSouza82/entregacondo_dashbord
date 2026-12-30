@@ -25,7 +25,9 @@ export function LiveMap({ frota, paradas, motoristaId }: { frota: Frota; paradas
         <h2 className="mr-auto text-[17px] font-extrabold">Onde eles estão</h2>
         <MapStyleSelector value={estilo} onChange={setEstilo} />
       </div>
-      <RouteMap estiloMapa={estilo} showStartPoint={false} routeOrigins={origens} pontoPartida={partida} paradas={visiveis} veiculosAtivos={veiculos} otimizado alturaMapa="h-[340px] xl:h-[520px]" />
+      <div className="px-3 sm:px-[22px]">
+        <RouteMap estiloMapa={estilo} showStartPoint={false} routeOrigins={origens} pontoPartida={partida} paradas={visiveis} veiculosAtivos={veiculos} otimizado alturaMapa="h-[340px] xl:h-[520px]" />
+      </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-[22px] py-3.5 text-[13px] font-semibold text-[#55657C]">
         {LEGENDA.map(([cor, nome]) => <span key={nome} className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${cor}`} />{nome}</span>)}
         {veiculos.every(v => v.vistoHa) && <span className="w-full font-medium">Nenhum motorista está online agora.</span>}

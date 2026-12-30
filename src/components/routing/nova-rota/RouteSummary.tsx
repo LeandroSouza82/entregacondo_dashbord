@@ -22,7 +22,7 @@ export function RouteSummary({ inteligente, onInteligente, mapa, saida, condicoe
           <span aria-hidden="true" className={`flex h-[26px] w-[46px] rounded-full p-[3px] transition-colors ${inteligente ? 'justify-end bg-[#15803D]' : 'justify-start bg-[#7A899D]'}`}><span className="h-5 w-5 rounded-full bg-white" /></span>
         </button>
       </div>
-      {mapa}
+      <div className="px-3 sm:px-5">{mapa}</div>
       <div className="space-y-4 p-5">
         {saida}
         {condicoes}
