@@ -1,5 +1,5 @@
 import type { SharedReceipt } from '../../features/receipts/receiptSharing';
-import { receiptLabel } from '../dashboard/receiptLabels';
+import { receiptField, receiptLabel } from '../dashboard/receiptLabels';
 import './receiptPrint.css';
 
 export function ReceiptPrintCopy({ receipt, outcome }: { receipt: SharedReceipt; outcome: string }) {
@@ -23,7 +23,7 @@ export function ReceiptPrintCopy({ receipt, outcome }: { receipt: SharedReceipt;
         {receipt.endereco && <div><dt>Endereço</dt><dd>{receipt.endereco}</dd></div>}
         <div><dt>{failed ? 'Data e hora da tentativa' : 'Data e hora da conclusão'}</dt><dd>{new Date(receipt.concluida_em).toLocaleString('pt-BR', { timeZone, dateStyle: 'long', timeStyle: 'short' })} (Brasília)</dd></div>
         <div><dt>Tempo de atendimento</dt><dd>{Math.floor(receipt.duracao_segundos / 60)} min {receipt.duracao_segundos % 60}s</dd></div>
-        {!failed && <div><dt>{receipt.tipo_tarefa === 'coleta' ? 'Entregue por' : 'Recebedor'}</dt><dd>{[receiptLabel(receipt.recebedor_tipo), receipt.recebedor_nome].filter(Boolean).join(' · ')}</dd></div>}
+        {!failed && <div><dt>{receiptField(receipt.recebedor_tipo, receipt.tipo_tarefa)}</dt><dd>{[receiptLabel(receipt.recebedor_tipo), receipt.recebedor_nome].filter(Boolean).join(' · ')}</dd></div>}
         {failed && <div><dt>Motivo da falha</dt><dd>{receipt.motivo_falha?.trim() || 'Motivo não informado no registro.'}</dd></div>}
       </dl>
     </section>

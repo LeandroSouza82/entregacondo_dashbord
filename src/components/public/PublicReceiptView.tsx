@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { ReceiptPrintCopy } from './ReceiptPrintCopy';
 import { waitForReceiptPrintImages } from '../../features/receipts/receiptPrinting';
 import { supabase, supabaseUrl } from '../../lib/supabase';
-import { receiptLabel } from '../dashboard/receiptLabels';
+import { receiptField, receiptLabel } from '../dashboard/receiptLabels';
 import { 
   CheckCircle2, 
   Clock, 
@@ -212,7 +212,7 @@ function ReceiptSession({token}: {token:string}) {
               {!failed && <div className="flex items-center justify-between gap-3 pt-1">
                 <span className="text-slate-500 flex items-center gap-2 font-medium">
                   <UserCheck className="w-4 h-4 text-slate-400" />
-                  {receipt.tipo_tarefa === 'coleta' ? 'Entregue por' : 'Recebedor'}
+                  {receiptField(receipt.recebedor_tipo, receipt.tipo_tarefa)}
                 </span>
                 <span className="font-bold text-[#0F1B2D] text-right">
                   {receiptLabel(receipt.recebedor_tipo)}

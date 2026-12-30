@@ -1,5 +1,5 @@
 import {shareReceipt} from "../../features/receipts/receiptSharing";
-import { receiptLabel } from "./receiptLabels";
+import { receiptField, receiptLabel } from "./receiptLabels";
 import { useEffect, useState } from "react";
 import { Camera, Check, Copy, X } from "lucide-react";
 import { supabase, supabaseUrl } from "../../lib/supabase";
@@ -95,7 +95,7 @@ export function ReceiptsView({ title = "Comprovantes" }: { title?: string }) {
       failed ? "📋 *Registro de tentativa de atendimento*" : "📦 *Comprovante de Atendimento*",
       `*Status:* ${failed ? 'Atendimento não realizado' : 'Atendimento concluído'}`,
       `👤 *Cliente:* ${r.entregas?.destinatario_nome || "Cliente"}`,
-      ...(failed ? [] : [`🤝 *Recebedor:* ${recebedorFormatado || "Não informado"}`]),
+      ...(failed ? [] : [`🤝 *${receiptField(r.recebedor_tipo)}:* ${recebedorFormatado || "Não informado"}`]),
       `🕒 *Data/Hora:* ${dataFormatada} às ${horaFormatada}`,
       `⏱️ *Tempo de atendimento:* ${tempoFormatado}`,
       "",

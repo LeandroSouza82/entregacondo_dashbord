@@ -1,4 +1,4 @@
-import { receiptLabel } from '../../components/dashboard/receiptLabels';
+import { receiptLabel, resultadoDoServico } from '../../components/dashboard/receiptLabels';
 import type { ComprovanteDaLista, EntregaDaLista } from './carregarEntregas';
 import { statusGroup, windowLabel } from './deliveryList';
 
@@ -26,6 +26,8 @@ export function detalheEntrega(entrega: EntregaDaLista, comprovante?: Comprovant
   if (grupo === 'entregues') {
     if (!comprovante) return `Entrega concluída${as}.`;
     const provas = [comprovante.foto_path && 'foto', comprovante.assinatura_path && 'assinatura'].filter(Boolean).join(' e ');
+    const resultado = resultadoDoServico(comprovante.recebedor_tipo);
+    if (resultado) return `${resultado}${as}.${provas ? ` Com ${provas}.` : ''}`;
     const local = LOCAL_SEM_PESSOA[comprovante.recebedor_tipo];
     return `${local ? `${entrega.tipo_tarefa === 'coleta' ? 'Retirado' : 'Deixado'} ${local}` : `Recebido por ${quemRecebeu(comprovante)}`}${as}.${provas ? ` Com ${provas}.` : ''}`;
   }

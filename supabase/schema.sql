@@ -4381,8 +4381,11 @@ BEGIN
  IF arrival IS NULL OR arrival>finish OR finish>now()+interval '5 minutes' THEN
  RETURN jsonb_build_object('sucesso',false,'mensagem','Marque sua chegada e confira o horário do aparelho.'); END IF;
  IF p_sucesso AND (jsonb_typeof(p_comprovante) IS DISTINCT FROM 'object' OR COALESCE(p_comprovante->>'recebedor_tipo','') NOT IN
- ('sindico','zelador','faxineiro','porteiro','vizinho','proprio_cliente','familiar','recepcao','funcionario','responsavel_coleta','outro','locker','correio')) THEN
+ ('sindico','zelador','faxineiro','porteiro','vizinho','proprio_cliente','familiar','recepcao','funcionario','responsavel_coleta','outro','locker','correio','ata_registrada','leitura_concluida')) THEN
  RETURN jsonb_build_object('sucesso',false,'mensagem','Informe quem recebeu ou entregou o pacote.'); END IF;
+ -- Resultado de serviço: só para a tarefa "outros", nunca para entrega ou coleta.
+ IF p_sucesso AND p_comprovante->>'recebedor_tipo' IN ('ata_registrada','leitura_concluida') AND e.tipo_tarefa IS DISTINCT FROM 'outros' THEN
+ RETURN jsonb_build_object('sucesso',false,'mensagem','Este resultado é só para registro de ata ou leitura.'); END IF;
  -- Sem ninguém para assinar, a foto é a prova.
  IF p_sucesso AND p_comprovante->>'recebedor_tipo' IN ('locker','correio') AND NULLIF(p_comprovante->>'foto_path','') IS NULL THEN
  RETURN jsonb_build_object('sucesso',false,'mensagem','Tire a foto para confirmar no locker ou no correio.'); END IF;
