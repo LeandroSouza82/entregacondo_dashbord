@@ -12,7 +12,7 @@ import { CARTAO } from '../../routing/nova-rota/estilos';
 
 const LEGENDA = [['bg-blue-700', 'A caminho'], ['bg-green-700', 'Entregue'], ['bg-red-600', 'Com problema']];
 
-export function LiveMap({ frota, paradas, motoristaId, onMotorista }: { frota: Frota; paradas: EntregaDaLista[]; motoristaId: string; onMotorista: (id: string) => void }) {
+export function LiveMap({ frota, paradas, motivos, motoristaId, onMotorista }: { frota: Frota; paradas: EntregaDaLista[]; motivos: Record<string, string>; motoristaId: string; onMotorista: (id: string) => void }) {
   const [estilo, setEstilo] = useState(DEFAULT_MAP_STYLE);
   const [partida] = useState(obterPontoPartidaPadrao);
   const veiculos = useMemo(() => veiculosNoMapa(frota).filter(v => !motoristaId || v.id === motoristaId), [frota, motoristaId]);
@@ -32,7 +32,7 @@ export function LiveMap({ frota, paradas, motoristaId, onMotorista }: { frota: F
       <div className="px-3 sm:px-[22px]">
         <RouteMap estiloMapa={estilo} showStartPoint={false} routeOrigins={origens} pontoPartida={partida} paradas={pontos} nomesDaEquipe={nomes} veiculosAtivos={veiculos} otimizado alturaMapa="h-[340px] xl:h-[520px]" />
       </div>
-      {escolhido && <DriverStops key={escolhido.id} motorista={escolhido} paradas={visiveis} />}
+      {escolhido && <DriverStops motorista={escolhido} paradas={visiveis} motivos={motivos} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-[22px] py-3.5 text-[13px] font-semibold text-[#55657C]">
         {LEGENDA.filter(([, nome]) => escolhido || nome !== 'Entregue').map(([cor, nome]) => <span key={nome} className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${cor}`} />{nome}</span>)}
         {!escolhido && <span className="w-full font-medium">Entregou, sai do mapa. Toque no motorista para ver a rota inteira.</span>}

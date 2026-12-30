@@ -95,14 +95,20 @@ try {
   await clicar('Marcos Reis',filtro);assert.deepEqual(await mapa(),['6','']);await espera('Última posição enviada há 3 h','[data-paradas-de="m3"]');await espera('Recanto','[data-paradas-de="m3"]');
   await clicar('Ana Lima',filtro);assert.deepEqual(await mapa(),['1,3,2','m1']);await espera('Online agora','[data-paradas-de="m1"]');await caber();await foto('motorista');
   if(process.env.SCREENSHOT_DIR)await (await page.$('[aria-label="Onde eles estão"]')).screenshot({path:`${process.env.SCREENSHOT_DIR}/inicio-${tela.nome}-mapa-motorista.png`});
-  // Só o que falta aparece; as finalizadas abrem no botão e, mesmo com muitas, a tela não cresce.
+  // Três botões fixos: só os números mudam, e com muitas paradas a tela não cresce.
+  const abas=()=>page.$$eval('[data-paradas-de] [aria-label="Quais paradas mostrar"] button',bs=>bs.map(b=>b.innerText.replace(/\s+/g,' ')+(b.getAttribute('aria-pressed')==='true'?'*':'')));
+  const aba=n=>page.evaluate(n=>[...document.querySelectorAll('[data-paradas-de] [aria-label="Quais paradas mostrar"] button')].find(b=>b.textContent.includes(n)).click(),n);
   const nomesDe=()=>page.$$eval('[data-paradas-de] li strong',ls=>ls.map(l=>l.textContent));
-  const abertas=(await nomesDe()).length;await clicar('Ver finalizadas (','[data-paradas-de="m1"]');assert.ok((await nomesDe()).length>abertas);await clicar('Esconder finalizadas','[data-paradas-de="m1"]');assert.equal((await nomesDe()).length,abertas);
-  await page.evaluate(()=>{const b=window.banco;const m=b.entregas.find(x=>x.id==='3');b.muitas=Array.from({length:40},(_,i)=>({...structuredClone(m),id:'q'+i}));b.entregas.push(...b.muitas);window.mudou('entregas');});
-  await page.waitForFunction(()=>/Ver finalizadas \(4\d\)/.test(document.querySelector('[data-paradas-de="m1"]').textContent),{timeout:6000});
-  await clicar('Ver finalizadas (','[data-paradas-de="m1"]');assert.ok(await page.$eval('[data-paradas-de="m1"]',d=>d.offsetHeight)<800);assert.equal(await page.$eval('[data-paradas-de="m1"] ol[aria-label="Finalizadas"]',o=>o.offsetHeight<=302&&o.scrollHeight>o.offsetHeight),true);await caber();
-  if(process.env.SCREENSHOT_DIR)await (await page.$('[data-paradas-de="m1"]')).screenshot({path:`${process.env.SCREENSHOT_DIR}/inicio-${tela.nome}-paradas.png`});
-  await page.evaluate(()=>{window.banco.entregas=window.banco.entregas.filter(x=>!String(x.id).startsWith('q'));window.mudou('entregas');});await page.waitForFunction(()=>!/\(4\d\)/.test(document.querySelector('[data-paradas-de="m1"]').textContent));
+  assert.deepEqual(await abas(),['1 Faltam*','1 Entregues','1 Com problema']);assert.deepEqual(await nomesDe(),['Atlântico']);
+  await aba('Entregues');assert.deepEqual(await nomesDe(),['Jardim América']);
+  await aba('Com problema');assert.deepEqual(await nomesDe(),['Porto Belo']);await espera('Ninguém para receber','[data-paradas-de="m1"]');
+  await clicar('Marcos Reis',filtro);assert.deepEqual(await abas(),['1 Faltam','0 Entregues','0 Com problema*']);await espera('Nenhum problema.','[data-paradas-de="m3"]');
+  await clicar('Ana Lima',filtro);await aba('Entregues');
+  await page.evaluate(()=>{const b=window.banco;const m=b.entregas.find(x=>x.id==='3');b.entregas.push(...Array.from({length:40},(_,i)=>({...structuredClone(m),id:'q'+i})));window.mudou('entregas');});
+  await page.waitForFunction(()=>document.querySelectorAll('[data-paradas-de="m1"] li').length===41,{timeout:6000});
+  assert.equal(await page.$eval('[data-paradas-de="m1"] ol',o=>o.offsetHeight<=300&&o.scrollHeight>o.offsetHeight),true);assert.ok(await page.$eval('[data-paradas-de="m1"]',d=>d.offsetHeight)<480);await caber();
+  if(process.env.SCREENSHOT_DIR){await page.evaluate(()=>document.querySelector('[data-paradas-de]').scrollIntoView({block:'center'}));await page.screenshot({path:`${process.env.SCREENSHOT_DIR}/inicio-${tela.nome}-paradas.png`});}
+  await page.evaluate(()=>{window.banco.entregas=window.banco.entregas.filter(x=>!String(x.id).startsWith('q'));window.mudou('entregas');});await page.waitForFunction(()=>document.querySelectorAll('[data-paradas-de="m1"] li').length===1);
   await clicar('Paula Dias',filtro);await espera('Nenhuma parada para hoje.','[data-paradas-de="m4"]');
   await clicar('Todos',filtro);assert.equal((await mapa())[1],'m1,m2');assert.equal(await page.$('[data-paradas-de]'),null);
 

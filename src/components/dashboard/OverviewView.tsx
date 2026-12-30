@@ -13,6 +13,8 @@ import { FirstSteps } from './inicio/FirstSteps';
 import { LiveMap } from './inicio/LiveMap';
 import { TodaySummary } from './inicio/TodaySummary';
 
+const SEM_MOTIVOS: Record<string, string> = {};
+
 export function OverviewView({ onAbrir, onVerProblemas }: { onAbrir: (tela: ActiveTab) => void; onVerProblemas: () => void }) {
   const perfil = useUserProfile();
   const { id: empresaId, name: empresa } = useCompanyIdentity();
@@ -50,7 +52,7 @@ export function OverviewView({ onAbrir, onVerProblemas }: { onAbrir: (tela: Acti
           {equipe && <DriversOnRoad equipe={equipe} noMapa={noMapa} onMapa={setMotoristaId} onConvidar={() => onAbrir('drivers')} />}
           {(!dados || !frota) && !erro && <p role="status" className="py-4 text-[15px] text-[#55657C]">Carregando a operação...</p>}
         </div>
-        {frota && <LiveMap frota={frota} paradas={paradas} motoristaId={noMapa} onMotorista={setMotoristaId} />}
+        {frota && <LiveMap frota={frota} paradas={paradas} motivos={dados?.motivos ?? SEM_MOTIVOS} motoristaId={noMapa} onMotorista={setMotoristaId} />}
       </div>
     </div>
   );
