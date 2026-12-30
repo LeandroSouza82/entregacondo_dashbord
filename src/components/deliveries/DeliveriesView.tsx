@@ -92,7 +92,7 @@ export function DeliveriesView({ onAbrirNovaRota, soProblemas = false }: { onAbr
           {lista.slice(0, limite).map(e => (
             <DeliveryRow key={e.id} entrega={e} empresa={empresa} mensagemProblema={mensagemProblema} aberta={aberta === e.id} onAlternar={() => { setAviso(''); setAberta(aberta === e.id ? '' : e.id); }}
               motorista={e.motorista_id ? nomes[e.motorista_id] || 'Motorista' : 'Sem motorista'}
-              quando={(periodo === '7d' ? formatoQuando : formatoHora).format(new Date(e.created_at))}
+              quando={(periodo === '7d' ? formatoQuando : formatoHora).format(new Date(e.data_hora_entrega ?? e.created_at))}
               detalhe={detalheEntrega(e, dados.comprovantes[e.id], dados.motivos[e.id])} onSalvarCelular={celular => salvarCelular(e, celular)}>
               {e.status === 'tentativa_falha' && (
                 <ProblemActions nome={e.destinatario_nome} motoristas={motoristasPara(e, dados.motoristas)}
