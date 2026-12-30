@@ -27,6 +27,7 @@ export interface Database {
           ativa: boolean
           created_at: string
           updated_at: string
+          mensagem_problema: string | null
           ponto_partida_endereco: string | null
           ponto_partida_lat: number | null
           ponto_partida_lng: number | null
@@ -547,6 +548,7 @@ export interface Database {
       tentar_entrega_novamente: { Args: { p_entrega_id: string; p_motorista_id: string }; Returns: Json }
       vincular_nova_tentativa: { Args: { p_entrega_id: string; p_nova_entrega_id: string }; Returns: Json }
       cancelar_entrega_com_problema: { Args: { p_entrega_id: string }; Returns: Json }
+      configurar_mensagem_problema: { Args: { p_empresa_id: string; p_texto: string }; Returns: Json }
       limpar_observacao_cliente: { Args: { p_id: string }; Returns: Json }
       remover_contato_cliente: { Args: { p_id: string }; Returns: Json }
       excluir_cliente_endereco: { Args: { p_id: string }; Returns: Json }

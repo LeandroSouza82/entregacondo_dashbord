@@ -4,9 +4,9 @@ import { createServer } from 'vite';
 import ts from 'typescript';
 const moduleId='\0virtual:company-identity-test';
 const harness=`import '/src/index.css';import React from 'react';import {createRoot} from 'react-dom/client';
-import {AuthGate} from '/src/components/AuthGate.tsx';import {CompanySettings} from '/src/components/CompanySettings.tsx';import {Sidebar} from '/src/components/layout/Sidebar.tsx';import {notifyCompanyNameChanged} from '/src/lib/companyIdentity.ts';
+import {AuthGate} from '/src/components/AuthGate.tsx';import {CompanyNameCard} from '/src/components/configuracoes/CompanyNameCard.tsx';import {Sidebar} from '/src/components/layout/Sidebar.tsx';import {notifyCompanyNameChanged} from '/src/lib/companyIdentity.ts';
 window.notifyCompanyNameChanged=notifyCompanyNameChanged;
-createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).get('view')==='auth'?<AuthGate><p>Área autenticada</p></AuthGate>:<div className="flex"><Sidebar activeTab="settings" onTabChange={()=>{}}/><main className="p-6"><CompanySettings/></main></div>);`;
+createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).get('view')==='auth'?<AuthGate><p>Área autenticada</p></AuthGate>:<div className="flex"><Sidebar activeTab="settings" onTabChange={()=>{}}/><main className="p-6"><CompanyNameCard/></main></div>);`;
 const fake=`export const isSupabaseConfigured=true;window.calls=[];window.companyName='Essenza Condomínios';window.saveFailure=false;const id='11111111-1111-1111-1111-111111111111';
 const user={id:'manager',email:'manager@example.test',user_metadata:{name:'Gestor'}};const session=new URLSearchParams(location.search).get('view')==='auth'?null:{access_token:'synthetic',user};
 export const supabase={auth:{getSession:async()=>({data:{session}}),getUser:async()=>({data:{user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signUp:async(args)=>{window.signup=args;return {data:{user:{id:'new-manager'},session:null}};},signOut:async()=>({})},

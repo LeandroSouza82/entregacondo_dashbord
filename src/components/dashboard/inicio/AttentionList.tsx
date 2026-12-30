@@ -14,11 +14,11 @@ const MOSTRAR = 5;
 const LINHA = 'border-t border-[#F1DFC0] py-4';
 
 interface Props {
-  dados: DadosEntregas; problemas: EntregaDaLista[]; equipe: PendenciaDaEquipe[]; empresa: string; inicioDeHoje: string;
+  dados: DadosEntregas; problemas: EntregaDaLista[]; equipe: PendenciaDaEquipe[]; empresa: string; mensagemProblema: string; inicioDeHoje: string;
   onMudou: () => Promise<void>; onVerProblemas: () => void; onAbrirNovaRota: () => void; onAnalisar: () => void;
 }
 
-export function AttentionList({ dados, problemas, equipe, empresa, inicioDeHoje, onMudou, onVerProblemas, onAbrirNovaRota, onAnalisar }: Props) {
+export function AttentionList({ dados, problemas, equipe, empresa, mensagemProblema, inicioDeHoje, onMudou, onVerProblemas, onAbrirNovaRota, onAnalisar }: Props) {
   const [selecionada, setSelecionada] = useState('');
   const [aviso, setAviso] = useState('');
   const confirmado = aviso && <p role="status" className="flex items-center gap-2 rounded-xl bg-[#E6F4EA] px-4 py-3 text-[14.5px] font-semibold text-[#14532D]"><CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0" />{aviso}</p>;
@@ -59,7 +59,7 @@ export function AttentionList({ dados, problemas, equipe, empresa, inicioDeHoje,
                       <span className="text-sm text-[#55657C]">{antiga && `Dia ${new Date(e.created_at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}: `}{detalheEntrega(e, dados.comprovantes[e.id], dados.motivos[e.id])}</span>
                     </span>
                   </button>
-                  <span className="ml-auto"><WhatsAppButton nome={nome} link={aberta ? linkWhatsApp(telefone, empresa, e.status) : null} motivoApagado={aberta ? 'cliente sem celular salvo' : 'selecione o condomínio primeiro'} /></span>
+                  <span className="ml-auto"><WhatsAppButton nome={nome} link={aberta ? linkWhatsApp(telefone, empresa, e.status, mensagemProblema) : null} motivoApagado={aberta ? 'cliente sem celular salvo' : 'selecione o condomínio primeiro'} /></span>
                 </div>
                 {aberta && (
                   <div className="mt-3.5 flex flex-col gap-3 text-[14.5px]">

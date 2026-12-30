@@ -10,15 +10,15 @@ import { WhatsAppButton } from './WhatsAppButton';
 const TIPO: Record<string, string> = { coleta: 'Coleta', outros: 'Outros' };
 
 interface Props {
-  entrega: EntregaDaLista; motorista: string; quando: string; empresa: string; detalhe: string;
+  entrega: EntregaDaLista; motorista: string; quando: string; empresa: string; mensagemProblema: string; detalhe: string;
   aberta: boolean; onAlternar: () => void;
   onSalvarCelular: (celular: string) => Promise<void>;
   children?: ReactNode; // ações de quem está com problema
 }
 
-export function DeliveryRow({ entrega, motorista, quando, empresa, detalhe, aberta, onAlternar, onSalvarCelular, children }: Props) {
+export function DeliveryRow({ entrega, motorista, quando, empresa, mensagemProblema, detalhe, aberta, onAlternar, onSalvarCelular, children }: Props) {
   const nome = entrega.destinatario_nome, problema = entrega.status === 'tentativa_falha';
-  const telefone = telefoneDaEntrega(entrega), link = linkWhatsApp(telefone, empresa, entrega.status);
+  const telefone = telefoneDaEntrega(entrega), link = linkWhatsApp(telefone, empresa, entrega.status, mensagemProblema);
   const painel = `detalhe-${entrega.id}`;
   const cliente = (
     <span className="flex min-w-0 flex-col gap-0.5">

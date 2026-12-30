@@ -5,6 +5,7 @@ import { LIMITE_ENTREGAS, carregarEntregas, motoristasPara, type DadosEntregas, 
 import { countByGroup, deliveriesCsv, filterDeliveries, type PeriodKey, type StatusGroup } from '../../features/deliveries/deliveryList';
 import { detalheEntrega, quemRecebeu } from '../../features/deliveries/detalheEntrega';
 import { cancelarEntrega, guardarParaOutraRota, salvarCelularDoCliente, tentarDeNovo } from '../../features/deliveries/resolverOcorrencia';
+import { useMensagemProblema } from '../../features/empresa/mensagemProblema';
 import { CARTAO } from '../routing/nova-rota/estilos';
 import { DeliveryFilters } from './DeliveryFilters';
 import { DeliveryRow } from './DeliveryRow';
@@ -18,7 +19,8 @@ const formatoHora = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: 
 
 /** `soProblemas`: abre já nos problemas da semana, vindo do Início. */
 export function DeliveriesView({ onAbrirNovaRota, soProblemas = false }: { onAbrirNovaRota: () => void; soProblemas?: boolean }) {
-  const empresa = useCompanyIdentity().name;
+  const { id: empresaId, name: empresa } = useCompanyIdentity();
+  const mensagemProblema = useMensagemProblema(empresaId);
   const hoje = diaLocal(new Date());
   const [periodo, setPeriodo] = useState<PeriodKey>(soProblemas ? '7d' : 'hoje');
   const [dia, setDia] = useState(hoje);
@@ -88,7 +90,7 @@ export function DeliveriesView({ onAbrirNovaRota, soProblemas = false }: { onAbr
         )}
         <ul>
           {lista.slice(0, limite).map(e => (
-            <DeliveryRow key={e.id} entrega={e} empresa={empresa} aberta={aberta === e.id} onAlternar={() => { setAviso(''); setAberta(aberta === e.id ? '' : e.id); }}
+            <DeliveryRow key={e.id} entrega={e} empresa={empresa} mensagemProblema={mensagemProblema} aberta={aberta === e.id} onAlternar={() => { setAviso(''); setAberta(aberta === e.id ? '' : e.id); }}
               motorista={e.motorista_id ? nomes[e.motorista_id] || 'Motorista' : 'Sem motorista'}
               quando={(periodo === '7d' ? formatoQuando : formatoHora).format(new Date(e.created_at))}
               detalhe={detalheEntrega(e, dados.comprovantes[e.id], dados.motivos[e.id])} onSalvarCelular={celular => salvarCelular(e, celular)}>

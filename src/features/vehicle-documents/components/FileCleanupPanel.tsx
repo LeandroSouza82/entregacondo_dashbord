@@ -25,7 +25,7 @@ export function FileCleanupPanel() {
   const falhas = resultado?.itens.filter(i => i.statusFinal === 'falhou') ?? [];
 
   return (
-    <details className="max-w-xl rounded-2xl border border-[#E5E9F0] bg-white px-5 text-[15px] text-navy-800">
+    <details className="rounded-2xl border border-[#E5E9F0] bg-white px-5 text-[15px] text-navy-800">
       <summary className="min-h-12 cursor-pointer py-3.5 font-bold">Limpeza de arquivos antigos</summary>
       <div className="flex flex-col gap-3 pb-5">
         <p className="text-[#55657C]">Fotos e documentos de veículos que já foram trocados.</p>

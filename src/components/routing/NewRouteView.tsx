@@ -20,6 +20,7 @@ import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { sendRouteToWhatsApp, copyRouteToClipboard } from '../../utils/whatsappRouteFormatter';
 
 import { limparRascunhoRota, obterRascunhoRota, salvarRascunhoRota } from '../../features/routes/services/rascunhoRota';
+import { salvarSede } from '../../features/empresa/sede';
 import { vincularNovasTentativas } from '../../features/deliveries/resolverOcorrencia';
 import { salvarChipCustomizado } from '../../features/routes/services/chipsCustomizadosStorage';
 import { formatarTelefoneDigitado } from '../../features/routes/utils/telefone';
@@ -380,11 +381,8 @@ export const NewRouteView: React.FC = () => {
     if (empresaId) {
       void hasActiveSupabaseSession().then(async has => {
         if (!has) return;
-        void supabase.from('empresas').update({ cidade: enderecoFinal.split(',').pop()?.trim() || 'Palhoça' }).eq('id', empresaId);
-        const { data, error } = await supabase.rpc('configurar_ponto_partida_empresa', {
-          p_empresa_id: empresaId, p_endereco: enderecoFinal, p_lat: coordsFinais.lat, p_lng: coordsFinais.lng,
-        });
-        if (error || (data as { sucesso?: boolean } | null)?.sucesso !== true) {
+        try { await salvarSede(empresaId, { endereco: enderecoFinal, coordenadas: coordsFinais }); }
+        catch {
           setMensagemErro('A sede ficou salva só neste navegador. Não consegui gravar na empresa; tente fixar de novo.');
           setTimeout(() => setMensagemErro(null), 5000);
         }

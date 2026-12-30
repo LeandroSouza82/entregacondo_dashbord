@@ -8,8 +8,7 @@ import { NewRouteView } from './components/routing/NewRouteView';
 import { DriversView } from './components/drivers/DriversView';
 import { DeliveriesView } from './components/deliveries/DeliveriesView';
 import { AuthGate } from './components/AuthGate';
-import { CompanySettings } from './components/CompanySettings';
-import { FileCleanupPanel } from './features/vehicle-documents/components/FileCleanupPanel';
+import { SettingsView } from './components/configuracoes/SettingsView';
 import { CustomerTrackingView } from './components/public/CustomerTrackingView';
 import { ClientsView } from './components/clientes/ClientsView';
 import { PublicReceiptView } from './components/public/PublicReceiptView';
@@ -92,7 +91,7 @@ export function App() {
       {activeTab === 'proofs' && <ReceiptsView />}
       {activeTab === 'history' && <ReportsView />}
 
-      {activeTab === 'settings' && <div className="space-y-5"><CompanySettings /><FileCleanupPanel /></div>}
+      {activeTab === 'settings' && <SettingsView />}
 
       {/* Modal de Nova Entrega */}
 

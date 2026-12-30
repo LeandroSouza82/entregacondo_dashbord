@@ -52,6 +52,8 @@ try {
    await db.query(read('supabase/tests/clientes_contatos_tests.sql'));
    await db.query(read('supabase/tests/ocorrencias_resolvidas_tests.sql'));
    await db.query(read('supabase/tests/limpar_observacao_cliente_tests.sql'));
+   await db.query(read('supabase/tests/mensagem_problema_tests.sql'));
+   console.log(name+': mensagem do WhatsApp trocada só pela gestão da empresa.');
    console.log(name+': observação do cliente apagada só pela gestão da empresa.');
    console.log(name+': problemas de entrega resolvidos uma vez só, pela gestão da empresa.');
    console.log(name+': contatos dos clientes salvos por empresa.');

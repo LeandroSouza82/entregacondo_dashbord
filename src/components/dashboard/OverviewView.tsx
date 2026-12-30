@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { periodRange, greeting } from '../../features/deliveries/deliveryList';
 import { andamentoDaEquipe, paradasDoMapa, resumoDeHoje } from '../../features/inicio/resumoInicio';
+import { useMensagemProblema } from '../../features/empresa/mensagemProblema';
 import { useInicio } from '../../features/inicio/useInicio';
 import { useCompanyIdentity } from '../../lib/companyIdentity';
 import { dataPorExtenso } from '../../lib/dataPorExtenso';
@@ -14,7 +15,8 @@ import { TodaySummary } from './inicio/TodaySummary';
 
 export function OverviewView({ onAbrir, onVerProblemas }: { onAbrir: (tela: ActiveTab) => void; onVerProblemas: () => void }) {
   const perfil = useUserProfile();
-  const empresa = useCompanyIdentity().name;
+  const { id: empresaId, name: empresa } = useCompanyIdentity();
+  const mensagemProblema = useMensagemProblema(empresaId);
   const { entregas: dados, frota, equipe: pendencias, erro, atualizar } = useInicio();
   const [motoristaId, setMotoristaId] = useState('');
   const inicioDeHoje = periodRange('hoje').start;
@@ -43,7 +45,7 @@ export function OverviewView({ onAbrir, onVerProblemas }: { onAbrir: (tela: Acti
       <TodaySummary resumo={dados ? resumoDeHoje(deHoje) : null} />
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_1.4fr]">
         <div className="flex min-w-0 flex-col gap-5">
-          {dados && <AttentionList dados={dados} problemas={problemas} equipe={pendencias} empresa={empresa} inicioDeHoje={inicioDeHoje} onMudou={atualizar}
+          {dados && <AttentionList dados={dados} problemas={problemas} equipe={pendencias} empresa={empresa} mensagemProblema={mensagemProblema} inicioDeHoje={inicioDeHoje} onMudou={atualizar}
             onVerProblemas={onVerProblemas} onAbrirNovaRota={() => onAbrir('new_route')} onAnalisar={() => onAbrir('drivers')} />}
           {equipe && <DriversOnRoad equipe={equipe} noMapa={noMapa} onMapa={setMotoristaId} onConvidar={() => onAbrir('drivers')} />}
           {(!dados || !frota) && !erro && <p role="status" className="py-4 text-[15px] text-[#55657C]">Carregando a operação...</p>}
