@@ -1,6 +1,7 @@
 import type { SolicitacaoAcessoItem } from '../../access-approvals/types/accessApproval';
 import { obterSolicitacoesAcesso } from '../../access-approvals/services/obterSolicitacoesAcesso';
-import { analisarVeiculoMotorista } from '../services/analisarVeiculoMotorista';
+import { aprovarVeiculoMotorista } from '../services/analisarVeiculoMotorista';
+import { recusarVeiculoMotorista } from '../services/recusarVeiculoMotorista';
 import { notifyVehicleReviewChanged } from '../hooks/useVehicleReviewNotifications';
 import { ModalAnalisarVeiculo } from './ModalAnalisarVeiculo';
 
@@ -16,10 +17,10 @@ export function VehicleReviewDialog({ item, onClose, onReviewed }: {
       if (!current) throw new Error('O cadastro não está mais disponível. Atualize a lista.');
       return current;
     }}
-    onConfirmar={async (current, approve, reason) => {
+    onConfirmar={async (current, recusa) => {
       const vehicle = current.veiculo_declarado;
       if (!vehicle) throw new Error('Veículo não encontrado. Atualize os dados.');
-      const response = await analisarVeiculoMotorista(vehicle.id, approve, vehicle.revisao, reason);
+      const response = recusa ? await recusarVeiculoMotorista(vehicle.id, vehicle.revisao, recusa.itens, recusa.observacao) : await aprovarVeiculoMotorista(vehicle.id, vehicle.revisao);
       // Only a server-confirmed decision dismisses the request and refreshes the badge.
       notifyVehicleReviewChanged();
       onReviewed(response.mensagem);

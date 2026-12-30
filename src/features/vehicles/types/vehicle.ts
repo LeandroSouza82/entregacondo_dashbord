@@ -18,6 +18,7 @@ export interface VeiculoDeclarado {
   status_analise: StatusAnaliseVeiculo;
   revisao: number;
   motivo_rejeicao?: string | null;
+  itens_recusados?: Record<string, string>;
   analisado_por?: string | null;
   analisado_em?: string | null;
   created_at?: string;

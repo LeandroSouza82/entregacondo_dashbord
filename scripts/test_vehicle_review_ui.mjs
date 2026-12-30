@@ -14,6 +14,7 @@ function rows(table){return {empresas:[{id:company,nome:'Empresa de teste'}],sol
 function query(table){let filters=[];const q={select(){return q;},eq(field,value){filters.push([field,value]);window.queries.push({table,field,value});return q;},in(field,values){filters.push([field,values]);return q;},order(){return q;},single:async()=>result(true),then(ok,bad){return Promise.resolve(result()).then(ok,bad);}};
 function result(single=false){if(window.fail===table)return {data:null,error:{message:'consulta indisponível'}};const data=rows(table).filter(row=>filters.every(([field,value])=>Array.isArray(value)?value.includes(row[field]):row[field]===value));return {data:JSON.parse(JSON.stringify(single?data[0]:data)),error:null};}return q;}
 export const supabase={from:query,storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"/>'}})})},rpc:async(name,args)=>{window.calls.push({name,args});
+ if(name==='recusar_veiculo_motorista'){window.recusa=args;args={...args,p_aprovar:false,p_motivo_rejeicao:[...Object.values(args.p_itens),args.p_observacao].filter(Boolean).join('. ')};name='analisar_veiculo_motorista';}
  if(name!=='analisar_veiculo_motorista')throw Error('Unexpected mutation: '+name);
  if(window.failRPC==='network')return {error:{message:'Falha de rede ao registrar decisão'}};
  if(window.failRPC==='denied')return {data:{sucesso:false,codigo:'ACESSO_NEGADO',mensagem:'Apenas gestores desta empresa podem analisar veículos.'}};
@@ -53,8 +54,8 @@ try{
  assert.match(await page.$eval('[role="alert"]',e=>e.innerText),/Falha de rede/);assert.equal(await page.evaluate(()=>document.body.textContent.includes('Decisão do veículo registrada.')),false);
  await page.evaluate(()=>window.failRPC='denied');await click('Aprovar veículo');await page.waitForFunction(()=>document.querySelector('[role="alert"]').textContent.includes('Apenas gestores'));
  await page.evaluate(()=>window.failRPC=null);const count=await page.evaluate(()=>window.calls.length);
- await click('Rejeitar veículo');assert.equal(await page.evaluate(()=>window.calls.length),count,'rejection requires reason');
- await page.type('#vehicle-rejection-reason','CRLV ilegível');await click('Rejeitar veículo');await page.waitForFunction(()=>!document.querySelector('[role="dialog"]'));
+ await click('Recusar veículo');await page.waitForSelector('[data-item-recusa]');await click('Recusar e avisar o motorista');assert.equal(await page.evaluate(()=>window.calls.length),count,'rejection requires reason');
+ await page.type('#vehicle-rejection-reason','CRLV ilegível');await click('Recusar e avisar o motorista');await page.waitForFunction(()=>!document.querySelector('[role="dialog"]'));
  assert.equal(await page.evaluate(()=>window.vehicle.motivo_rejeicao),'CRLV ilegível');assert.equal(await page.evaluate(()=>window.members[0].status),'aprovado');
  for(const table of ['veiculos_motoristas','veiculos_documentos','empresa_membros','perfis_usuarios']){
   await page.goto(base+'?fail='+table);await page.waitForFunction(()=>document.body.textContent.includes('Falha ao consultar'));

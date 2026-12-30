@@ -66,6 +66,8 @@ try {
    console.log(name+': helpers de autorização só respondem sobre o próprio usuário.');
    console.log(name+': invitation identifies only company; registration and approval remain mandatory.');
    await db.query(read('supabase/tests/vehicle_review_tests.sql'));
+   await db.query(read('supabase/tests/recusa_por_item_tests.sql'));
+   console.log(name+': recusa por item volta para análise só depois de tudo corrigido.');
    await db.query(read('supabase/tests/vehicle_link_projection_tests.sql'));
    await testVehicleFleetRepair(db,read);
    console.log(name+': vehicle edit, independent approval, stale revision, rejection, RLS and preservation passed.');

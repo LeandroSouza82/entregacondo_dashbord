@@ -6,11 +6,14 @@ import type { DocumentoParaVer } from '../types/vehicleDocument';
 interface VisualizadorDocumentoProps {
   documento: DocumentoParaVer | null;
   onFechar: () => void;
+  /** Ações sobre o arquivo aberto, mostradas logo abaixo dele. */
+  children?: React.ReactNode;
 }
 
 export const VisualizadorDocumento: React.FC<VisualizadorDocumentoProps> = ({
   documento,
   onFechar,
+  children,
 }) => {
   const [urlAssinada, setUrlAssinada] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
@@ -117,6 +120,8 @@ export const VisualizadorDocumento: React.FC<VisualizadorDocumentoProps> = ({
             </>
           )}
         </div>
+
+        {children && <div className="border-t border-slate-100 bg-white p-4 text-navy-800">{children}</div>}
 
         {/* Rodapé */}
         <div className="p-3 border-t border-slate-100 bg-white flex items-center justify-between">

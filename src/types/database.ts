@@ -342,6 +342,7 @@ export interface Database {
           capacidade_kg: number | null
           status_analise: 'pendente' | 'aprovado' | 'rejeitado'
           motivo_rejeicao: string | null
+          itens_recusados: Record<string, string>
           revisao: number
           analisado_por: string | null
           analisado_em: string | null
@@ -577,6 +578,7 @@ export interface Database {
         }
         Returns: Json
       }
+      recusar_veiculo_motorista: { Args: { p_veiculo_id: string; p_revisao_esperada: number; p_itens: Json; p_observacao?: string }; Returns: Json }
       analisar_veiculo_motorista: {
         Args: {
           p_veiculo_id: string

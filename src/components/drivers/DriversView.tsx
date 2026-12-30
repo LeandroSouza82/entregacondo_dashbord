@@ -4,6 +4,7 @@ import { ApproveDialog } from '../../features/access-approvals/components/Approv
 import { ReasonDialog } from '../../features/access-approvals/components/ReasonDialog';
 import { useAccessApprovals } from '../../features/access-approvals/hooks/useAccessApprovals';
 import { montarEquipe } from '../../features/access-approvals/services/equipe';
+import { MOTIVOS_PEDIDO, MOTIVOS_SUSPENSAO } from '../../features/vehicles/services/motivosRecusa';
 import type { SolicitacaoAcessoItem } from '../../features/access-approvals/types/accessApproval';
 import { VehicleReviewDialog } from '../../features/vehicles/components/VehicleReviewDialog';
 import { BOTAO_CLARO, BOTAO_ESCURO, CARTAO } from '../routing/nova-rota/estilos';
@@ -56,9 +57,9 @@ export function DriversView() {
       </>}
 
       {janela?.tipo === 'aprovar' && <ApproveDialog pedido={item!} motoristas={motoristas} onFechar={fechar} onConfirmar={async dados => { await aprovar(dados); fechar(); }} />}
-      {janela?.tipo === 'recusar' && <ReasonDialog titulo={`Recusar ${item!.usuario_nome}?`} confirmar="Recusar pedido" exemplo="Ex.: não trabalha com a empresa"
-        texto="Ele não entra na equipe e não vê nenhuma rota. Você pode rever o pedido depois." onFechar={fechar} onConfirmar={async motivo => { await rejeitar(item!.solicitacao_id ?? item!.id, motivo); fechar(); }} />}
-      {janela?.tipo === 'suspender' && <ReasonDialog titulo={`Suspender ${item!.usuario_nome}?`} confirmar="Suspender acesso" exemplo="Ex.: veículo em manutenção"
+      {janela?.tipo === 'recusar' && <ReasonDialog titulo={`Recusar ${item!.usuario_nome}?`} confirmar="Recusar pedido" motivos={MOTIVOS_PEDIDO} exemplo="Toque em um motivo acima ou escreva aqui"
+        texto="O motorista vê o motivo no app e pode corrigir e pedir de novo." onFechar={fechar} onConfirmar={async motivo => { await rejeitar(item!.solicitacao_id ?? item!.id, motivo); fechar(); }} />}
+      {janela?.tipo === 'suspender' && <ReasonDialog titulo={`Suspender ${item!.usuario_nome}?`} confirmar="Suspender acesso" motivos={MOTIVOS_SUSPENSAO} exemplo="Toque em um motivo acima ou escreva aqui"
         texto="Ele para de receber e de ver rotas no app na mesma hora. Você pode liberar de novo quando quiser." onFechar={fechar} onConfirmar={async motivo => { await suspender(item!.membro_id ?? item!.id, motivo); fechar(); }} />}
       {janela?.tipo === 'veiculo' && <VehicleReviewDialog item={item!} onClose={fechar} onReviewed={mensagem => { fechar(); setSucesso(mensagem); void carregarDados(); }} />}
     </div>

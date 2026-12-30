@@ -82,6 +82,19 @@ SET LOCAL ROLE authenticated;
 DO $$ BEGIN IF (SELECT count(*) FROM public.motoristas_identificacao) <> 1 THEN RAISE EXCEPTION 'gestor da empresa não leu'; END IF; END $$;
 RESET ROLE;
 
+-- Recusado: pede de novo, com os dados corrigidos e uma CNH nova.
+UPDATE public.empresa_membros SET status='rejeitado' WHERE user_id='12121212-0000-0000-0000-000000000001';
+UPDATE public.solicitacoes_acesso SET status='rejeitado' WHERE user_id='12121212-0000-0000-0000-000000000001';
+SELECT set_config('request.jwt.claim.sub','12121212-0000-0000-0000-000000000001',true);
+SET LOCAL ROLE authenticated;
+DO $$ DECLARE b uuid := '22222222-2222-2222-2222-222222222222'; BEGIN
+ IF public.solicitar_acesso_com_dados(current_setting('teste.codigo'),'Maria da Silva Souza','52998224725','48999998888')->>'codigo' <> 'SOLICITACAO_REGISTRADA' THEN RAISE EXCEPTION 'recusado não refez o pedido'; END IF;
+ IF (SELECT cnh_storage_path FROM public.motoristas_identificacao WHERE user_id=auth.uid()) IS NOT NULL THEN RAISE EXCEPTION 'CNH recusada continuou valendo'; END IF;
+ IF (public.anexar_minha_cnh(b,current_setting('teste.cnh3'))->>'sucesso')::boolean IS NOT TRUE THEN RAISE EXCEPTION 'CNH nova não entrou'; END IF;
+ PERFORM set_config('teste.cnh3',public.reservar_upload_cnh(b,'png')->>'storage_path',true);
+END $$;
+RESET ROLE;
+
 -- Aprovado: nome, CPF e CNH conferidos não mudam mais.
 UPDATE public.empresa_membros SET status='aprovado' WHERE user_id='12121212-0000-0000-0000-000000000001';
 SELECT set_config('request.jwt.claim.sub','12121212-0000-0000-0000-000000000001',true);

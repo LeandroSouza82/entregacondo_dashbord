@@ -18,6 +18,7 @@ export const supabase={from:query,auth:{getUser:async()=>({data:{user:{email:'ma
  if(name==='rejeitar_solicitacao_acesso'){nova.status=membro.status='rejeitado';membro.motivo_decisao=args.p_motivo;return {data:{sucesso:true,mensagem:'Pedido recusado.'}};}
  if(name==='suspender_acesso_membro'){window.members[0].status='suspenso';window.members[0].motivo_decisao=args.p_motivo;return {data:{sucesso:true,mensagem:'Acesso suspenso.'}};}
  if(name==='reativar_acesso_membro'){window.members[0].status='aprovado';return {data:{sucesso:true,mensagem:'Acesso liberado.'}};}
+ if(name==='recusar_veiculo_motorista'){window.recusa=args;args={...args,p_aprovar:false,p_motivo_rejeicao:[...Object.values(args.p_itens),args.p_observacao].filter(Boolean).join('. ')};name='analisar_veiculo_motorista';}
  if(name!=='analisar_veiculo_motorista')throw Error('Unexpected mutation: '+name);
  if(window.failRPC==='network')return {error:{message:'Falha de rede ao registrar decisão'}};
  if(window.failRPC==='denied')return {data:{sucesso:false,codigo:'ACESSO_NEGADO',mensagem:'Apenas gestores desta empresa podem analisar veículos.'}};
@@ -48,6 +49,9 @@ try{
   await clicar('Recusar');await espera('Recusar Maria da Silva Souza?');assert.equal(await page.evaluate(()=>document.querySelector('[role="dialog"]').contains(document.activeElement)),true);
   await page.keyboard.press('Escape');await fechou();assert.equal(await chamada('rejeitar_solicitacao_acesso'),undefined);
   await clicar('Recusar');await clicar('Recusar pedido','[role="dialog"]');await espera('Escreva o motivo.');
+  // Motivos prontos escrevem no campo; tocar de novo apaga só aquele.
+  await clicar('CNH ilegível','[role="dialog"]');await clicar('CPF diferente da CNH','[role="dialog"]');const campo=()=>page.$eval('[role="dialog"] textarea',t=>t.value);
+  assert.equal(await campo(),'CNH ilegível. CPF diferente da CNH');await caber();await foto('recusar');await clicar('CNH ilegível','[role="dialog"]');assert.equal(await campo(),'CPF diferente da CNH');await clicar('CPF diferente','[role="dialog"]');assert.equal(await campo(),'');
   await page.type('[role="dialog"] textarea','Não é da empresa');await clicar('Recusar pedido','[role="dialog"]');await fechou();await espera('Pedido recusado.');await espera('Aguardando você (0)');await espera('Pedidos recusados (1)');await page.waitForFunction(()=>!document.querySelector('[aria-label*="veículos para analisar"]'),{timeout:6000});
   assert.deepEqual(await chamada('rejeitar_solicitacao_acesso'),{p_solicitacao_id:'request-new',p_motivo:'Não é da empresa'});
   await page.click('details summary');await espera('Motivo: Não é da empresa','details');await clicar('Rever pedido');await espera('Aprovar Maria da Silva Souza');
@@ -69,6 +73,14 @@ try{
   await clicar('Suspender acesso','[data-fleet-driver="fleet-a"]');await page.type('[role="dialog"] textarea','Moto na oficina');await clicar('Suspender acesso','[role="dialog"]');await fechou();await espera('Acesso suspenso.');await espera('Motivo: Moto na oficina','[data-fleet-driver="fleet-a"]');
   assert.deepEqual(await chamada('suspender_acesso_membro'),{p_membro_id:'member-a',p_motivo:'Moto na oficina'});assert.ok((await pilulas()).includes('Condutor Crosser: Suspenso'));
   await clicar('Liberar acesso de novo');await espera('Acesso liberado.');assert.ok((await pilulas()).includes('Condutor Crosser: Sem rota'));
+  // Recusa por item: o motivo pode ser tocado embaixo da própria foto; só vai o que foi marcado.
+  await clicar('Ver veículo e documentos');await espera('Analisar veículo','[role="dialog"]');await clicar('Visualizar','[role="dialog"]');await espera('Algo errado?');await foto('foto-aberta');
+  await clicar('Escura ou borrada','[aria-label="Foto da frente"]');await page.keyboard.press('Escape');await espera('O que precisa corrigir?');
+  assert.equal(await page.$$eval('[data-item-recusa] [aria-pressed="true"]',b=>b.map(e=>e.closest('[data-item-recusa]').dataset.itemRecusa+':'+e.textContent).join()),'frente:Escura ou borrada');
+  await clicar('Vencido','[data-item-recusa="crlv"]');await clicar('Placa errada','[data-item-recusa="dados"]');await clicar('Placa errada','[data-item-recusa="dados"]');await caber();
+  await page.$eval('[data-item-recusa="frente"]',e=>e.scrollIntoView());await foto('recusa-por-item');await clicar('Recusar e avisar o motorista');await fechou();
+  assert.deepEqual(await page.evaluate(()=>window.recusa),{p_veiculo_id:'vehicle-a',p_revisao_esperada:3,p_itens:{frente:'Escura ou borrada',crlv:'Vencido'}});
+  await page.evaluate(()=>{window.vehicle.status_analise='pendente';window.vehicle.analisado_em='2026-12-30T12:00:00Z';window.fleet[0].veiculo_placa='SEM-PLACA';window.emitVehicleChange();});await espera('Condutor Crosser corrigiu o veículo e enviou de novo');
   assert.deepEqual(errors,[]);await page.close();
   console.log(`PASS (${tela.nome}): pedidos, recusa, revisão, aprovação com e sem veículo, equipe, suspender e liberar`);
  }
