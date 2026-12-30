@@ -1,3 +1,4 @@
+import { melhorOrdem } from './melhorOrdem';
 import { coordenadasValidas, resultadoEnderecoCompativel } from './addressCoordinates';
 import type { PontoParada, PontoCoordenada } from '../../../types/logistics';
 
@@ -216,7 +217,7 @@ function calcularDistanciaTotal(
 
 /**
  * Calcula métricas completas de trajeto (ordem de cadastro vs rota inteligente).
- * Utiliza heurística de vizinho mais próximo (Nearest Neighbor) e refinamento 2-opt.
+ * A escolha da ordem fica em melhorOrdem.ts.
  */
 export function otimizarSequenciaERota(
   pontoPartida: PontoPartidaItem,
@@ -247,53 +248,10 @@ export function otimizarSequenciaERota(
   const tempoDeslocamentoOriginal = Math.round((distOriginal / 26) * 60);
   const tempoOriginal = tempoDeslocamentoOriginal + tempoAtendimentoTotal;
 
-  // 2. Otimização Nearest Neighbor partindo de pontoPartida
-  const unvisited = [...paradas];
-  const otimizadas: PontoParada[] = [];
-  let currentCoord = pontoPartida.coordenadas;
-
-  while (unvisited.length > 0) {
-    let nearestIdx = 0;
-    let minDistance = Infinity;
-
-    for (let i = 0; i < unvisited.length; i++) {
-      const d = distancia(currentCoord, unvisited[i].coordenadas);
-      if (d < minDistance) {
-        minDistance = d;
-        nearestIdx = i;
-      }
-    }
-
-    const [proxima] = unvisited.splice(nearestIdx, 1);
-    otimizadas.push(proxima);
-    currentCoord = proxima.coordenadas;
-  }
-
-  // 3. Refinamento 2-opt para desenlaçar cruzamentos de rotas (se houver 4+ paradas)
-  if (otimizadas.length >= 4) {
-    let improved = true;
-    let iterations = 0;
-    while (improved && iterations < 20) {
-      improved = false;
-      iterations++;
-      for (let i = 0; i < otimizadas.length - 1; i++) {
-        for (let k = i + 1; k < otimizadas.length; k++) {
-          const prevDist = calcularDistanciaTotal(pontoPartida.coordenadas, otimizadas, distancia);
-          // Inverte sub-rota entre i e k
-          const candidate = [
-            ...otimizadas.slice(0, i),
-            ...otimizadas.slice(i, k + 1).reverse(),
-            ...otimizadas.slice(k + 1),
-          ];
-          const candidateDist = calcularDistanciaTotal(pontoPartida.coordenadas, candidate, distancia);
-          if (candidateDist < prevDist - 0.05) {
-            otimizadas.splice(0, otimizadas.length, ...candidate);
-            improved = true;
-          }
-        }
-      }
-    }
-  }
+  // 2. Melhor ordem partindo de pontoPartida
+  const pontos = [pontoPartida.coordenadas, ...paradas.map(p => p.coordenadas)];
+  const custos = pontos.map(a => pontos.map(b => distancia(a, b)));
+  const otimizadas = melhorOrdem(custos).map(i => paradas[i - 1]);
 
   // Atualiza sequência 1..N
   const paradasOtimizadasComSequencia = otimizadas.map((p, idx) => ({

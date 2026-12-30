@@ -281,14 +281,18 @@ export const NewRouteView: React.FC = () => {
   const verifiedSchedule=scheduled?.key===scheduleKey ? scheduled : null;
   const schedulePlan=verifiedSchedule?.plan;
 
+  // O mapa das ruas confirmou que a ordem digitada é mais curta que a sugerida (guarda o conjunto de paradas).
+  const [digitadaVence, setDigitadaVence] = useState('');
+  const usarDigitada = matrixKey !== '[]' && digitadaVence === matrixKey;
+
   // Lista de paradas a renderizar no mapa: ordenada pela melhor sequência se otimização estiver ativa
   const paradasParaOMapa = useMemo(() => {
     if (constrained) return schedulePlan ? schedulePlan.order.map(i=>({...entregasDaRota[i-1],sequencia:0})).map((p,i)=>({...p,sequencia:i+1})) : entregasDaRota;
-    if (otimizarAutomatico && heuristicMetrics.paradasOtimizadas.length > 0) {
+    if (otimizarAutomatico && !usarDigitada && heuristicMetrics.paradasOtimizadas.length > 0) {
       return heuristicMetrics.paradasOtimizadas;
     }
     return entregasDaRota;
-  }, [otimizarAutomatico, heuristicMetrics.paradasOtimizadas, entregasDaRota, constrained, schedulePlan]);
+  }, [otimizarAutomatico, heuristicMetrics.paradasOtimizadas, entregasDaRota, constrained, schedulePlan, usarDigitada]);
 
   const roadKey = JSON.stringify([
     [[pontoPartida.coordenadas.lng, pontoPartida.coordenadas.lat], ...entregasDaRota.map(p => [p.coordenadas.lng, p.coordenadas.lat])],
@@ -303,11 +307,15 @@ export const NewRouteView: React.FC = () => {
     // Espera o gestor parar de mexer nas paradas antes de gastar cota.
     const timer = setTimeout(() => {
       Promise.all([fetchRoadPlan(original, token, controller.signal), fetchRoadPlan(selected, token, controller.signal)])
-        .then(([a,b]) => { if (!controller.signal.aborted) setRoadTotals({key: roadKey, original:a, selected:b}); })
+        .then(([a,b]) => {
+          if (controller.signal.aborted) return;
+          setRoadTotals({key: roadKey, original:a, selected:b});
+          if (!constrained && b.kilometers > a.kilometers + 0.05) setDigitadaVence(matrixKey);
+        })
         .catch(() => { if (!controller.signal.aborted) setRoadTotals(null); });
     }, 1200);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [roadKey]);
+  }, [roadKey, matrixKey, constrained]);
   const verifiedTotals = roadTotals?.key === roadKey ? roadTotals : null;
   const originalKm = verifiedTotals?.original.kilometers || 0;
   const selectedKm = verifiedTotals?.selected.kilometers || 0;
