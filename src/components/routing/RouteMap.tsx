@@ -27,6 +27,8 @@ interface RouteMapProps {
   routeOrigins?: Record<string, { latitude?: number; longitude?: number; origem_atual?: { lat?: number; lng?: number }; retornar_ao_inicio?: boolean }>;
   veiculosAtivos?: MotoristaVeiculoMapa[];
   onVeiculoClick?: (veiculo: MotoristaVeiculoMapa) => void;
+  /** Classes de altura do mapa fora da tela cheia. */
+  alturaMapa?: string;
   /** URL do estilo Mapbox (controlado pelo componente pai). */
   estiloMapa?: string;
 }
@@ -47,6 +49,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   veiculosAtivos = [],
   onVeiculoClick,
   estiloMapa = DEFAULT_MAP_STYLE,
+  alturaMapa = 'h-[280px] md:h-[300px]',
 }) => {
   const mapRef = useRef<MapRef | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -348,7 +351,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
         {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
       </button>
 
-      <div className={`w-full ${isFullscreen ? 'flex-1 min-h-0' : 'h-[280px] md:h-[300px]'}`}>
+      <div className={`w-full ${isFullscreen ? 'flex-1 min-h-0' : alturaMapa}`}>
         <Map
           ref={mapRef}
           initialViewState={initialViewState}
