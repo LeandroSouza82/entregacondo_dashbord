@@ -547,6 +547,7 @@ export interface Database {
       tentar_entrega_novamente: { Args: { p_entrega_id: string; p_motorista_id: string }; Returns: Json }
       vincular_nova_tentativa: { Args: { p_entrega_id: string; p_nova_entrega_id: string }; Returns: Json }
       cancelar_entrega_com_problema: { Args: { p_entrega_id: string }; Returns: Json }
+      limpar_observacao_cliente: { Args: { p_id: string }; Returns: Json }
       remover_contato_cliente: { Args: { p_id: string }; Returns: Json }
       excluir_cliente_endereco: { Args: { p_id: string }; Returns: Json }
       obter_comprovante_publico: { Args: { p_entrega_id: string }; Returns: Json }

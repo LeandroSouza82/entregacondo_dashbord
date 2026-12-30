@@ -11,7 +11,7 @@ import { DeliveriesView } from './components/deliveries/DeliveriesView';
 import { AuthGate } from './components/AuthGate';
 import { CompanySettings } from './components/CompanySettings';
 import { CustomerTrackingView } from './components/public/CustomerTrackingView';
-import { CompanyRecords } from './components/CompanyRecords';
+import { ClientsView } from './components/clientes/ClientsView';
 import { PublicReceiptView } from './components/public/PublicReceiptView';
 import { DriverInviteView } from './components/public/DriverInviteView';
 
@@ -91,7 +91,7 @@ export function App() {
 
       {activeTab === 'drivers' && <DriversView />}
 
-      {activeTab === 'condos' && <CompanyRecords table="clientes_enderecos" title="Clientes e endereços" />}
+      {activeTab === 'condos' && <ClientsView />}
 
       {activeTab === 'proofs' && <ReceiptsView />}
       {activeTab === 'history' && <AttendanceHistoryView />}
