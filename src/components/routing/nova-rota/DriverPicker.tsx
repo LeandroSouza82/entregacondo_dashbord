@@ -1,4 +1,6 @@
 import { ObterIconeVeiculo } from '../../../assets/icons/vehicles/VehicleIcons';
+import { semSinalHa } from '../../../features/inicio/resumoInicio';
+import type { SinalDoMotorista } from '../../../features/routes/services/useSinalDosMotoristas';
 import { CARTAO } from './estilos';
 import { StepTitle } from './StepTitle';
 
@@ -10,13 +12,16 @@ export interface MotoristaOpcao {
   status: string;
 }
 
-const situacao = (status: string) => {
-  const texto = status.replaceAll('_', ' ').toLocaleLowerCase('pt-BR').replace('disponivel', 'disponível');
-  return texto.charAt(0).toLocaleUpperCase('pt-BR') + texto.slice(1);
+/** Diz se já tem rota e quando o app deu sinal. Nenhum dos dois impede o envio. */
+const situacao = (status: string) => /em.rota/i.test(status) ? 'Com rota' : 'Sem rota';
+const ultimoSinal = (posicaoEm: string | null | undefined) => {
+  const ha = semSinalHa(posicaoEm);
+  return ha === '' ? 'Online agora' : ha ? `Última posição há ${ha}` : 'Ainda não enviou a posição';
 };
 
-export function DriverPicker({ motoristas, selecionado, onSelecionar }: {
+export function DriverPicker({ motoristas, sinais, selecionado, onSelecionar }: {
   motoristas: MotoristaOpcao[];
+  sinais: Record<string, SinalDoMotorista>;
   selecionado: string;
   onSelecionar: (id: string) => void;
 }) {
@@ -33,12 +38,19 @@ export function DriverPicker({ motoristas, selecionado, onSelecionar }: {
               <span className="block truncate text-sm font-bold text-navy-800">{m.nome}</span>
               <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-[#55657C]">
                 <ObterIconeVeiculo tipo={m.veiculoTipo || m.veiculo} size={15} />
-                <span className="truncate">{situacao(m.status)}</span>
+                <span className="truncate">{situacao(sinais[m.id]?.status || m.status)}</span>
               </span>
+              {sinais[m.id] && (
+                <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-[#55657C]">
+                  <span aria-hidden="true" className={`mx-[3.5px] h-2 w-2 shrink-0 rounded-full ${semSinalHa(sinais[m.id].localizacaoEm) === '' ? 'bg-[#22C55E]' : 'bg-slate-400'}`} />
+                  <span className="truncate">{ultimoSinal(sinais[m.id].localizacaoEm)}</span>
+                </span>
+              )}
             </button>
           );
         })}
       </div>
+      {motoristas.length > 0 && <p className="text-[13.5px] text-[#55657C]">Pode enviar mesmo com o app do motorista fechado. A rota fica esperando por ele.</p>}
     </section>
   );
 }

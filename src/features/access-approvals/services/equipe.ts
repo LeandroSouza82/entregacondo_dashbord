@@ -8,7 +8,7 @@ export interface MembroDaEquipe {
 }
 
 const STATUS: Record<string, [string, TomEquipe]> = {
-  disponivel: ['Disponível', 'livre'], em_rota: ['Em rota', 'rota'], pausado: ['Em pausa', 'parado'], offline: ['Offline', 'parado'],
+  disponivel: ['Sem rota', 'livre'], em_rota: ['Com rota', 'rota'], pausado: ['Em pausa', 'parado'], offline: ['Offline', 'parado'],
 };
 
 function situacao(motorista?: MotoristaFrotaItem, item?: SolicitacaoAcessoItem): [string, TomEquipe, string] {

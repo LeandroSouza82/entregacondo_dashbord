@@ -39,6 +39,7 @@ import { StopList } from './nova-rota/StopList';
 import type { PontoParada, PontoCoordenada } from '../../types/logistics';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 import { nomeCurto } from '../../lib/nomeCurto';
+import { useSinalDosMotoristas } from '../../features/routes/services/useSinalDosMotoristas';
 import {
   obterPontoPartidaPadrao,
   salvarPontoPartidaPadrao,
@@ -400,6 +401,7 @@ export const NewRouteView: React.FC = () => {
   }, [pontoPartida, pontoPartidaTexto, empresaId]);
 
   const [MOTORISTAS, setMotoristas] = useState<MotoristaItem[]>([]);
+  const sinais = useSinalDosMotoristas(empresaId);
   const [despachando, setDespachando] = useState(false);
   const despachoKey = useRef(crypto.randomUUID());
   useEffect(() => {
@@ -897,7 +899,7 @@ export const NewRouteView: React.FC = () => {
 
       <div className="flex flex-col items-start gap-5 lg:flex-row lg:gap-6">
         <div className="w-full min-w-0 space-y-5 lg:flex-1">
-          <DriverPicker motoristas={MOTORISTAS} selecionado={motoristaAtivo} onSelecionar={setMotoristaAtivo} />
+          <DriverPicker motoristas={MOTORISTAS} sinais={sinais} selecionado={motoristaAtivo} onSelecionar={setMotoristaAtivo} />
 
           <section className={`${CARTAO} space-y-4 p-5`}>
             <div className="flex flex-wrap items-center gap-3">

@@ -42,7 +42,7 @@ try{
   await abrir();await caber();await foto('inicio');
   await espera('Novo motorista quer entrar na equipe');await espera('Yamaha Crosser · NEW1A23. Faltam os documentos.');
   const pilulas=()=>page.$$eval('[data-fleet-driver]',ls=>ls.map(l=>l.querySelector('strong').textContent+': '+l.querySelector('.rounded-full.px-3').textContent));
-  assert.deepEqual(await pilulas(),['Condutor Crosser: Disponível','Outro motorista: Sem veículo']);
+  assert.deepEqual(await pilulas(),['Condutor Crosser: Sem rota','Outro motorista: Sem veículo']);
 
   // Recusar exige motivo; Esc desiste; o pedido recusado pode ser revisto.
   await clicar('Recusar');await espera('Recusar Novo motorista?');assert.equal(await page.evaluate(()=>document.querySelector('[role="dialog"]').contains(document.activeElement)),true);
@@ -64,7 +64,7 @@ try{
   await page.click('[aria-label="Ver detalhes de Condutor Crosser"]');await espera('(48) 98888-7777','[data-fleet-driver="fleet-a"]');assert.equal(await page.$eval('[data-fleet-driver="fleet-a"] a',l=>l.href),'https://wa.me/5548988887777');await caber();await foto('detalhes');
   await clicar('Suspender acesso','[data-fleet-driver="fleet-a"]');await page.type('[role="dialog"] textarea','Moto na oficina');await clicar('Suspender acesso','[role="dialog"]');await fechou();await espera('Acesso suspenso.');await espera('Motivo: Moto na oficina','[data-fleet-driver="fleet-a"]');
   assert.deepEqual(await chamada('suspender_acesso_membro'),{p_membro_id:'member-a',p_motivo:'Moto na oficina'});assert.ok((await pilulas()).includes('Condutor Crosser: Suspenso'));
-  await clicar('Liberar acesso de novo');await espera('Acesso liberado.');assert.ok((await pilulas()).includes('Condutor Crosser: Disponível'));
+  await clicar('Liberar acesso de novo');await espera('Acesso liberado.');assert.ok((await pilulas()).includes('Condutor Crosser: Sem rota'));
   assert.deepEqual(errors,[]);await page.close();
   console.log(`PASS (${tela.nome}): pedidos, recusa, revisão, aprovação com e sem veículo, equipe, suspender e liberar`);
  }

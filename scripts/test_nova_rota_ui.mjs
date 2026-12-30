@@ -25,7 +25,7 @@ const fakeSupabase=`
 export const isSupabaseConfigured=true;
 const empresa='11111111-1111-1111-1111-111111111111';
 const q=table=>{const o={};for(const m of ['select','eq','neq','order','in','is','gte','lte','limit','or','ilike','not'])o[m]=()=>o;
- const linha=table==='motoristas'?[{id:'c1000000-0000-0000-0000-000000000001',nome:'Marcos Teste',veiculo_modelo:'Fiorino',veiculo_tipo:'utilitario',status:'disponivel',empresa_id:empresa}]:[];
+ const linha=table==='motoristas'?[{id:'c1000000-0000-0000-0000-000000000001',nome:'Marcos Teste',veiculo_modelo:'Fiorino',veiculo_tipo:'utilitario',status:'disponivel',localizacao_atualizada_em:new Date(Date.now()-50*60000-5000).toISOString(),empresa_id:empresa}]:[];
  o.maybeSingle=o.single=()=>Promise.resolve({data:table==='empresas'?{id:empresa,nome:'Empresa Teste'}:null,error:null});
  o.then=(ok,bad)=>Promise.resolve({data:linha,error:null}).then(ok,bad);return o;};
 const canal={on(){return canal;},subscribe(){return canal;},unsubscribe(){}};
@@ -58,6 +58,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/__nova_rota`);
   await page.waitForFunction(()=>document.body.textContent.includes('Marcos Teste')&&document.querySelectorAll('[data-parada]').length===3);
   await page.waitForFunction(()=>document.body.textContent.includes('7,6 km'),{timeout:8000});
+  await page.waitForFunction(()=>document.body.textContent.includes('Última posição há 50 min'));assert.equal(await page.evaluate(()=>/Sem rota/.test(document.body.textContent)&&/mesmo com o app do motorista fechado/.test(document.body.textContent)),true);
   await foto('inicio',!celular);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'cabe na largura da tela');
 
