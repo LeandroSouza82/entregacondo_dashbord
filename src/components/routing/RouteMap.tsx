@@ -221,7 +221,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
         [minLng, minLat],
         [maxLng, maxLat],
       ],
-      { padding: 40, duration: 800, maxZoom: 15 }
+      { padding: { top: 64, bottom: 44, left: 76, right: 76 }, duration: 800, maxZoom: 15 }
     );
   }, [boundsKey]);
 
