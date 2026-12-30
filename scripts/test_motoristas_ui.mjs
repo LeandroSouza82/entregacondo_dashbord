@@ -80,7 +80,7 @@ try{
   await clicar('Vencido','[data-item-recusa="crlv"]');await clicar('Placa errada','[data-item-recusa="dados"]');await clicar('Placa errada','[data-item-recusa="dados"]');await caber();
   await page.$eval('[data-item-recusa="frente"]',e=>e.scrollIntoView());await foto('recusa-por-item');await clicar('Recusar e avisar o motorista');await fechou();
   assert.deepEqual(await page.evaluate(()=>window.recusa),{p_veiculo_id:'vehicle-a',p_revisao_esperada:3,p_itens:{frente:'Escura ou borrada',crlv:'Vencido'}});
-  await page.evaluate(()=>{window.vehicle.status_analise='pendente';window.vehicle.analisado_em='2026-12-30T12:00:00Z';window.fleet[0].veiculo_placa='SEM-PLACA';window.emitVehicleChange();});await espera('Condutor Crosser corrigiu o veículo e enviou de novo');
+  await page.evaluate(()=>{window.vehicle.status_analise='pendente';window.vehicle.analisado_em='2026-12-30T12:00:00Z';window.fleet[0].veiculo_placa='abc-1d23';window.emitVehicleChange();});await espera('Condutor Crosser corrigiu o veículo e enviou de novo');
   assert.deepEqual(errors,[]);await page.close();
   console.log(`PASS (${tela.nome}): pedidos, recusa, revisão, aprovação com e sem veículo, equipe, suspender e liberar`);
  }

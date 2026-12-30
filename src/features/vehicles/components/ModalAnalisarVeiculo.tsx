@@ -8,6 +8,7 @@ import type { DocumentoVeiculoItem } from '../../vehicle-documents/types/vehicle
 import { MotivoChips } from '../../../components/common/MotivoChips';
 import { ErroAnaliseVeiculo } from '../services/analisarVeiculoMotorista';
 import { alternarMotivo, itemDoDocumento, type ItensRecusados } from '../services/motivosRecusa';
+import { trocandoVeiculo } from '../../access-approvals/services/approvalFilters';
 import { VehicleRefusalForm } from './VehicleRefusalForm';
 
 interface Props {
@@ -73,7 +74,7 @@ export function ModalAnalisarVeiculo({ solicitacao, onConfirmar, onAtualizar, on
         </div>
         <button type="button" aria-label="Fechar análise do veículo" disabled={ocupado} onClick={onFechar} className="rounded-lg p-2 hover:bg-slate-100"><X size={20}/></button>
       </header>
-      {item.motorista_veiculo && item.motorista_placa !== 'SEM-PLACA' && item.veiculo_declarado?.status_analise === 'pendente' && <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
+      {trocandoVeiculo(item) && item.veiculo_declarado?.status_analise === 'pendente' && <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
         <p className="font-bold text-amber-900">Solicitação de alteração de veículo</p>
         <p className="mt-1 text-slate-700">Atual na frota: {item.motorista_veiculo} · {item.motorista_placa}</p>
         <p className="mt-1 text-slate-700">O veículo solicitado abaixo só substituirá o atual após sua aprovação.</p>

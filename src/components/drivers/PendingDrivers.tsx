@@ -1,5 +1,5 @@
 import { AlertTriangle } from 'lucide-react';
-import { aguardandoAnalise, faltaCnh } from '../../features/access-approvals/services/approvalFilters';
+import { aguardandoAnalise, faltaCnh, trocandoVeiculo } from '../../features/access-approvals/services/approvalFilters';
 import type { SolicitacaoAcessoItem } from '../../features/access-approvals/types/accessApproval';
 import { BOTAO_ATENCAO, BOTAO_CLARO } from '../routing/nova-rota/estilos';
 
@@ -15,7 +15,7 @@ export function PendingDrivers({ itens, carregando, onAprovar, onRecusar, onAnal
       {fila.map(item => {
         const v = item.veiculo_declarado, entrando = item.status === 'pendente', docs = item.documentos?.length ?? 0;
         const veiculo = v && `${v.marca} ${v.modelo} · ${v.placa}`;
-        const trocando = !!item.motorista_veiculo && item.motorista_placa !== 'SEM-PLACA'; // SEM-PLACA: aprovado sem moto cadastrada
+        const trocando = trocandoVeiculo(item);
         return (
           <article key={item.id} {...(entrando ? { 'data-pedido': item.id } : { 'data-vehicle-change': item.id })} className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-[#F1DFC0] py-4">
             <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-0.5">
