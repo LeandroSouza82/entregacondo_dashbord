@@ -1,8 +1,8 @@
 import React, { useRef, useMemo, useEffect, useState, useCallback } from 'react';
 import Map, { Marker, Source, Layer, Popup, NavigationControl, type MapRef } from 'react-map-gl/mapbox';
 import type { PontoParada, PontoCoordenada } from '../../types/logistics';
-import type { Feature, MultiLineString } from 'geojson';
-import { fetchRoadGeometry, type RoadCoordinate } from '../../features/routes/services/roadGeometry';
+import type { RoadCoordinate } from '../../features/routes/services/roadGeometry';
+import { useRoadLines } from '../../features/routes/services/useRoadLines';
 import { MapPin, Maximize2, Minimize2 } from 'lucide-react';
 import { VehicleMapMarker } from './VehicleMapMarker';
 import { nomeCurto } from '../../lib/nomeCurto';
@@ -125,8 +125,6 @@ export const RouteMap: React.FC<RouteMapProps> = ({
     };
   }, [pontoPartida.coordenadas.lng, pontoPartida.coordenadas.lat]);
 
-  const [routeGeoJson, setRouteGeoJson] = useState<Feature<MultiLineString> | null>(null);
-  const [roadError, setRoadError] = useState<string | null>(null);
   const plannedOrigins = Object.entries(routeOrigins || {}).flatMap(([id, origin]) => {
     const latitude = origin.origem_atual?.lat ?? origin.latitude;
     const longitude = origin.origem_atual?.lng ?? origin.longitude;
@@ -149,19 +147,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
     ? [[[pontoPartida.coordenadas.lng, pontoPartida.coordenadas.lat], ...paradas.map(p => [p.coordenadas.lng, p.coordenadas.lat]), ...(pontoPreview ? [[pontoPreview.coordenadas.lng, pontoPreview.coordenadas.lat]] : [])]]
     : Object.values(groups));
 
-  useEffect(() => {
-    const controller = new AbortController();
-
-    if (!MAPBOX_TOKEN) return () => controller.abort();
-    const groups = JSON.parse(geometryKey) as RoadCoordinate[][];
-    // Espera o mapa parar de mudar antes de pedir o trajeto (economiza cota).
-    const timer = setTimeout(() => {
-      Promise.all(groups.map(points => fetchRoadGeometry(points, MAPBOX_TOKEN, controller.signal)))
-        .then(results => { if (!controller.signal.aborted) { setRoadError(null); setRouteGeoJson({type: 'Feature', properties: {}, geometry: {type: 'MultiLineString', coordinates: results.flat()}}); } })
-        .catch(() => { if (!controller.signal.aborted) { setRouteGeoJson(null); setRoadError('Trajeto indisponível. Os pontos continuam no mapa; tente atualizar.'); } });
-    }, 800);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [geometryKey]);
+  const { linhas: routeGeoJson, erro: roadError, tentarAgora } = useRoadLines(geometryKey, !!MAPBOX_TOKEN);
 
   // Layer styling memoizado com contorno de alto contraste
   const routeCasingStyle = useMemo(() => ({
@@ -342,7 +328,12 @@ export const RouteMap: React.FC<RouteMapProps> = ({
         isFullscreen ? 'h-screen flex flex-col rounded-none' : 'rounded-2xl border-[3px] border-terracotta-600 shadow-card'
       }`}
     >
-      {roadError && <div role="status" className="p-2 text-sm text-amber-900 bg-amber-50">{roadError}</div>}
+      {roadError && (
+        <div role="status" className="flex flex-wrap items-center gap-x-3 bg-amber-50 px-4 py-1.5 text-sm text-amber-900">
+          {roadError}
+          <button type="button" onClick={tentarAgora} className="min-h-11 font-bold underline underline-offset-4">Tentar agora</button>
+        </div>
+      )}
 
       {/* Botão de Tela Cheia */}
       <button

@@ -6,7 +6,7 @@ const BOTOES_ATE = 6;
 
 /** Escolhe de quem são as paradas e o veículo que aparecem no mapa. */
 export function MapDriverFilter({ motoristas, selecionado, onSelecionar }: { motoristas: MotoristaDoInicio[]; selecionado: string; onSelecionar: (id: string) => void }) {
-  if (motoristas.length < 2) return null;
+  if (!motoristas.length) return null;
   if (motoristas.length > BOTOES_ATE) return (
     <select aria-label="Motorista no mapa" value={selecionado} onChange={e => onSelecionar(e.target.value)} className={CAMPO}>
       <option value="">Todos os motoristas</option>

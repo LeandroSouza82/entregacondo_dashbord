@@ -87,7 +87,7 @@ try {
   assert.deepEqual(await page.$$eval('[data-veiculo]',vs=>vs.map(v=>[v.textContent.trim(),v.innerHTML.includes('grayscale')])),[['AnaABC1D23',false],['Leandrovisto há 12 min',true]]);
   await espera('Sem sinal há 12 min','[data-motorista="m2"]');assert.equal(await page.$eval('[data-motorista="m1"]',a=>a.textContent.includes('Sem sinal')),false);await espera('Veículo cinza: o app parou de enviar');
   // Mapa: escolher um motorista filtra e volta.
-  assert.deepEqual(await mapa(),['1,4,6,3,5,2','m1,m2']);
+  assert.deepEqual(await mapa(),['1,4,6,5,2','m1,m2'],'entregue sai do mapa de todos');
   await clicar('Ver só esta rota','[data-motorista="m2"]');assert.deepEqual(await mapa(),['4,5','m2']);await clicar('Ver todas as rotas');assert.equal((await mapa())[1],'m1,m2');
   const filtro='[aria-label="Motorista no mapa"]';
   assert.deepEqual(await page.$$eval(filtro+' button',bs=>bs.map(b=>b.textContent)),['Todos','Ana Lima','Leandro Souza','Marcos Reis','Paula Dias']);

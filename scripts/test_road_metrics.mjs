@@ -26,6 +26,16 @@ test('same route is answered from cache without spending quota again', async () 
     assert.equal(calls,1);
   } finally { setRoadTransport(null); }
 });
+test('a passing failure is asked again instead of staying in the cache', async () => {
+  let calls = 0;
+  setRoadTransport(async (body) => ++calls === 1 ? {disponivel:false, motivo:'servico'} : ok(body.pontos));
+  try {
+    const p = [[-48.5,-27.5],[-48.6,-27.6]];
+    await assert.rejects(fetchRoadPlan(p));
+    assert.equal((await fetchRoadPlan(p)).kilometers,12.5);
+    assert.equal(calls,2);
+  } finally { setRoadTransport(null); }
+});
 test('missing duration never becomes a fabricated estimate', async () => {
   setRoadTransport(async (body) => ({...ok(body.pontos), duracao_s: undefined}));
   try { await assert.rejects(fetchRoadPlan([[-48,-27],[-48.1,-27.1]]),/estimativa/); }
