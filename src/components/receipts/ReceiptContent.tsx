@@ -46,8 +46,11 @@ export function ReceiptContent({ dados, distancia }: { dados: DadosDoComprovante
     <div className="flex flex-col gap-6 text-navy-800">
       <header className="overflow-hidden rounded-2xl border border-[#D3DBE6]">
         <p className="break-words bg-[#F1F5F9] px-5 py-3.5 text-center text-[15px] font-semibold">{dados.empresa_nome}</p>
-        <div className="relative bg-navy-800 px-5 pb-6 pt-16 text-center text-white sm:px-20 sm:pt-6">
-          <img src="/favicon.svg" alt="EntregaCondo" className="absolute left-4 top-4 h-10 w-10 sm:h-12 sm:w-12" />
+        <div className="relative bg-navy-800 px-5 pb-6 pt-[88px] text-center text-white sm:px-28 sm:pt-6">
+          <div className="absolute left-4 top-4 flex flex-col items-center gap-1">
+            <img src="/favicon.svg" alt="" className="h-9 w-9 sm:h-11 sm:w-11" />
+            <span className="text-xs font-extrabold tracking-tight">Entrega<span className="text-terracotta-400">Condo</span></span>
+          </div>
           <p className="text-[11px] font-bold uppercase tracking-widest text-terracotta-400">{falhou ? 'Registro de tentativa' : 'Comprovante do atendimento'}</p>
           <h2 className="mt-1.5 break-words text-[22px] font-extrabold tracking-tight">{dados.destinatario_nome}</h2>
           {dados.endereco && <p className="mt-1.5 flex items-start justify-center gap-1.5 text-sm text-slate-300"><MapPin aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-terracotta-400" /><span>{dados.endereco}</span></p>}
