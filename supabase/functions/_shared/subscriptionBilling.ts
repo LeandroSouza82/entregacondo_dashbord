@@ -93,7 +93,14 @@ async function syncSubscription(deps: Dependencies, id: string, expectedCheckout
     p_status: subscription.status, p_atualizado_em: subscription.last_modified,
     p_inicio_cobranca: subscription.auto_recurring?.start_date || null,
     p_proxima_cobranca: subscription.next_payment_date || null})) throw new Error('Subscription not recorded');
-  return { estado: subscription.status as string, merchant: String(merchant.id) };
+  return { estado: subscription.status as string, merchant: String(merchant.id), inicio: subscription.auto_recurring?.start_date as string | undefined };
+}
+
+/** An abandoned contract whose first charge date is already past cannot be reused: it is cancelled so a new one gets the right date. */
+async function discardStaleContract(deps: Dependencies, context: PaymentContext) {
+  await mp(deps, '/preapproval/' + context.preapproval_id, { method: 'PUT', body: JSON.stringify({ status: 'cancelled' }) });
+  const { estado } = await syncSubscription(deps, context.preapproval_id, context.checkout_id);
+  if (estado !== 'cancelled') throw new Error('Stale contract still open');
 }
 
 /** Single gate for every charge: only a payment of this plan, received by this account, is recorded. */
@@ -111,8 +118,8 @@ async function recordCharge(deps: Dependencies, context: PaymentContext, payment
 
 /** Asks Mercado Pago for the state of the subscription and its latest charges, so a lost notification never blocks who paid. */
 async function reconcileSubscription(deps: Dependencies, context: PaymentContext) {
-  const { estado, merchant } = await syncSubscription(deps, context.preapproval_id, context.checkout_id);
-  if (estado === 'pending') return { estado, pagamento: null };
+  const { estado, merchant, inicio } = await syncSubscription(deps, context.preapproval_id, context.checkout_id);
+  if (estado === 'pending') return { estado, pagamento: null, inicio };
   const found = await mp(deps, `/authorized_payments/search?preapproval_id=${context.preapproval_id}&limit=50`);
   if (!Array.isArray(found?.results)) throw new Error('Invalid invoices');
   // Oldest first: each month extends the previous one.
@@ -127,7 +134,7 @@ async function reconcileSubscription(deps: Dependencies, context: PaymentContext
     } catch { failed = true; } // One odd charge cannot hide the others.
   }
   if (failed) throw new Error('Charge not reconciled');
-  return { estado, pagamento };
+  return { estado, pagamento, inicio };
 }
 
 /** Hourly server job. The database decides whose turn it is. */
@@ -172,20 +179,29 @@ export function createCheckoutHandler(deps: Dependencies) {
         if (!saved?.preapproval_id) return reply(200, { estado: 'sem_checkout' }, origin);
         if (saved.ambiente !== (deps.live ? 'production' : 'test')) return reply(503, { error: 'Pagamentos ainda estão em validação.' }, origin);
         stage = 'reconcile';
-        return reply(200, await reconcileSubscription(deps, { checkout_id: saved.id, preapproval_id: saved.preapproval_id }), origin);
+        const { estado, pagamento } = await reconcileSubscription(deps, { checkout_id: saved.id, preapproval_id: saved.preapproval_id });
+        return reply(200, { estado, pagamento }, origin);
       }
       // reserve validates the JWT and approved manager membership on the server.
       stage = 'reserve';
-      const checkout = await deps.reserve(jwt, body.empresa_id);
+      let checkout = await deps.reserve(jwt, body.empresa_id);
       stage = 'plan';
       if (!uuid.test(checkout.id) || Number(checkout.valor) !== 149.90) throw new Error('Invalid plan');
       if (checkout.ambiente !== (deps.live ? 'production' : 'test')) return reply(503, { error: 'Pagamentos ainda estão em validação. Tente novamente mais tarde.' }, origin);
       if (checkout.url) {
         stage = 'reconcile';
-        const { estado, pagamento } = await reconcileSubscription(deps, { checkout_id: checkout.id, preapproval_id: String(checkout.preapproval_id) });
+        const context = { checkout_id: checkout.id, preapproval_id: String(checkout.preapproval_id) };
+        const { estado, pagamento, inicio } = await reconcileSubscription(deps, context);
         if (estado === 'authorized') return reply(200, { estado, pagamento }, origin);
         if (estado !== 'pending') return reply(409, { error: 'A assinatura foi pausada ou cancelada. Atualize a situação antes de continuar.' }, origin);
-        return reply(200, { url: checkoutUrl(checkout.url) }, origin);
+        const agora = Date.parse(checkout.servidor_em || '') || Date.now();
+        const vencida = Date.parse(inicio || '') < agora - 3_600_000;
+        if (!vencida) return reply(200, { url: checkoutUrl(checkout.url) }, origin);
+        await discardStaleContract(deps, context);
+        // The database replaces a cancelled contract and keeps its history.
+        checkout = await deps.reserve(jwt, body.empresa_id);
+        if (!uuid.test(checkout.id) || checkout.id === context.checkout_id || Number(checkout.valor) !== 149.90) throw new Error('Contract not renewed');
+        if (checkout.url) return reply(200, { url: checkoutUrl(checkout.url) }, origin);
       }
       let scheduledStart: string | undefined;
       let idempotencyKey = checkout.id;

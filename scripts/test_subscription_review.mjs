@@ -35,3 +35,29 @@ test('cobrança estranha não é registrada nem esconde a boa; uma empresa com e
  assert.deepEqual(await(await run(s)).json(),{conferidas:1,falhas:1});
  const d=world({patch:{202:{transaction_amount_refunded:1}}});await run(d);assert.equal(d.records.at(-1).p_status,'refunded');
 });
+
+test('contratação abandonada com data vencida é trocada por uma nova; a que ainda vale é reaproveitada',async()=>{
+ const novo='ab000000-0000-0000-0000-000000000002',h=3600000;
+ async function assinar({inicio,estado='pending',teimoso=false,cancelaFalha=false}){
+  const pedidos=[],vinculos=[];let atual=estado,reservas=0;
+  const deps={...world().deps,link:async(...a)=>{vinculos.push(a);return true;},
+   reserve:async()=>{reservas++;return atual==='cancelled'?{id:novo,email:'a@b.c',valor:149.9,ambiente:'production',inicio_cobranca:null,servidor_em:new Date().toISOString()}
+    :{id:checkout,email:'a@b.c',valor:149.9,ambiente:'production',url:'https://www.mercadopago.com.br/antigo',preapproval_id:'sub-1',inicio_cobranca:inicio};},
+   fetch:async(url,init)=>{const path=new URL(url).pathname,m=init?.method||'GET';if(m!=='GET')pedidos.push([m,path,JSON.parse(init.body)]);
+    if(path==='/users/me')return Response.json({id:77});
+    if(path==='/authorized_payments/search')return Response.json({results:[]});
+    if(m==='PUT'){if(cancelaFalha)return Response.json({},{status:500});if(!teimoso)atual='cancelled';return Response.json({});}
+    if(m==='POST')return Response.json({id:'sub-novo',init_point:'https://www.mercadopago.com.br/novo'});
+    return Response.json({id:'sub-1',external_reference:checkout,collector_id:77,status:atual,last_modified:new Date().toISOString(),auto_recurring:{start_date:inicio,transaction_amount:149.9,currency_id:'BRL',frequency:1,frequency_type:'months'}});}};
+  const r=await createCheckoutHandler(deps)(new Request('https://x/c',{method:'POST',headers:{authorization:'Bearer jwt'},body:JSON.stringify({empresa_id:company})}));
+  return {status:r.status,body:await r.json(),pedidos,vinculos,reservas};}
+ const quando=ms=>new Date(Date.now()+ms).toISOString();
+ let r=await assinar({inicio:quando(-33*24*h)});assert.equal(r.body.url,'https://www.mercadopago.com.br/novo');
+ assert.deepEqual(r.pedidos[0],['PUT','/preapproval/sub-1',{status:'cancelled'}]);assert.equal(r.pedidos[1][2].external_reference,novo);assert.equal('start_date' in r.pedidos[1][2].auto_recurring,false);
+ assert.deepEqual(r.vinculos,[[novo,'sub-novo','https://www.mercadopago.com.br/novo']]);
+ for(const inicio of [quando(5*24*h),quando(-60000),undefined]){r=await assinar({inicio});assert.equal(r.body.url,'https://www.mercadopago.com.br/antigo');assert.equal(r.pedidos.length,0);}
+ // Quem já colocou o cartão nunca é cancelado, mesmo com a data passada.
+ r=await assinar({inicio:quando(-33*24*h),estado:'authorized'});assert.equal(r.body.estado,'authorized');assert.equal(r.pedidos.length,0);
+ // Se o Mercado Pago não confirmar o cancelamento, não abre uma segunda contratação.
+ for(const x of [{teimoso:true},{cancelaFalha:true}]){r=await assinar({inicio:quando(-33*24*h),...x});assert.equal(r.status,400);assert.equal(r.pedidos.filter(p=>p[0]==='POST').length,0);}
+});
