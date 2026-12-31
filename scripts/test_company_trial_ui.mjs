@@ -95,6 +95,10 @@ try{
  await page.waitForFunction(()=>document.querySelector('[role="dialog"] input')?.value.startsWith('0002'));await page.evaluate(()=>{window.assinatura={estado:'ativa',operacional:true,forma:'pix',dias_restantes:31,pix_liberado:false};});
  await page.waitForFunction(()=>document.querySelector('[role="dialog"]')?.innerText.includes('Pagamento confirmado')&&!document.querySelector('[aria-label="Assinatura da empresa"]'));
  await new Promise(r=>setTimeout(r,500));assert.match(await page.$eval('[role="dialog"]',e=>e.innerText),/Pagamento confirmado/);assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.body?.body?.acao==='criar').length),1,'não gera outra cobrança');
+ // Plano ativo, mesmo com um cartão começado e abandonado, não pergunta se já pagou.
+ await page.goto(base+'?phase=existing');await page.waitForSelector(aviso);await page.setViewport({width:1200,height:900});
+ await page.evaluate(()=>[...document.querySelectorAll('aside button')].find(b=>b.textContent.includes('Configurações')).click());await por({estado:'ativa',forma:'pix',pago_ate:'2027-01-31T15:24:14Z',dias_restantes:31,checkout_estado:'pending',checkout_pendente:true});
+ await page.waitForFunction(()=>document.querySelector('[aria-label="Assinatura da empresa"]')?.innerText.includes('Pago até 31/01/2027'));assert.equal((await texto2()).includes('Já paguei'),false);
  // Voltar do Mercado Pago confere sozinho, uma vez.
  await page.goto(base+'?phase=expired#/assinatura');await page.waitForFunction(()=>window.calls?.some(c=>c.name==='assinatura-checkout'));await new Promise(r=>setTimeout(r,400));
  assert.deepEqual(await page.evaluate(()=>window.calls.filter(c=>c.name==='assinatura-checkout').map(c=>c.body.body.consultar)),[true]);

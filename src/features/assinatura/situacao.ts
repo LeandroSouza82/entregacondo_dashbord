@@ -48,7 +48,7 @@ export function situacaoPlano(a: Assinatura): SituacaoPlano {
   return {
     titulo, texto, cartao, pix,
     tom: !a.operacional || suspensa ? 'vermelho' : tolerancia ? 'amarelo' : ativa ? 'verde' : 'neutro',
-    conferir: !suspensa && (autorizado || pausado || a.checkout_pendente === true),
+    conferir: !suspensa && !ativa && (autorizado || pausado || a.checkout_pendente === true),
     discreto: teste && !recusado && dias > POUCOS_DIAS,
     detalhes: [
       `Plano de ${PRECO_PLANO} por mês: até 3 motoristas ativos e 1.000 atendimentos por mês.`,
