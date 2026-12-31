@@ -8014,11 +8014,19 @@ BEGIN
   IF EXISTS(SELECT 1 FROM public.entregas WHERE rota_id=p_rota) AND (r.status='em_execucao'
     OR EXISTS(SELECT 1 FROM public.entregas WHERE rota_id=p_rota AND status NOT IN ('entregue','tentativa_falha','cancelada'))) THEN RETURN; END IF;
   UPDATE public.rotas_planejadas SET status='concluida',concluida_em=CASE WHEN r.status='em_execucao' THEN now() END WHERE id=p_rota;
-  IF r.status='em_execucao' AND NOT EXISTS(SELECT 1 FROM public.rotas_planejadas WHERE motorista_id=r.motorista_id AND status='em_execucao') THEN
-    UPDATE public.motoristas SET status='disponivel',updated_at=now() WHERE id=r.motorista_id;
+  -- O envio já marca o motorista como "em rota". Sem mais nenhuma rota, ele fica livre, mesmo que nunca tenha iniciado.
+  IF NOT EXISTS(SELECT 1 FROM public.rotas_planejadas WHERE motorista_id=r.motorista_id
+      AND (status='em_execucao' OR (r.status='planejada' AND status='planejada'))) THEN
+    UPDATE public.motoristas SET status='disponivel',updated_at=now()
+      WHERE id=r.motorista_id AND (r.status='em_execucao' OR status='em_rota');
   END IF;
 END $$;
 REVOKE ALL ON FUNCTION ec_private.reorganizar_rota(uuid) FROM PUBLIC,anon,authenticated;
+
+-- Corrige quem ficou "em rota" sem nenhuma rota aberta.
+UPDATE public.motoristas m SET status='disponivel',updated_at=now()
+  WHERE m.status='em_rota' AND NOT EXISTS(SELECT 1 FROM public.rotas_planejadas r
+    WHERE r.motorista_id=m.id AND r.status IN ('planejada','em_execucao'));
 
 -- p_faltaram: [{"id":"...","motivo":"nao_pronto|nao_encontrado|danificado"}]
 CREATE OR REPLACE FUNCTION public.conferir_retirada_pedidos(p_recebidos uuid[],p_faltaram jsonb DEFAULT '[]'::jsonb)

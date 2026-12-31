@@ -67,6 +67,19 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.push_envios WHERE tipo='pedido_cancelado') THEN RAISE EXCEPTION 'avisou pedido que ele nem aceitou'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.entregas WHERE id=novo AND status='cancelada' AND rota_id IS NULL) THEN RAISE EXCEPTION 'oferta cancelada'; END IF;
  IF EXISTS(SELECT 1 FROM public.rotas_planejadas WHERE motorista_id=driver AND id<>rt AND status IN ('planejada','em_execucao')) THEN RAISE EXCEPTION 'rota vazia aberta'; END IF;
+ -- Com outra rota aberta ele continua em rota; sem nenhuma, volta a ficar livre.
+ IF (SELECT status FROM public.motoristas WHERE id=driver)<>(CASE WHEN EXISTS(SELECT 1 FROM public.rotas_planejadas WHERE motorista_id=driver AND status IN ('planejada','em_execucao')) THEN 'em_rota' ELSE 'disponivel' END) THEN RAISE EXCEPTION 'situação do motorista após cancelar oferta'; END IF;
+ -- Sem nenhuma outra rota, cancelar o que nunca foi iniciado libera o motorista (tudo desfeito no fim).
+ BEGIN
+  UPDATE public.rotas_planejadas SET status='concluida' WHERE motorista_id=driver AND status IN ('planejada','em_execucao');
+  r:=public.enviar_pedidos_motorista(jsonb_build_object('empresa_id',company,'motorista_id',driver,'idempotency_key','livre-28',
+   'paradas',jsonb_build_array(jsonb_build_object('cliente_endereco_id',addr,'destinatario_nome','Livre'))));
+  SELECT id INTO novo FROM public.entregas WHERE rota_id=(r->>'rota_id')::uuid;
+  IF (SELECT status FROM public.motoristas WHERE id=driver)<>'em_rota' THEN RAISE EXCEPTION 'envio não marcou em rota: %',r; END IF;
+  PERFORM public.cancelar_pedido_com_motorista(novo);
+  IF (SELECT status FROM public.motoristas WHERE id=driver)<>'disponivel' THEN RAISE EXCEPTION 'motorista preso em rota sem nenhuma rota'; END IF;
+  RAISE EXCEPTION 'DESFAZ';
+ EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'DESFAZ' THEN RAISE; END IF; END;
 
  PERFORM set_config('request.jwt.claim.sub',motorista,true);
  -- Início sem internet: vale a hora do toque; relógio adiantado ou muito atrasado é corrigido; repetir não muda.
