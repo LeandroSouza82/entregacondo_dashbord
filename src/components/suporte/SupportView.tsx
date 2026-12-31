@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Assunto } from '../../features/suporte/relatos';
 import { useRelatosNovos } from '../../features/suporte/useRelatosNovos';
+import { ContactCard } from './ContactCard';
 import { MyReports } from './MyReports';
 import { ReportForm } from './ReportForm';
 import { ReportInbox } from './ReportInbox';
@@ -26,7 +27,7 @@ export function SupportView({ assunto, telaAnterior }: { assunto: Assunto | ''; 
       {suporte && atual === 'recebidos' ? <ReportInbox /> : (
         <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
           <ReportForm key={assunto} assuntoInicial={assunto} telaAnterior={telaAnterior} onEnviado={() => setRevisao(n => n + 1)} />
-          <MyReports revisao={revisao} />
+          <div className="flex flex-col gap-5"><MyReports revisao={revisao} /><ContactCard /></div>
         </div>
       )}
     </div>
