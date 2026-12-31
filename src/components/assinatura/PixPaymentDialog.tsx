@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CircleCheck, Copy } from 'lucide-react';
 import { ASSINATURA_MUDOU, dataHora } from '../../features/assinatura/assinatura';
-import { conferirPix, gerarPix, type PixAberto } from '../../features/assinatura/pix';
+import { conferirPix, gerarPix, RECEBEDOR_PIX, type PixAberto } from '../../features/assinatura/pix';
 import { Dialog } from '../common/Dialog';
 import { BOTAO_CLARO, BOTAO_ESCURO } from '../routing/nova-rota/estilos';
 
@@ -55,16 +55,17 @@ export function PixPaymentDialog({ onFechar }: { onFechar: () => void }) {
         </div>
       )}
       {vencido && <><p role="status">Este código expirou. Gere um novo para pagar.</p><button type="button" onClick={tentarDeNovo} className={BOTAO_ESCURO}>Gerar novo código</button></>}
-      {esperando && !pix?.qr && <p role="status">O Mercado Pago está confirmando o seu pagamento. Pode fechar esta janela.</p>}
+      {esperando && !pix?.qr && <p role="status">O Mercado Pago está confirmando o seu pagamento. Você pode fechar esta janela.</p>}
       {esperando && pix?.qr && (
         <>
-          <p><strong>R$ 149,90</strong> por mais 1 mês. Os dias que ainda faltam não se perdem.</p>
+          <p><strong>R$ 149,90</strong> por mais 1 mês. Os dias restantes do período atual são mantidos.</p>
           <img src={`data:image/png;base64,${pix.qr_imagem}`} alt="QR Code do Pix" className="mx-auto h-56 w-56 max-w-full" />
           <p className="text-[14.5px] text-[#55657C]">No aplicativo do seu banco, escolha Pix e aponte para o QR Code. No celular, copie o código e use "Pix copia e cola".</p>
-          <input readOnly aria-label="Código Pix copia e cola" value={pix.qr} onFocus={e => e.currentTarget.select()} className="h-12 w-full min-w-0 rounded-[10px] border border-[#B9C4D3] bg-slate-50 px-3.5 text-sm" />
+          <input readOnly aria-label="Código Pix copia e cola" value={pix.qr} onFocus={e => e.currentTarget.select()} className="h-12 w-full min-w-0 shrink-0 rounded-[10px] border border-[#B9C4D3] bg-slate-50 px-3.5 text-sm" />
           <button type="button" onClick={() => void copiar()} className={BOTAO_CLARO}><Copy aria-hidden="true" className="h-5 w-5" />{copiado ? 'Código copiado' : 'Copiar código Pix'}</button>
+          <p className="rounded-[10px] bg-slate-100 px-3.5 py-3 text-[14.5px] leading-relaxed">No seu banco, o recebedor pode aparecer como <strong>{RECEBEDOR_PIX}</strong>, responsável pelo EntregaCondo.</p>
           <p role="status" className="text-center text-[14.5px] font-semibold">Aguardando o pagamento...</p>
-          <p className="text-center text-[13px] text-[#55657C]">Vale até {dataHora(pix.expira_em)}. Se fechar depois de pagar, o plano é liberado do mesmo jeito.</p>
+          <p className="text-center text-[13px] text-[#55657C]">Vale até {dataHora(pix.expira_em)}. Após o pagamento, você pode fechar esta janela: a liberação é automática.</p>
         </>
       )}
     </Dialog>

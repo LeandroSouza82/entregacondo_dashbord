@@ -1,5 +1,5 @@
 /** Conversa com o Mercado Pago e respostas HTTP: a base usada por cartão, Pix, avisos e conferência. */
-export type Checkout = { id: string; email: string; url?: string; preapproval_id?: string; valor: number; ambiente: 'test' | 'production'; inicio_cobranca?: string | null; servidor_em?: string; estado_provedor?: string };
+export type Checkout = { id: string; email: string; url?: string; preapproval_id?: string; valor: number; ambiente: 'test' | 'production'; inicio_cobranca?: string | null; servidor_em?: string; estado_provedor?: string; renovar?: boolean };
 export type PaymentContext = { checkout_id: string; preapproval_id: string };
 type BillingDiagnostic = {
   status: number;
@@ -23,7 +23,11 @@ export type Dependencies = {
   link: (id: string, preapproval: string, url: string) => Promise<boolean>;
   context: (payment: string) => Promise<PaymentContext | { pix_id: string } | null>;
   record: (params: Record<string, unknown>) => Promise<boolean>;
-  lookup?: (jwt: string, company: string) => Promise<{id: string; preapproval_id?: string; ambiente: string} | null>;
+  lookup?: (jwt: string, company: string) => Promise<{id: string; preapproval_id?: string; ambiente: string; troca?: {id: string; preapproval_id: string} | null} | null>;
+  /** New card: contract that replaces the current one only after it is authorized. */
+  reserveSwap?: (jwt: string, company: string) => Promise<Checkout>;
+  /** Older contracts of the same company still open after a new card was authorized. */
+  replaced?: (checkout: string) => Promise<PaymentContext[]>;
   sync?: (params: Record<string, unknown>) => Promise<boolean>;
   reviewSecret?: string;
   claimReviews?: () => Promise<PaymentContext[]>;

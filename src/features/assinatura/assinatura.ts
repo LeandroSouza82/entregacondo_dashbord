@@ -20,12 +20,13 @@ export function dataHora(value?: string | null): string {
 const DIAS_DE_AVISO = 5;
 export type AvisoPix = { tom: 'amarelo' | 'laranja' | 'vermelho'; texto: string };
 
-/** Quem paga por Pix precisa lembrar todo mês. Cartão cobra sozinho e não recebe este aviso. */
+/** Quem paga por Pix, ou cancelou o cartão, precisa renovar antes do vencimento. A cobrança no cartão é automática e não gera este aviso. */
 export function avisoPix(a: Partial<Assinatura> | null): AvisoPix | null {
-  if (!a || a.legado || a.forma !== 'pix') return null;
-  if (a.estado === 'tolerancia') return { tom: 'laranja', texto: `Seu plano venceu. Você pode trabalhar até ${dataHora(a.acesso_ate)}.` };
-  if (a.estado === 'expirada') return { tom: 'vermelho', texto: 'Seu plano venceu e as entregas estão pausadas. Pague para liberar imediatamente.' };
+  if (!a || a.legado || a.forma === 'cartao') return null;
+  const porPix = a.forma === 'pix';
+  if (porPix && a.estado === 'tolerancia') return { tom: 'laranja', texto: `Seu plano venceu. Você pode trabalhar até ${dataHora(a.acesso_ate)}.` };
+  if (porPix && a.estado === 'expirada') return { tom: 'vermelho', texto: 'Seu plano venceu e as entregas estão pausadas. Pague para liberar imediatamente.' };
   const dias = a.dias_restantes ?? Infinity;
   if (a.estado !== 'ativa' || dias > DIAS_DE_AVISO) return null;
-  return { tom: 'amarelo', texto: `Seu plano vence em ${dias} ${dias === 1 ? 'dia' : 'dias'}.` };
+  return { tom: 'amarelo', texto: `Seu plano ${porPix ? 'vence' : 'termina'} em ${dias} ${dias === 1 ? 'dia' : 'dias'}.` };
 }

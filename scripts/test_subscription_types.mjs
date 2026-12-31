@@ -28,7 +28,7 @@ host.resolveModuleNames = (names, file) => names.map(name => ts.resolveModuleNam
 ).resolvedModule);
 const program = ts.createProgram([
   'supabase/functions/assinatura-checkout/index.ts',
-  'supabase/functions/assinatura-webhook/index.ts', 'supabase/functions/assinatura-conferir/index.ts', 'supabase/functions/assinatura-pix/index.ts', declarations,
+  'supabase/functions/assinatura-webhook/index.ts', 'supabase/functions/assinatura-conferir/index.ts', 'supabase/functions/assinatura-pix/index.ts', 'supabase/functions/assinatura-gerenciar/index.ts', declarations,
 ], options, host);
 const diagnostics = ts.getPreEmitDiagnostics(program);
 if (diagnostics.length) {

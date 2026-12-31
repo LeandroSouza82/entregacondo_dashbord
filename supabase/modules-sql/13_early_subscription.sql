@@ -7,32 +7,37 @@ ALTER TABLE ec_private.checkouts_assinatura
  ADD COLUMN IF NOT EXISTS ativo boolean NOT NULL DEFAULT true;
 ALTER TABLE ec_private.checkouts_assinatura DROP CONSTRAINT IF EXISTS checkouts_assinatura_empresa_id_key;
 CREATE UNIQUE INDEX IF NOT EXISTS checkout_ativo_empresa ON ec_private.checkouts_assinatura(empresa_id) WHERE ativo;
+-- Troca de cartão: contrato novo que só assume o lugar deste depois de autorizado no Mercado Pago.
+ALTER TABLE ec_private.checkouts_assinatura ADD COLUMN IF NOT EXISTS substitui uuid REFERENCES ec_private.checkouts_assinatura(id) ON DELETE CASCADE;
 
 CREATE OR REPLACE FUNCTION public.preparar_checkout_assinatura(p_empresa_id uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE a ec_private.assinaturas_empresas%ROWTYPE; c ec_private.checkouts_assinatura%ROWTYPE; email text;
+DECLARE a ec_private.assinaturas_empresas%ROWTYPE; c ec_private.checkouts_assinatura%ROWTYPE; email text; inicio timestamptz;
 BEGIN
  IF auth.uid() IS NULL OR public.fn_usuario_e_gestor_empresa(p_empresa_id,auth.uid()) IS NOT TRUE THEN
   RAISE EXCEPTION 'Acesso de gestão obrigatório.' USING ERRCODE='42501'; END IF;
  SELECT * INTO a FROM ec_private.assinaturas_empresas WHERE empresa_id=p_empresa_id FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Esta empresa não possui uma assinatura comercial.' USING ERRCODE='22023'; END IF;
  IF a.suspensa THEN RAISE EXCEPTION 'Assinatura suspensa. Consulte o suporte.' USING ERRCODE='42501'; END IF;
- IF a.pago_ate>now() THEN RAISE EXCEPTION 'Sua assinatura paga já está ativa.' USING ERRCODE='22023'; END IF;
  SELECT u.email INTO email FROM auth.users u WHERE u.id=auth.uid() AND u.email_confirmed_at IS NOT NULL;
  IF email IS NULL THEN RAISE EXCEPTION 'Confirme seu e-mail.' USING ERRCODE='42501'; END IF;
  SELECT * INTO c FROM ec_private.checkouts_assinatura WHERE empresa_id=p_empresa_id AND ativo;
- IF FOUND AND c.estado_provedor='cancelled' THEN
+ IF a.pago_ate>now() AND c.estado_provedor IN ('authorized','paused') THEN
+  RAISE EXCEPTION 'Sua assinatura paga já está ativa.' USING ERRCODE='22023'; END IF;
+ -- O que já foi pago (ou o teste) termina antes da primeira cobrança no cartão.
+ IF greatest(a.teste_fim,a.pago_ate)>now() THEN inicio:=greatest(a.teste_fim,a.pago_ate); END IF;
+ IF c.estado_provedor='cancelled' OR (c.preapproval_id IS NULL AND inicio>coalesce(c.inicio_cobranca,'-infinity')) THEN
   UPDATE ec_private.checkouts_assinatura SET ativo=false WHERE id=c.id;
   c:=NULL;
  END IF;
  IF c.id IS NULL THEN
   INSERT INTO ec_private.checkouts_assinatura(empresa_id,inicio_cobranca)
-  VALUES(p_empresa_id,CASE WHEN a.teste_fim>now() THEN a.teste_fim ELSE NULL END)
+  VALUES(p_empresa_id,inicio)
   RETURNING * INTO c;
  END IF;
  RETURN jsonb_build_object('id',c.id,'email',email,'url',c.url,'preapproval_id',c.preapproval_id,
   'valor',a.valor_mensal,'ambiente',a.ambiente_pagamento,'inicio_cobranca',c.inicio_cobranca,
-  'estado_provedor',c.estado_provedor,'servidor_em',now());
+  'estado_provedor',c.estado_provedor,'servidor_em',now(),'renovar',coalesce(inicio>coalesce(c.inicio_cobranca,'-infinity'),false));
 END;
 $$;
 
@@ -43,7 +48,7 @@ BEGIN
  IF p_checkout_id IS NULL OR p_preapproval_id IS NULL OR p_url IS NULL OR p_preapproval_id !~ '^[A-Za-z0-9_-]{1,100}$' OR p_url !~ '^https://(www\.)?mercadopago\.com\.br/' THEN
   RAISE EXCEPTION 'Resposta de checkout inválida.' USING ERRCODE='22023'; END IF;
  UPDATE ec_private.checkouts_assinatura SET preapproval_id=p_preapproval_id,url=p_url
- WHERE id=p_checkout_id AND ativo AND (preapproval_id IS NULL OR preapproval_id=p_preapproval_id);
+ WHERE id=p_checkout_id AND (ativo OR substitui IS NOT NULL) AND (preapproval_id IS NULL OR preapproval_id=p_preapproval_id);
  RETURN FOUND;
 END;
 $$;
@@ -70,6 +75,11 @@ BEGIN
  IF c.atualizado_provedor_em IS NOT NULL AND c.atualizado_provedor_em>=p_atualizado_em THEN RETURN true; END IF;
  UPDATE ec_private.checkouts_assinatura SET estado_provedor=p_status,
   atualizado_provedor_em=p_atualizado_em,proxima_cobranca=p_proxima_cobranca WHERE id=c.id;
+ -- Cartão novo autorizado: assume agora. O contrato anterior é encerrado no Mercado Pago em seguida.
+ IF p_status='authorized' AND NOT c.ativo AND c.substitui IS NOT NULL AND coalesce(c.estado_provedor,'pending')='pending' THEN
+  UPDATE ec_private.checkouts_assinatura SET ativo=false WHERE empresa_id=c.empresa_id AND ativo;
+  UPDATE ec_private.checkouts_assinatura SET ativo=true WHERE id=c.id;
+ END IF;
  RETURN true;
 END;
 $$;
@@ -114,7 +124,9 @@ BEGIN
  SELECT * INTO a FROM ec_private.assinaturas_empresas WHERE empresa_id=p_empresa_id;
  SELECT * INTO c FROM ec_private.checkouts_assinatura WHERE empresa_id=p_empresa_id AND ativo;
  IF NOT FOUND THEN RETURN NULL; END IF;
- RETURN jsonb_build_object('id',c.id,'preapproval_id',c.preapproval_id,'ambiente',a.ambiente_pagamento);
+ RETURN jsonb_build_object('id',c.id,'preapproval_id',c.preapproval_id,'ambiente',a.ambiente_pagamento,'troca',(
+  SELECT jsonb_build_object('id',t.id,'preapproval_id',t.preapproval_id) FROM ec_private.checkouts_assinatura t
+  WHERE t.empresa_id=p_empresa_id AND NOT t.ativo AND t.substitui=c.id AND t.preapproval_id IS NOT NULL AND t.estado_provedor='pending' ORDER BY t.criado_em DESC LIMIT 1));
 END;
 $$;
 REVOKE ALL ON FUNCTION public.consultar_checkout_assinatura(uuid) FROM PUBLIC,anon,authenticated;

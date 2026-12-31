@@ -437,6 +437,10 @@ verify_jwt = false
 # The handler also validates the user's JWT with Auth and the scoped RPC.
 verify_jwt = true
 
+[functions.assinatura-gerenciar]
+# The handler also validates the user's JWT with Auth and the scoped RPC.
+verify_jwt = true
+
 [functions.interesse-motoristas]
 # Public form uses the legacy public anon JWT; personal data stays server-only.
 verify_jwt = true

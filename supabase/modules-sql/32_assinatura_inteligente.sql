@@ -54,7 +54,7 @@ BEGIN
   IF auth.role() IS DISTINCT FROM 'service_role' THEN RAISE EXCEPTION 'Operação exclusiva do servidor.' USING ERRCODE='42501'; END IF;
   RETURN QUERY WITH vez AS (
     SELECT c.id FROM ec_private.checkouts_assinatura c JOIN ec_private.assinaturas_empresas a ON a.empresa_id=c.empresa_id
-    WHERE c.ativo AND c.preapproval_id IS NOT NULL AND c.estado_provedor<>'cancelled' AND a.ambiente_pagamento=p_ambiente
+    WHERE (c.ativo OR (c.substitui IS NOT NULL AND c.estado_provedor='pending' AND c.criado_em>now()-interval '30 days')) AND c.preapproval_id IS NOT NULL AND c.estado_provedor<>'cancelled' AND a.ambiente_pagamento=p_ambiente
       AND (c.conferido_em IS NULL OR c.conferido_em<now()-interval '23 hours'
         OR (c.conferido_em<now()-interval '50 minutes' AND (c.criado_em>now()-interval '2 days'
           OR greatest(a.teste_fim,a.pago_ate) BETWEEN now()-interval '15 days' AND now()+interval '2 hours')))

@@ -29,6 +29,15 @@ export const billing = {
     const { data, error } = await userClient.rpc('consultar_checkout_assinatura', { p_empresa_id: company });
     if (error) throw error; return data;
   },
+  reserveSwap: async (jwt: string, company: string) => {
+    const { data, error } = await (await signedIn(jwt)).rpc('preparar_troca_cartao', { p_empresa_id: company });
+    if (error) throw Object.assign(new Error('Swap not reserved'), error.code === '22023' ? { aviso: error.message } : {});
+    return data;
+  },
+  replaced: async (checkout: string) => {
+    const { data, error } = await client.rpc('contratos_substituidos', { p_checkout_id: checkout });
+    if (error) throw error; return data || [];
+  },
   sync: async (params: Record<string, unknown>) => {
     const { data, error } = await client.rpc('sincronizar_assinatura_provedor', { ...params, p_ambiente: environment });
     if (error) throw error; return data === true;

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PRECO_PLANO, type SituacaoPlano } from '../../features/assinatura/situacao';
-import type { Recado } from '../../features/assinatura/useAssinatura';
+import type { AcaoCartao, Recado } from '../../features/assinatura/useAssinatura';
 
 const TOM = {
   neutro: 'border-[#E5E9F0] bg-white', verde: 'border-[#E5E9F0] bg-white', amarelo: 'border-amber-200 bg-amber-50', vermelho: 'border-red-200 bg-red-50',
@@ -9,6 +9,7 @@ const TITULO = { neutro: 'text-navy-800', verde: 'text-emerald-800', amarelo: 't
 const RECADO = { ok: 'text-emerald-800', info: 'text-navy-800', erro: 'text-red-800' } as const;
 const BOTAO = 'min-h-12 w-full rounded-xl border-2 border-terracotta-600 px-4 py-2 text-left text-sm font-bold disabled:opacity-50 sm:w-60 ';
 const LINK = 'min-h-11 text-[13px] font-bold text-terracotta-700 underline-offset-4 hover:underline disabled:opacity-50';
+const LINK_SECUNDARIO = LINK.replace('text-terracotta-700', 'text-slate-600');
 
 function BotaoPagar({ nome, preco, destaque, onClick, disabled }: { nome: string; preco: string; destaque?: boolean; onClick: () => void; disabled: boolean }) {
   return <button type="button" onClick={onClick} disabled={disabled} className={BOTAO + (destaque ? 'bg-terracotta-600 text-white hover:bg-terracotta-700' : 'bg-white text-terracotta-700 hover:bg-terracotta-50')}>
@@ -17,9 +18,9 @@ function BotaoPagar({ nome, preco, destaque, onClick, disabled }: { nome: string
 }
 
 /** Aviso do plano: uma situação, até dois jeitos de pagar e o resto em links discretos. */
-export function PlanNotice({ situacao, emCartao, ocupado, recado, onPix, onCartao, onConferir }: {
-  situacao: SituacaoPlano; emCartao: boolean; ocupado: 'cartao' | 'conferir' | null; recado: Recado | null;
-  onPix: () => void; onCartao: () => void; onConferir: () => void;
+export function PlanNotice({ situacao, emCartao, ocupado, recado, onPix, onCartao, onConferir, onTrocar, onCancelar }: {
+  situacao: SituacaoPlano; emCartao: boolean; ocupado: AcaoCartao | null; recado: Recado | null;
+  onPix: () => void; onCartao: () => void; onConferir: () => void; onTrocar: () => void; onCancelar: () => void;
 }) {
   const [detalhes, setDetalhes] = useState(false);
   const [escolhendo, setEscolhendo] = useState(false);
@@ -44,15 +45,18 @@ export function PlanNotice({ situacao, emCartao, ocupado, recado, onPix, onCarta
           <p className={`text-base font-extrabold ${TITULO[situacao.tom]}`}>{situacao.titulo}</p>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed">{situacao.texto}</p>
         </div>
-        {(situacao.pix || situacao.cartao) && <div className="flex flex-shrink-0 flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+        {(situacao.pix || situacao.cartao || situacao.trocar) && <div className="flex flex-shrink-0 flex-col gap-2.5 sm:flex-row sm:flex-wrap">
           {situacao.pix && <BotaoPagar destaque nome="Pagar com Pix" preco={`${PRECO_PLANO} por 1 mês`} onClick={onPix} disabled={ocupado !== null} />}
           {situacao.cartao && <BotaoPagar nome={ocupado === 'cartao' ? 'Abrindo…' : 'Assinar no cartão'} preco={`${PRECO_PLANO} todo mês`} onClick={onCartao} disabled={ocupado !== null} />}
+          {situacao.trocar && <BotaoPagar destaque={!situacao.pix} nome="Cadastrar outro cartão" preco={`${PRECO_PLANO} todo mês`} onClick={onTrocar} disabled={ocupado !== null} />}
         </div>}
       </div>
       <div className="mx-auto max-w-[1400px]">
         {recado && <p role={recado.tipo === 'erro' ? 'alert' : 'status'} className={`mt-3 text-sm font-semibold ${RECADO[recado.tipo]}`}>{recado.texto}</p>}
         <div className="-mb-2 mt-1 flex flex-wrap gap-x-6">
           {situacao.conferir && <button type="button" onClick={onConferir} disabled={ocupado !== null} className={LINK}>{ocupado === 'conferir' ? 'Conferindo…' : 'Já paguei'}</button>}
+          {emCartao && situacao.gerenciar && !situacao.trocar && <button type="button" onClick={onTrocar} disabled={ocupado !== null} className={LINK}>Trocar cartão</button>}
+          {emCartao && situacao.gerenciar && <button type="button" onClick={onCancelar} disabled={ocupado !== null} className={LINK_SECUNDARIO}>Cancelar assinatura</button>}
           {!emCartao && <button type="button" aria-expanded={detalhes} onClick={() => setDetalhes(valor => !valor)} className={LINK}>{detalhes ? 'Ocultar detalhes' : 'Ver detalhes do plano'}</button>}
         </div>
         {aberto && <ul className="mt-3 max-w-3xl space-y-1.5 text-[13px] leading-relaxed text-slate-600">{situacao.detalhes.map(linha => <li key={linha}>{linha}</li>)}</ul>}

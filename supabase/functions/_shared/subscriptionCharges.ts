@@ -17,6 +17,10 @@ export async function syncSubscription(deps: Dependencies, id: string, expectedC
     p_status: subscription.status, p_atualizado_em: subscription.last_modified,
     p_inicio_cobranca: subscription.auto_recurring?.start_date || null,
     p_proxima_cobranca: subscription.next_payment_date || null})) throw new Error('Subscription not recorded');
+  if (subscription.status === 'authorized' && deps.replaced) {
+    // Never two contracts charging the same company. A failure here makes the notice or the review try again.
+    for (const old of await deps.replaced(subscription.external_reference)) await closeContract(deps, old);
+  }
   return { estado: subscription.status as string, merchant: String(merchant.id), inicio: subscription.auto_recurring?.start_date as string | undefined };
 }
 
@@ -25,6 +29,12 @@ export async function discardStaleContract(deps: Dependencies, context: PaymentC
   await mp(deps, '/preapproval/' + context.preapproval_id, { method: 'PUT', body: JSON.stringify({ status: 'cancelled' }) });
   const { estado } = await syncSubscription(deps, context.preapproval_id, context.checkout_id);
   if (estado !== 'cancelled') throw new Error('Stale contract still open');
+}
+
+/** Ends a contract at Mercado Pago, even if it was already cancelled there. */
+export async function closeContract(deps: Dependencies, context: PaymentContext) {
+  const { estado } = await syncSubscription(deps, context.preapproval_id, context.checkout_id);
+  if (estado !== 'cancelled') await discardStaleContract(deps, context);
 }
 
 /** Single gate for every charge: only a payment of this plan, received by this account, is recorded. */

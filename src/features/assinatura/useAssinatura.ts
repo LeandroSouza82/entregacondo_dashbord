@@ -6,11 +6,24 @@ import { ASSINATURA_MUDOU, type Assinatura } from './assinatura';
 
 export type Recado = { tipo: 'ok' | 'info' | 'erro'; texto: string };
 
+export type AcaoCartao = 'cartao' | 'conferir' | 'trocar' | 'cancelar';
+const PEDIDOS: Record<AcaoCartao, { funcao: string; corpo: Record<string, unknown>; falha: string }> = {
+  cartao: { funcao: 'assinatura-checkout', corpo: { consultar: false }, falha: 'Não foi possível abrir o pagamento. Tente novamente em instantes.' },
+  conferir: { funcao: 'assinatura-checkout', corpo: { consultar: true }, falha: 'Não foi possível conferir agora. Tente novamente em instantes.' },
+  trocar: { funcao: 'assinatura-gerenciar', corpo: { acao: 'trocar' }, falha: 'Não foi possível iniciar a troca do cartão. O cartão atual continua cadastrado.' },
+  cancelar: { funcao: 'assinatura-gerenciar', corpo: { acao: 'cancelar' }, falha: 'Não foi possível confirmar o cancelamento. Tente novamente em instantes.' },
+};
+
+/** Explicação escrita pelo servidor para o gestor; vazio quando não há. */
+async function avisoDoServidor(falha: { context?: { json?: () => Promise<unknown> } }): Promise<string> {
+  try { const corpo = await falha.context?.json?.() as { error?: unknown } | undefined; return typeof corpo?.error === 'string' ? corpo.error : ''; } catch { return ''; }
+}
+
 const erro = (texto: string): Recado => ({ tipo: 'erro', texto });
 
 function resultado(data: { estado?: string; pagamento?: string | null } | null): Recado {
   if (data?.pagamento === 'approved') return { tipo: 'ok', texto: 'Pagamento confirmado. Seu acesso está liberado.' };
-  if (data?.pagamento === 'rejected') return erro('O cartão foi recusado. Troque o cartão no Mercado Pago, em Assinaturas, ou pague este mês com Pix.');
+  if (data?.pagamento === 'rejected') return erro('O cartão foi recusado. Cadastre outro cartão ou pague este mês com Pix.');
   if (data?.estado === 'authorized') return { tipo: 'info', texto: 'Cartão cadastrado. Falta a confirmação da mensalidade, que é verificada automaticamente de hora em hora.' };
   return { tipo: 'info', texto: 'Ainda não encontramos o pagamento. Se você acabou de pagar com Pix, toque em Pagar com Pix: a confirmação é imediata.' };
 }
@@ -20,7 +33,7 @@ export function useAssinatura() {
   const [assinatura, setAssinatura] = useState<Assinatura | null>(null);
   const [empresaId, setEmpresaId] = useState('');
   const [falhou, setFalhou] = useState(false);
-  const [ocupado, setOcupado] = useState<'cartao' | 'conferir' | null>(null);
+  const [ocupado, setOcupado] = useState<AcaoCartao | null>(null);
   const [recado, setRecado] = useState<Recado | null>(null);
   const [revisao, setRevisao] = useState(0);
   const vivo = useRef(true);
@@ -66,18 +79,19 @@ export function useAssinatura() {
 
   const atualizar = useCallback(() => setRevisao(valor => valor + 1), []);
 
-  const executar = useCallback(async (acao: 'cartao' | 'conferir') => {
+  const executar = useCallback(async (acao: AcaoCartao) => {
     if (emAndamento.current || !empresaId) return;
     if (ehSiteDeTeste()) { setRecado(erro(PAGAMENTO_SO_NO_OFICIAL)); return; }
     emAndamento.current = true; setOcupado(acao); setRecado(null);
     try {
       if (await requireCompanyId() !== empresaId) throw new Error('A empresa mudou');
-      const { data, error } = await supabase.functions.invoke('assinatura-checkout', { body: { empresa_id: empresaId, consultar: acao === 'conferir' } });
+      const { data, error } = await supabase.functions.invoke(PEDIDOS[acao].funcao, { body: { empresa_id: empresaId, ...PEDIDOS[acao].corpo } });
       if (!vivo.current) return;
-      if (error) throw error;
+      if (error) throw new Error(await avisoDoServidor(error), { cause: error });
       if (await requireCompanyId() !== empresaId) throw new Error('A empresa mudou');
-      if (acao === 'conferir' || data?.estado === 'authorized') {
-        setRecado(resultado(data));
+      if (acao === 'cancelar' && data?.estado !== 'cancelled') throw new Error('Cancelamento não confirmado');
+      if (acao === 'conferir' || acao === 'cancelar' || data?.estado === 'authorized') {
+        setRecado(acao === 'cancelar' ? { tipo: 'ok', texto: 'Assinatura cancelada. Nenhuma nova cobrança será feita no cartão.' } : resultado(data));
         atualizar();
         window.dispatchEvent(new Event(ASSINATURA_MUDOU));
         return;
@@ -85,8 +99,9 @@ export function useAssinatura() {
       const url = new URL(data?.url);
       if (url.protocol !== 'https:' || !['www.mercadopago.com.br', 'mercadopago.com.br'].includes(url.hostname)) throw new Error('Endereço inválido');
       window.location.assign(url.href);
-    } catch {
-      if (vivo.current) setRecado(erro(acao === 'conferir' ? 'Não foi possível conferir agora. Tente novamente em instantes.' : 'Não foi possível abrir o pagamento. Tente novamente em instantes.'));
+    } catch (falha) {
+      const servidor = falha instanceof Error && falha.cause ? falha.message : '';
+      if (vivo.current) setRecado(erro(servidor || PEDIDOS[acao].falha));
     } finally {
       emAndamento.current = false;
       if (vivo.current) setOcupado(null);
