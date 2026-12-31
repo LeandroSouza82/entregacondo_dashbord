@@ -65,7 +65,22 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.rotas_planejadas WHERE motorista_id=driver AND id<>rt AND status IN ('planejada','em_execucao')) THEN RAISE EXCEPTION 'rota vazia aberta'; END IF;
 
  PERFORM set_config('request.jwt.claim.sub',motorista,true);
- PERFORM public.iniciar_rota(rt);
+ -- Início sem internet: vale a hora do toque; relógio adiantado ou muito atrasado é corrigido; repetir não muda.
+ UPDATE public.rotas_planejadas SET created_at=now()-interval '3 hours' WHERE id=rt;
+ PERFORM set_config('request.jwt.claim.sub','ffffffff-ffff-ffff-ffff-ffffffffffff',true);
+ r:=public.iniciar_rota_em(rt,now()-interval '1 hour');
+ IF r->>'sucesso'='true' OR (SELECT status FROM public.rotas_planejadas WHERE id=rt)<>'planejada' THEN RAISE EXCEPTION 'outro usuário iniciou'; END IF;
+ PERFORM set_config('request.jwt.claim.sub',motorista,true);
+ r:=public.iniciar_rota_em(rt,now()-interval '1 hour');
+ IF r->>'codigo'<>'ROTA_INICIADA' OR (SELECT iniciada_em FROM public.rotas_planejadas WHERE id=rt)<>now()-interval '1 hour' THEN RAISE EXCEPTION 'hora do início: %',r; END IF;
+ r:=public.iniciar_rota_em(rt,now()-interval '2 hours');
+ IF r->>'sucesso'<>'true' OR (SELECT iniciada_em FROM public.rotas_planejadas WHERE id=rt)<>now()-interval '1 hour' THEN RAISE EXCEPTION 'repetir mudou a hora'; END IF;
+ FOR i IN 1..2 LOOP
+  UPDATE public.rotas_planejadas SET status='planejada',iniciada_em=NULL WHERE id=rt;
+  PERFORM public.iniciar_rota_em(rt,now()+(CASE i WHEN 1 THEN 1 ELSE -1 END)*interval '1 day');
+  IF (SELECT iniciada_em FROM public.rotas_planejadas WHERE id=rt)<>(CASE i WHEN 1 THEN now() ELSE now()-interval '3 hours' END) THEN RAISE EXCEPTION 'relógio errado %',i; END IF;
+ END LOOP;
+ IF has_function_privilege('anon','public.iniciar_rota_em(uuid,timestamptz)','EXECUTE') THEN RAISE EXCEPTION 'anon inicia rota'; END IF;
  PERFORM public.iniciar_atendimento_entrega(ids[1],now());
  PERFORM set_config('request.jwt.claim.sub',gestor,true);
  BEGIN PERFORM public.cancelar_pedido_com_motorista(ids[1]); RAISE EXCEPTION 'FURO cancelou com motorista no local';

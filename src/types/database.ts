@@ -702,6 +702,7 @@ export interface Database {
         }
         Returns: Json
       }
+      iniciar_rota_em: { Args: { p_rota_id: string; p_iniciada_em: string }; Returns: Json }
       iniciar_rota: {
         Args: {
           p_rota_id: string
