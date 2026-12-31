@@ -1,3 +1,4 @@
+import { AccessProblemError, problemaDeAcesso, SEM_CONEXAO, SESSAO_ENCERRADA, type AccessStatus } from './accessProblem';
 import { supabase } from './supabase';
 
 const DEMO_COMPANY_ID = '11111111-1111-1111-1111-111111111111';
@@ -34,17 +35,17 @@ export type TrialRegistration = {
 
 export async function requireCompanyId(registration?: TrialRegistration): Promise<string> {
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw new Error('Não foi possível conferir sua sessão. Entre novamente.');
+  if (sessionError) throw new AccessProblemError(SEM_CONEXAO);
   if (!sessionData.session) {
     if (import.meta.env.DEV && isDemoModeActive()) return DEMO_COMPANY_ID;
-    throw new Error('Usuário não autenticado.');
+    throw new AccessProblemError(SESSAO_ENCERRADA);
   }
   const profile = await supabase.rpc('sincronizar_meu_perfil');
-  if (profile.error) throw new Error('Não foi possível preparar seu perfil. Tente novamente.');
+  if (profile.error) throw new AccessProblemError(SEM_CONEXAO);
   for (let attempt = 0; attempt < 2; attempt++) {
     const { data, error } = await supabase.rpc('obter_meu_status_acesso');
-    if (error) throw new Error('Não foi possível conferir seu vínculo empresarial. Tente novamente.');
-    const access = data as {empresa_id?: string; status?: string; papel?: string; mensagem?: string} | null;
+    if (error) throw new AccessProblemError(SEM_CONEXAO);
+    const access = data as AccessStatus | null;
     if (access?.status === 'aprovado' && ['admin', 'gestor'].includes(access.papel || '') && access.empresa_id) {
       localStorage.setItem('ec_active_company_id', access.empresa_id);
       return access.empresa_id;
@@ -58,7 +59,7 @@ export async function requireCompanyId(registration?: TrialRegistration): Promis
       continue;
     }
     localStorage.removeItem('ec_active_company_id');
-    throw new Error(access?.mensagem || 'Acesso de gestão não aprovado nesta empresa.');
+    throw new AccessProblemError(problemaDeAcesso(access));
   }
   throw new Error('Não foi possível preparar sua empresa. Tente novamente.');
 }

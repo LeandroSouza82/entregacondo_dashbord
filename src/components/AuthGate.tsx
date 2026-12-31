@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { requireCompanyId, TrialRegistrationRequiredError } from '../lib/company';
+import { AccessProblemError, SEM_CONEXAO, type AccessProblem } from '../lib/accessProblem';
+import { AccessProblemCard } from './AccessProblemCard';
 import { TrialRegistrationForm } from './TrialRegistrationForm';
 import { AuthEmailActions } from './AuthEmailActions';
 import { EmailCodeForm } from './EmailCodeForm';
@@ -27,6 +29,9 @@ export function AuthGate({ children, initialMode = 'login' }: { children: ReactN
   const allowed = Boolean(session && authorizedUserId === session.user.id);
   const needsRegistration = Boolean(session && registrationUserId === session.user.id);
   const [error, setError] = useState('');
+  const [problema, setProblema] = useState<(AccessProblem & { userId: string }) | null>(null);
+  const [tentativa, setTentativa] = useState(0);
+  const [conferindo, setConferindo] = useState(false);
   const [successMessage, setSuccessMessage] = useState(() => window.location.hash.includes('ativado=1') ? 'Acesso ativado! Entre com seu e-mail e senha para começar.' : window.location.hash.includes('senha=definida') ? 'Senha definida! Entre com seu e-mail e a nova senha.' : '');
   const [busy, setBusy] = useState(false);
   const [confirmationEmail, setConfirmationEmail] = useState('');
@@ -76,6 +81,7 @@ export function AuthGate({ children, initialMode = 'login' }: { children: ReactN
         if (!value) {
           setAuthorizedUserId(null);
           setRegistrationUserId(null);
+          setProblema(null);
         }
         setError('');
       }
@@ -92,26 +98,34 @@ export function AuthGate({ children, initialMode = 'login' }: { children: ReactN
 
     async function validarAcesso() {
       if (!session) return;
+      const userId = session.user.id;
       setError('');
-      setAuthorizedUserId(null);
-      setRegistrationUserId(null);
+      setConferindo(true);
+      // A renovação automática da sessão não pode fechar o painel nem apagar o que está sendo digitado.
+      setAuthorizedUserId(current => current === userId ? current : null);
 
       try {
         await requireCompanyId();
         if (active) {
-          setAuthorizedUserId(session.user.id);
+          setAuthorizedUserId(userId);
           setRegistrationUserId(null);
+          setProblema(null);
         }
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-
-        if (active) {
-          if (err instanceof TrialRegistrationRequiredError) {
-            setRegistrationUserId(session.user.id);
-          } else {
-            setError(msg);
-          }
+        if (!active) return;
+        const falha = err instanceof AccessProblemError ? err.problema : SEM_CONEXAO;
+        if (err instanceof TrialRegistrationRequiredError) {
+          setAuthorizedUserId(null);
+          setProblema(null);
+          setRegistrationUserId(userId);
+        } else {
+          // Falha de internet não tira quem já estava trabalhando; o servidor continua conferindo cada ação.
+          if (falha !== SEM_CONEXAO) setAuthorizedUserId(null);
+          setRegistrationUserId(null);
+          setProblema({ ...falha, userId });
         }
+      } finally {
+        if (active) setConferindo(false);
       }
     }
 
@@ -120,7 +134,12 @@ export function AuthGate({ children, initialMode = 'login' }: { children: ReactN
     return () => {
       active = false;
     };
-  }, [session]);
+  }, [session, tentativa]);
+
+  /** Só neste aparelho: a mesma conta pode estar aberta no aplicativo ou em outro computador. */
+  async function trocarConta() {
+    await supabase.auth.signOut({ scope: 'local' });
+  }
 
   async function login(event: FormEvent) {
     event.preventDefault();
@@ -296,28 +315,18 @@ export function AuthGate({ children, initialMode = 'login' }: { children: ReactN
               setAuthorizedUserId(session.user.id);
               setError('');
             }}
-            onSignOut={async () => { await supabase.auth.signOut(); }}
+            onSignOut={trocarConta}
+          />
+        ) : session && problema?.userId === session.user.id ? (
+          <AccessProblemCard
+            problema={problema}
+            email={session.user.email || ''}
+            conferindo={conferindo}
+            onRetry={() => setTentativa(value => value + 1)}
+            onChangeAccount={() => void trocarConta()}
           />
         ) : session ? (
-          <div className="space-y-4">
-            <p className="text-slate-600 text-sm text-center">{error || 'Conferindo acesso à empresa…'}</p>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg p-2.5 text-sm font-medium transition-colors cursor-pointer"
-                onClick={() => window.location.reload()}
-              >
-                Atualizar acesso
-              </button>
-              <button
-                type="button"
-                className="flex-1 border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg p-2.5 text-sm font-medium transition-colors cursor-pointer"
-                onClick={() => void supabase.auth.signOut()}
-              >
-                Sair
-              </button>
-            </div>
-          </div>
+          <p className="py-8 text-center text-sm text-slate-500 animate-pulse">Conferindo seu acesso…</p>
         ) : (
           <>
             {/* SELETOR DE MODO: JÁ TENHO CONTA | CRIAR NOVA CONTA (PILL STYLE) */}

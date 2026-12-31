@@ -39,7 +39,7 @@ export function useUserProfile(): UserProfile {
 export async function sairDaConta() {
   localStorage.removeItem('ec_demo_auth');
   localStorage.removeItem('ec_active_company_id');
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: 'local' });
   if (window.location.search.includes('demo=')) {
     const url = new URL(window.location.href);
     url.searchParams.delete('demo');

@@ -13,6 +13,7 @@ const fake = `export const isSupabaseConfigured=true;window.calls=[];
 window.phase=new URLSearchParams(location.search).get('phase')||'google';window.fail=false;window.created={};
 let listener;let session={access_token:'synthetic',user:{id:'google-user',email:'google@example.test',user_metadata:{full_name:'Gestor Google'}}};
 window.switchAccount=()=>{session={access_token:'other',user:{id:'other-user',email:'other@example.test',user_metadata:{}}};listener('SIGNED_IN',session);};
+window.renovarSessao=()=>{session={...session};listener('TOKEN_REFRESHED',session);};
 window.signOut=()=>{session=null;listener('SIGNED_OUT',null);};
 export const supabase={auth:{getSession:async()=>({data:{session}}),onAuthStateChange:cb=>{listener=cb;return {data:{subscription:{unsubscribe(){}}}};},signOut:async()=>{window.signOut();return {}; }},
 rpc:async(name,args)=>{window.calls.push({name,args});
@@ -63,8 +64,13 @@ try {
     const before=await page.evaluate(()=>window.calls.filter(c=>c.name==='registrar_teste_empresa').length);
     await page.evaluate(()=>{window.created['other-user']=true;window.switchAccount();});await page.waitForSelector('#dashboard');
     assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='registrar_teste_empresa').length),before,'existing membership never creates another company');
+    // Renovação da sessão: sem internet o painel continua aberto (o mesmo, sem recomeçar); suspenso perde o acesso.
+    await page.evaluate(()=>{document.querySelector('#dashboard').dataset.rascunho='1';window.phase='api-error';window.calls=[];window.renovarSessao();});
+    await page.waitForFunction(()=>window.calls.some(c=>c.name==='obter_meu_status_acesso'));await new Promise(r=>setTimeout(r,200));
+    assert.equal(await page.$eval('#dashboard',e=>e.dataset.rascunho),'1');
+    await page.evaluate(()=>{window.phase='suspended';window.renovarSessao();});await page.waitForFunction(()=>document.body.innerText.includes('Acesso suspenso'));assert.equal(await page.$('#dashboard'),null);
     for(const phase of ['driver','pending','suspended','api-error']){
-      await page.goto(base+'?phase='+phase);await page.waitForFunction(()=>document.body.textContent.includes('Atualizar acesso'));
+      await page.goto(base+'?phase='+phase);await page.waitForFunction(()=>document.body.textContent.includes('Entrar com outra conta'));
       assert.equal(await page.$('#trial-document'),null);assert.equal(await page.$('#dashboard'),null);
       assert.equal(await page.evaluate(()=>window.calls.some(c=>['iniciar_teste_empresa','registrar_teste_empresa'].includes(c.name))),false);
     }

@@ -90,6 +90,16 @@ try{
  const registration=await page.evaluate(()=>window.calls.find(c=>c.name==='registrar_teste_empresa').args.p_cadastro);
  assert.equal(registration.documento,'11222333000181');assert.equal(registration.tipo_pessoa,'pj');
  assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>/cpf|cnpj|documento/.test(k))),false);
- for(const phase of ['missing','suspended','driver']){await page.goto(base+'?phase='+phase);await page.waitForFunction(()=>document.body.textContent.includes('Atualizar acesso'));assert.equal(await page.$('[data-company-identity]'),null);assert.equal(await page.evaluate(()=>window.calls.some(c=>c.name==='registrar_teste_empresa')),false);}
+ for(const phase of ['missing','suspended','driver']){await page.goto(base+'?phase='+phase);await page.waitForFunction(()=>document.body.textContent.includes('Entrar com outra conta'));assert.equal(await page.$('[data-company-identity]'),null);assert.equal(await page.evaluate(()=>window.calls.some(c=>c.name==='registrar_teste_empresa')),false);}
+ // Cada recusa diz o motivo, com qual conta entrou e o que fazer. Falha passageira não fecha o painel de quem trabalha.
+ const texto=()=>page.evaluate(()=>document.querySelector('[role="alert"]')?.innerText||''),clicar=t=>page.evaluate(t=>[...document.querySelectorAll('button')].find(b=>b.textContent===t).click(),t);
+ await page.setViewport({width:390,height:844});
+ await page.goto(base+'?phase=driver');await page.waitForFunction(()=>document.body.innerText.includes('Esta conta é de motorista'));
+ assert.match(await texto(),/entre com a conta de gestor/);assert.match(await texto(),/Você entrou como \S+@/);assert.equal((await texto()).includes('sucesso'),false);
+ if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/acesso-motorista.png'});
+ await page.goto(base+'?phase=suspended');await page.waitForFunction(()=>document.body.innerText.includes('Acesso suspenso'));
+ await page.goto(base+'?phase=missing');await page.waitForFunction(()=>document.body.innerText.includes('Não conseguimos conferir seu acesso'));
+ if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/acesso-internet.png'});
+ await page.evaluate(()=>{window.phase='existing';window.provisioned=true;});await clicar('Tentar de novo');await page.waitForFunction(()=>!document.body.innerText.includes('Não conseguimos conferir')&&document.querySelector('nav'));
  assert.deepEqual(errors,[]);console.log('PASS: two-step signup, no document in auth metadata, CPF registration, mobile CNPJ validation, duplicate recovery guidance, existing managers, trial expiry, billing errors and suspended/driver authorization.');
 }finally{await browser?.close();await server.close();}
