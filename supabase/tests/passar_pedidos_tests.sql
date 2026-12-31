@@ -35,12 +35,15 @@ BEGIN
  IF (SELECT count(*) FROM public.entregas)<>antes OR EXISTS(SELECT 1 FROM public.entregas WHERE id=ANY(ids) AND (status<>'atribuida' OR rota_id<>rt)) OR EXISTS(SELECT 1 FROM public.push_envios) THEN RAISE EXCEPTION 'recusa deixou rastro'; END IF;
 
  PERFORM set_config('request.jwt.claim.sub',gestor,true);
+ INSERT INTO ec_private.assinaturas_empresas(empresa_id) VALUES(company);
+ INSERT INTO ec_private.uso_plano(empresa_id,mes,atendimentos) VALUES(company,date_trunc('month',now() AT TIME ZONE 'America/Sao_Paulo')::date,1000);
  r:=public.passar_pedidos_para_motorista(ids[1:2]||ids[2:2],b);
  IF (r->>'quantidade')::int<>2 THEN RAISE EXCEPTION 'quantidade: %',r; END IF;
  IF (SELECT count(*) FROM public.entregas e JOIN public.pedidos_fluxo f ON f.entrega_id=e.id AND f.etapa='ofertado' AND f.motorista_id=b JOIN public.ocorrencias_resolvidas o ON o.nova_entrega_id=e.id AND o.entrega_id=ANY(ids[1:2])
    WHERE e.motorista_id=b AND e.status='atribuida' AND e.prioridade='alta' AND e.observacoes_gestor LIKE 'Obs %' AND e.cliente_endereco_id=addr)<>2 THEN RAISE EXCEPTION 'pedido novo incompleto'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.entregas WHERE motorista_id=b AND destinatario_nome='Cliente 1' AND janela_data=current_date+1 AND janela_inicio='14:00' AND janela_fim='16:00') THEN RAISE EXCEPTION 'perdeu o horário combinado'; END IF;
  IF EXISTS(SELECT 1 FROM public.entregas WHERE id=ANY(ids[1:2]) AND (status<>'cancelada' OR rota_id IS NOT NULL)) THEN RAISE EXCEPTION 'continuou com o primeiro'; END IF;
+ IF (SELECT atendimentos FROM ec_private.uso_plano WHERE empresa_id=company)<>1000 THEN RAISE EXCEPTION 'passar gastou o limite'; END IF;
  -- Dois pedidos, um aviso. Um terceiro, com pacote, entra no mesmo aviso e muda o texto.
  IF (SELECT array_agg(tipo||quantidade) FROM public.push_envios WHERE user_id=ma::uuid) IS DISTINCT FROM ARRAY['pedido_cancelado2'] THEN RAISE EXCEPTION 'aviso não juntou'; END IF;
  PERFORM public.passar_pedidos_para_motorista(ids[3:3],b);

@@ -16,6 +16,8 @@ type Dependencies = {
   record: (params: Record<string, unknown>) => Promise<boolean>;
   lookup?: (jwt: string, company: string) => Promise<{id: string; preapproval_id?: string; ambiente: string} | null>;
   sync?: (params: Record<string, unknown>) => Promise<boolean>;
+  reviewSecret?: string;
+  claimReviews?: () => Promise<PaymentContext[]>;
   fetch: typeof fetch;
   reportProviderFailure?: (diagnostic: BillingDiagnostic) => void;
   reportCheckoutFailure?: (diagnostic: CheckoutDiagnostic) => void;
@@ -91,7 +93,60 @@ async function syncSubscription(deps: Dependencies, id: string, expectedCheckout
     p_status: subscription.status, p_atualizado_em: subscription.last_modified,
     p_inicio_cobranca: subscription.auto_recurring?.start_date || null,
     p_proxima_cobranca: subscription.next_payment_date || null})) throw new Error('Subscription not recorded');
-  return subscription.status;
+  return { estado: subscription.status as string, merchant: String(merchant.id) };
+}
+
+/** Single gate for every charge: only a payment of this plan, received by this account, is recorded. */
+async function recordCharge(deps: Dependencies, context: PaymentContext, payment: any, merchant: string) {
+  if (String(payment.collector_id) !== merchant || payment.live_mode !== deps.live
+    || Number(payment.transaction_amount) !== 149.90
+    || payment.currency_id !== 'BRL' || !Number.isFinite(Date.parse(payment.date_last_updated))) throw new Error('Invalid payment');
+  const status = Number(payment.transaction_amount_refunded || 0) > 0 ? 'refunded' : payment.status;
+  const ok = await deps.record({ p_checkout_id: context.checkout_id, p_preapproval_id: context.preapproval_id,
+    p_pagamento_id: String(payment.id), p_status: status, p_valor: Number(payment.transaction_amount), p_moeda: payment.currency_id,
+    p_aprovado_em: payment.date_approved || null, p_atualizado_em: payment.date_last_updated });
+  if (!ok) throw new Error('Payment not recorded');
+  return status as string;
+}
+
+/** Asks Mercado Pago for the state of the subscription and its latest charges, so a lost notification never blocks who paid. */
+async function reconcileSubscription(deps: Dependencies, context: PaymentContext) {
+  const { estado, merchant } = await syncSubscription(deps, context.preapproval_id, context.checkout_id);
+  if (estado === 'pending') return { estado, pagamento: null };
+  const found = await mp(deps, `/authorized_payments/search?preapproval_id=${context.preapproval_id}&limit=50`);
+  if (!Array.isArray(found?.results)) throw new Error('Invalid invoices');
+  // Oldest first: each month extends the previous one.
+  const invoices = found.results.filter((i: any) => String(i?.preapproval_id) === context.preapproval_id && /^\d{1,30}$/.test(String(i?.payment?.id)))
+    .sort((a: any, b: any) => Date.parse(a.debit_date || a.date_created) - Date.parse(b.debit_date || b.date_created)).slice(-6);
+  let pagamento: string | null = null; let failed = false;
+  for (const invoice of invoices) {
+    try {
+      const id = String(invoice.payment.id), payment = await mp(deps, '/v1/payments/' + id);
+      if (String(payment.id) !== id) throw new Error('Wrong payment');
+      pagamento = await recordCharge(deps, context, payment, merchant);
+    } catch { failed = true; } // One odd charge cannot hide the others.
+  }
+  if (failed) throw new Error('Charge not reconciled');
+  return { estado, pagamento };
+}
+
+/** Hourly server job. The database decides whose turn it is. */
+export function createSubscriptionReview(deps: Dependencies) {
+  return async (req: Request) => {
+    if (req.method !== 'POST') return reply(405, {});
+    if (!deps.accessToken || (deps.reviewSecret || '').length < 32 || !deps.claimReviews) return reply(503, {});
+    const digest = async (value: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)));
+    const [sent, expected] = await Promise.all([digest(req.headers.get('x-push-worker-secret') || ''), digest(deps.reviewSecret!)]);
+    let difference = 0; for (let i = 0; i < sent.length; i++) difference |= sent[i] ^ expected[i];
+    if (difference !== 0) return reply(401, {});
+    try {
+      let conferidas = 0, falhas = 0;
+      for (const item of await deps.claimReviews()) {
+        try { await reconcileSubscription(deps, item); conferidas++; } catch { falhas++; }
+      }
+      return reply(200, { conferidas, falhas });
+    } catch { return reply(500, { error: 'Não foi possível conferir as assinaturas.' }); }
+  };
 }
 
 export function createCheckoutHandler(deps: Dependencies) {
@@ -117,8 +172,7 @@ export function createCheckoutHandler(deps: Dependencies) {
         if (!saved?.preapproval_id) return reply(200, { estado: 'sem_checkout' }, origin);
         if (saved.ambiente !== (deps.live ? 'production' : 'test')) return reply(503, { error: 'Pagamentos ainda estão em validação.' }, origin);
         stage = 'reconcile';
-        const estado = await syncSubscription(deps, saved.preapproval_id, saved.id);
-        return reply(200, { estado }, origin);
+        return reply(200, await reconcileSubscription(deps, { checkout_id: saved.id, preapproval_id: saved.preapproval_id }), origin);
       }
       // reserve validates the JWT and approved manager membership on the server.
       stage = 'reserve';
@@ -128,8 +182,8 @@ export function createCheckoutHandler(deps: Dependencies) {
       if (checkout.ambiente !== (deps.live ? 'production' : 'test')) return reply(503, { error: 'Pagamentos ainda estão em validação. Tente novamente mais tarde.' }, origin);
       if (checkout.url) {
         stage = 'reconcile';
-        const estado = await syncSubscription(deps, String(checkout.preapproval_id), checkout.id);
-        if (estado === 'authorized') return reply(200, { estado }, origin);
+        const { estado, pagamento } = await reconcileSubscription(deps, { checkout_id: checkout.id, preapproval_id: String(checkout.preapproval_id) });
+        if (estado === 'authorized') return reply(200, { estado, pagamento }, origin);
         if (estado !== 'pending') return reply(409, { error: 'A assinatura foi pausada ou cancelada. Atualize a situação antes de continuar.' }, origin);
         return reply(200, { url: checkoutUrl(checkout.url) }, origin);
       }
@@ -238,13 +292,7 @@ export function createSubscriptionWebhook(deps: Dependencies) {
         context = saved; payment = await mp(deps, '/v1/payments/' + id);
         if (String(payment.id) !== id) throw new Error('Wrong payment');
       }
-      if (String(payment.collector_id) !== await merchantId() || payment.live_mode !== deps.live
-        || Number(payment.transaction_amount) !== 149.90
-        || payment.currency_id !== 'BRL' || !Number.isFinite(Date.parse(payment.date_last_updated))) throw new Error('Invalid payment');
-      const ok = await deps.record({ p_checkout_id: context.checkout_id, p_preapproval_id: context.preapproval_id,
-        p_pagamento_id: String(payment.id), p_status: Number(payment.transaction_amount_refunded || 0) > 0 ? 'refunded' : payment.status, p_valor: Number(payment.transaction_amount), p_moeda: payment.currency_id,
-        p_aprovado_em: payment.date_approved || null, p_atualizado_em: payment.date_last_updated });
-      if (!ok) throw new Error('Payment not recorded');
+      await recordCharge(deps, context, payment, await merchantId());
       return reply(200, { received: true });
     } catch { return reply(500, { error: 'Não foi possível conferir a notificação.' }); }
   };

@@ -15,6 +15,7 @@ const deps={accessToken:'TEST-only',webhookSecret:'test-secret',publicUrl:'https
   if(url.endsWith('/preapproval')&&init.method==='POST'){creates++;return Response.json({id:'sub-1',init_point:'https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=sub-1',auto_recurring:JSON.parse(init.body).auto_recurring});}
   if(url.endsWith('/preapproval/sub-1'))return Response.json({id:'sub-1',external_reference:reference,collector_id:collector,status,last_modified:now,
    auto_recurring:{start_date:end,frequency:1,frequency_type:'months',transaction_amount:149.90,currency_id:'BRL'},next_payment_date:end});
+  if(url.includes('/authorized_payments/search'))return Response.json({results:[]});
   throw Error('Unexpected external request');}};
 const req=(body)=>new Request('https://server.test/checkout',{method:'POST',headers:{authorization:'Bearer valid',origin:deps.publicUrl,'content-type':'application/json'},body:JSON.stringify({empresa_id:company,...body})});
 const handler=createCheckoutHandler(deps);

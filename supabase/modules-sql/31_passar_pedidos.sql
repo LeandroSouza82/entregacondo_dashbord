@@ -43,6 +43,9 @@ BEGIN
   -- A entrega sai antes da coleta dela. As regras e o aviso são os mesmos do cancelamento.
   FOR item IN SELECT id FROM public.entregas WHERE id=ANY(ids) ORDER BY (coleta_origem_id IS NULL),id LOOP
     PERFORM public.cancelar_pedido_com_motorista(item.id); END LOOP;
+  -- É o mesmo atendimento com outro motorista: não gasta o limite do mês de novo.
+  UPDATE ec_private.uso_plano SET atendimentos=greatest(0,atendimentos-n)
+    WHERE empresa_id=company AND mes=date_trunc('month',now() AT TIME ZONE 'America/Sao_Paulo')::date;
   r:=public.enviar_pedidos_motorista(jsonb_build_object('empresa_id',company,'motorista_id',p_motorista_id,
     'idempotency_key','passar:'||gen_random_uuid(),'ordem_paradas_json',mapa,'paradas',paradas));
   -- Se o outro não pode receber, nada sai do primeiro.

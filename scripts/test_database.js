@@ -95,6 +95,7 @@ try {
    console.log(name+': aceitação, retirada e isolamento de pedidos passaram.');
    await db.query(read('supabase/tests/conferencia_retirada_tests.sql'));
    await db.query(read('supabase/tests/passar_pedidos_tests.sql'));
+   await db.query(read('supabase/tests/assinatura_inteligente_tests.sql'));
    console.log(name+': conferência dos pacotes e cancelamento com o motorista passaram.');
    const tests=await db.query(read('supabase/tests/security_and_approval_tests.sql'));
    const summary=(Array.isArray(tests)?tests:[tests]).find(r=>r.fields?.some(f=>f.name==='passed'));

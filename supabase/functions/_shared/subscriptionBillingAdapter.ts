@@ -28,6 +28,11 @@ export const billing = {
     const { data, error } = await client.rpc('sincronizar_assinatura_provedor', { ...params, p_ambiente: environment });
     if (error) throw error; return data === true;
   },
+  reviewSecret: Deno.env.get('PUSH_WORKER_SECRET') || '',
+  claimReviews: async () => {
+    const { data, error } = await client.rpc('reivindicar_assinaturas_para_conferir', { p_ambiente: environment });
+    if (error) throw error; return data || [];
+  },
   reserve: async (jwt: string, company: string) => {
     const publicKey = Deno.env.get('SUPABASE_ANON_KEY')!;
     const userClient = createClient(url, publicKey, { global: { headers: { Authorization: 'Bearer ' + jwt } }, auth: { persistSession: false, autoRefreshToken: false } });

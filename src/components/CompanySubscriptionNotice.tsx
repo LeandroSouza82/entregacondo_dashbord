@@ -8,8 +8,10 @@ type Subscription = {
   teste_fim?: string; pago_ate?: string; servidor_em: string;
   atendimentos_mes?: number; limite_atendimentos?: number;
   checkout_estado?: 'pending' | 'authorized' | 'paused' | 'cancelled' | null;
-  checkout_pendente?: boolean; cobranca_inicio?: string | null;
+  checkout_pendente?: boolean; cobranca_inicio?: string | null; proxima_cobranca?: string | null;
+  acesso_ate?: string; pagamento_estado?: string | null;
 };
+const TROCAR_CARTAO = 'O cartão foi recusado. Entre no Mercado Pago com a conta usada na contratação, abra Assinaturas e troque o cartão.';
 function dateTime(value?: string | null) {
   if (!value || !Number.isFinite(Date.parse(value))) return 'a data informada no checkout';
   return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(value));
@@ -76,7 +78,9 @@ export function CompanySubscriptionNotice({ emCartao = false }: { emCartao?: boo
         throw err;
       }
       if (consultar || data?.estado === 'authorized') {
-        setMessage(data?.estado === 'authorized'
+        setMessage(data?.pagamento === 'approved' ? 'Pagamento confirmado pelo Mercado Pago. Seu acesso está atualizado.'
+          : data?.pagamento === 'rejected' ? TROCAR_CARTAO
+          : data?.estado === 'authorized'
           ? 'Contratação confirmada pelo Mercado Pago. A liberação paga depende da confirmação da mensalidade.'
           : data?.estado === 'sem_checkout' ? 'Nenhuma contratação iniciada. Você pode assinar pelo botão abaixo.'
           : 'Situação conferida. Se ainda estiver pendente, conclua a contratação no Mercado Pago.');
@@ -99,23 +103,27 @@ export function CompanySubscriptionNotice({ emCartao = false }: { emCartao?: boo
   const trial = subscription.estado === 'teste';
   const paid = subscription.estado === 'ativa';
   const suspended = subscription.estado === 'suspensa';
+  const grace = subscription.estado === 'tolerancia';
+  const recusado = !paid && subscription.pagamento_estado === 'rejected';
   const authorized = subscription.checkout_estado === 'authorized';
   const paused = subscription.checkout_estado === 'paused';
   const canSubscribe = !paid && !suspended && !authorized && !paused;
   // Plano pago e em dia não precisa de aviso em todas as telas.
   if (!emCartao && paid && !message && !error && !returned) return null;
-  const tone = !subscription.operacional || suspended ? 'border-red-200 bg-red-50' : 'border-[#E5E9F0] bg-white';
+  const tone = !subscription.operacional || suspended ? 'border-red-200 bg-red-50' : grace ? 'border-amber-200 bg-amber-50' : 'border-[#E5E9F0] bg-white';
   return <section id="assinatura" aria-label="Assinatura da empresa" className={`text-sm text-slate-700 ${emCartao ? 'rounded-2xl border p-5 sm:px-[22px]' : 'border-b px-4 py-3 sm:px-8'} ${tone}`}>
     {emCartao && <h2 className="mb-3 text-[17px] font-extrabold text-navy-800">Plano</h2>}
     <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-3">
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${paid ? 'bg-emerald-50 text-emerald-800' : trial ? 'bg-terracotta-50 text-terracotta-800' : 'bg-red-100 text-red-800'}`}>
-            {trial ? `Teste grátis: ${subscription.dias_restantes} dias restantes` : paid ? 'Assinatura ativa' : suspended ? 'Assinatura suspensa' : 'Seu período de acesso terminou'}
+          <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${paid ? 'bg-emerald-50 text-emerald-800' : trial ? 'bg-terracotta-50 text-terracotta-800' : grace ? 'bg-amber-100 text-amber-900' : 'bg-red-100 text-red-800'}`}>
+            {trial ? `Teste grátis: ${subscription.dias_restantes} dias restantes` : paid ? 'Assinatura ativa' : suspended ? 'Assinatura suspensa' : grace ? 'Mensalidade ainda não confirmada' : 'Seu período de acesso terminou'}
           </span>
           <span className="text-[13px] text-slate-600">Plano de R$ 149,90/mês por empresa · até 3 motoristas ativos e 1.000 atendimentos por mês.</span>
         </p>
-        {authorized && <p className="mt-1.5 text-[13px] font-semibold text-navy-800">Contratação confirmada no Mercado Pago.{trial ? ` Primeira cobrança prevista para ${dateTime(subscription.cobranca_inicio || subscription.teste_fim)}.` : ' Aguardando confirmação da mensalidade para liberar o período pago.'}</p>}
+        {authorized && <p className="mt-1.5 text-[13px] font-semibold text-navy-800">Contratação confirmada no Mercado Pago.{trial ? ` Primeira cobrança prevista para ${dateTime(subscription.cobranca_inicio || subscription.teste_fim)}.` : paid ? (subscription.proxima_cobranca ? ` Próxima cobrança em ${dateTime(subscription.proxima_cobranca)}.` : '') : ' Aguardando confirmação da mensalidade para liberar o período pago.'}</p>}
+        {grace && <p className="mt-1.5 text-[13px] font-semibold text-amber-900">Você pode continuar trabalhando até {dateTime(subscription.acesso_ate)}. Conferimos o pagamento sozinhos, de hora em hora.</p>}
+        {recusado && <p className="mt-1.5 text-[13px] font-semibold text-red-800">{TROCAR_CARTAO}</p>}
         {subscription.checkout_pendente && !authorized && <p className="mt-1.5 text-[13px]">Contratação iniciada, ainda pendente. Continue no Mercado Pago para confirmar o meio de pagamento.</p>}
         {!subscription.operacional && <p className="mt-1.5 text-[13px] font-semibold text-red-800">Seus dados continuam disponíveis para consulta. Novas operações e conclusões de atendimentos ficam bloqueadas até a confirmação do pagamento.{suspended ? ' Consulte o suporte para regularizar a suspensão.' : ''}</p>}
         <details open={emCartao} className="group mt-1">

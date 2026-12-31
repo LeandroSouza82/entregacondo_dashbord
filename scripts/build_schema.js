@@ -83,6 +83,7 @@ const FILE_ORDER = [
   path.join(MODULES_DIR, '29_inicio_sem_internet.sql'),
   path.join(MODULES_DIR, '30_avisos_e_aceite.sql'),
   path.join(MODULES_DIR, '31_passar_pedidos.sql'),
+  path.join(MODULES_DIR, '32_assinatura_inteligente.sql'),
 ];
 
 function buildSchema() {
