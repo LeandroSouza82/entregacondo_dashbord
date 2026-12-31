@@ -1,7 +1,7 @@
 import { LogOut, Plus } from 'lucide-react';
 import { EntregaCondoLogo } from '../common/EntregaCondoLogo';
 import { useCompanyIdentity } from '../../lib/companyIdentity';
-import { trialProgress, useSubscriptionSummary } from '../../lib/subscriptionSummary';
+import { planAlert, trialProgress, useSubscriptionSummary } from '../../lib/subscriptionSummary';
 import { sairDaConta, useUserProfile } from '../../lib/userProfile';
 import { COMPANY_NAV, MAIN_NAV, menuTabOf, type ActiveTab, type NavItem } from './navigation';
 import { useDriverBadge } from './useDriverBadge';
@@ -18,19 +18,21 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
   const driverBadge = useDriverBadge();
   const subscription = useSubscriptionSummary();
   const trial = subscription && !subscription.legado && subscription.estado === 'teste' ? subscription : null;
+  const alerta = planAlert(subscription);
   const dias = trial?.dias_restantes ?? 0;
   const current = menuTabOf(activeTab);
 
   const renderItem = ({ id, label, icon: Icon }: NavItem) => {
     const active = current === id;
     const badge = id === 'drivers' ? driverBadge : null;
+    const aviso = id === 'settings' ? alerta : null;
     return (
       <button
         key={id}
         type="button"
         onClick={() => onTabChange(id)}
         aria-current={active ? 'page' : undefined}
-        aria-label={badge ? `${label} · ${badge.label}` : undefined}
+        aria-label={badge ? `${label} · ${badge.label}` : aviso ? `${label} · ${aviso}` : undefined}
         className={`flex min-h-[46px] w-full items-center gap-3 rounded-[10px] px-3 text-[15px] font-semibold transition-colors ${
           active ? 'bg-navy-600 text-white' : 'text-[#A9B6CB] hover:bg-[#16243A] hover:text-white'
         }`}
@@ -38,6 +40,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
         <Icon className="h-5 w-5 shrink-0" />
         <span className="truncate">{label}</span>
         {badge && <span className="ml-auto rounded-full bg-terracotta-600 px-2 py-0.5 text-xs font-bold text-white">{badge.text}</span>}
+        {aviso && <span aria-hidden="true" className="ml-auto h-2.5 w-2.5 rounded-full bg-[#FACC15]" />}
       </button>
     );
   };

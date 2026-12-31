@@ -11,7 +11,7 @@ const session=window.phase==='anonymous'?null:{access_token:'synthetic',user};
 function query(table){const q={select(){return q;},eq(){return q;},in(){return q;},gte(){return q;},lt(){return q;},order(){return q;},limit(){return q;},range(){return q;},single:async()=>({data:{nome:'Essenza Teste'}}),maybeSingle:async()=>({data:null}),then(ok,bad){return Promise.resolve({data:[],count:0}).then(ok,bad);}};return q;}
 export const supabase={auth:{getSession:async()=>({data:{session}}),getUser:async()=>({data:{user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signUp:async args=>{window.signup=args;return {data:{user:{...user,email_confirmed_at:null},session:null}};},signOut:async()=>({})},
 from(table){window.calls.push({table});return query(table);},channel(){return{on(){return this;},subscribe(){return this;}};},removeChannel(){},
-functions:{invoke:async(name,body)=>{window.calls.push({name,body});return {error:{message:'not configured'}};}},
+functions:{invoke:async(name,body)=>{window.calls.push({name,body});if(name==='assinatura-pix'&&window.pix)return window.pix(body.body);return {error:{message:'not configured'}};}},
 rpc:async(name,args)=>{window.calls.push({name,args});
 if(name==='sincronizar_meu_perfil')return {data:{sucesso:true}};
 if(name==='obter_meu_status_acesso'){
@@ -45,6 +45,35 @@ try{
  await page.evaluate(()=>{window.assinatura={estado:'tolerancia',operacional:true,checkout_estado:'authorized',pagamento_estado:'rejected',teste_fim:'2026-12-01T12:00:00Z',acesso_ate:'2027-01-05T13:00:00Z'};window.dispatchEvent(new Event('focus'));});
  await page.waitForFunction(()=>{const x=document.querySelector('[aria-label="Assinatura da empresa"]')?.innerText||'';return x.includes('continuar trabalhando até 05/01/2027')&&x.includes('O cartão foi recusado')&&x.includes('Conferir no Mercado Pago')&&!x.includes('ficam bloqueadas');});
  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/tolerancia.png'});
+ // Pix: faixa fina, sinal no menu, QR Code e liberação percebida sozinha.
+ for(const [nome,w,h] of [['computador',1200,900],['celular',390,844]]){
+  await page.setViewport({width:w,height:h});await page.goto(base+'?phase=existing');await page.waitForSelector('[aria-label="Assinatura da empresa"]');
+  const mudar=a=>page.evaluate(a=>{window.assinatura={forma:'pix',operacional:true,checkout_estado:null,pix_liberado:true,...a};window.dispatchEvent(new Event('focus'));},a),faixa='[aria-label="Aviso do plano"]';
+  const some=()=>page.waitForFunction(()=>!document.querySelector('[aria-label="Aviso do plano"]')&&!document.querySelector('[aria-label*="Seu plano"]'));
+  const foto=async n=>{if(process.env.SCREENSHOT_DIR)await page.screenshot({path:`${process.env.SCREENSHOT_DIR}/pix-${nome}-${n}.png`});};
+  await mudar({estado:'ativa',dias_restantes:6});await some();assert.equal(await page.$('[aria-label="Assinatura da empresa"]'),null,'pago e em dia não mostra nada');
+  await mudar({estado:'ativa',dias_restantes:5});await page.waitForFunction(()=>document.querySelector('[aria-label="Aviso do plano"]')?.innerText.includes('Seu plano vence em 5 dias.')&&document.querySelector('nav [aria-label*="Seu plano vence em 5 dias"]'));await foto('amarelo');
+  assert.ok(await page.$eval(faixa,e=>e.getBoundingClientRect().height)<(w<500?110:70),'faixa pequena');
+  await mudar({estado:'tolerancia',dias_restantes:0,acesso_ate:'2027-01-05T13:00:00Z'});await page.waitForFunction(()=>document.querySelector('[aria-label="Aviso do plano"]')?.innerText.includes('trabalhar até 05/01/2027'));await foto('laranja');
+  await mudar({estado:'expirada',operacional:false,dias_restantes:0});await page.waitForFunction(()=>document.querySelector('[aria-label="Aviso do plano"]')?.innerText.includes('pausadas'));await foto('vermelho');
+  await page.evaluate(()=>{window.calls=[];window.pixStatus='pending';window.pix=b=>b.acao==='criar'?(window.semPix?{error:{context:{json:async()=>({error:'O Pix não está disponível agora.'})}}}:{data:{pix_id:'p1',status:'pending',qr:'00020126580014br.gov.bcb.pix0136teste',qr_imagem:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',expira_em:'2027-01-01T15:00:00Z'}}):{data:{status:window.pixStatus}};window.semPix=true;});
+  await page.click(faixa+' button');await page.waitForFunction(()=>document.querySelector('[role="dialog"]')?.innerText.includes('não está disponível agora'));
+  await page.evaluate(()=>{window.semPix=false;[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent==='Tentar de novo').click();});
+  await page.waitForFunction(()=>document.querySelector('[role="dialog"] img')?.complete&&document.querySelector('[role="dialog"] input').value.startsWith('000201'));
+  assert.equal(await page.$eval('[role="dialog"] img',i=>i.naturalWidth>0),true);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await foto('qrcode');
+  await new Promise(r=>setTimeout(r,5600));assert.ok(await page.evaluate(()=>window.calls.some(c=>c.body?.body?.acao==='conferir'&&c.body.body.pix_id==='p1')));assert.equal(await page.evaluate(()=>document.body.innerText.includes('Pagamento confirmado')),false);
+  await page.evaluate(()=>{window.pixStatus='approved';window.assinatura={forma:'pix',operacional:true,estado:'ativa',dias_restantes:31,pix_liberado:false};});
+  await page.waitForFunction(()=>document.querySelector('[role="dialog"]')?.innerText.includes('Pagamento confirmado'));await foto('confirmado');
+  await page.evaluate(()=>[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent==='Voltar ao trabalho').click());await some();assert.equal(await page.$('[role="dialog"]'),null);
+  const n=await page.evaluate(()=>window.calls.length);await new Promise(r=>setTimeout(r,5600));assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='assinatura-pix').length)<=n,true);
+ }
+ // Cartão recusado e teste grátis mostram as duas formas; cartão ativo não oferece Pix.
+ await page.setViewport({width:1200,height:900});
+ for(const [a,cartao,pix] of [[{estado:'teste',forma:null,pix_liberado:true},true,true],[{estado:'tolerancia',forma:'cartao',checkout_estado:'authorized',pagamento_estado:'rejected',pix_liberado:true},false,true],[{estado:'tolerancia',forma:'cartao',checkout_estado:'authorized',pix_liberado:false},false,false]]){
+  await page.evaluate(a=>{window.assinatura={operacional:true,marca:Math.random(),...a};window.dispatchEvent(new Event('focus'));},a);await new Promise(r=>setTimeout(r,300));
+  const bs=await page.$$eval('[aria-label="Assinatura da empresa"] button',b=>b.map(x=>x.textContent));assert.deepEqual([bs.some(b=>b.startsWith('Assinar no cartão')),bs.includes('Pagar 1 mês com Pix')],[cartao,pix],JSON.stringify(a)+bs);
+ }
+ if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/pix-formas.png'});
  // Existing managers never see the new registration or receive a fresh trial.
  await page.goto(base+'?phase=existing');await page.waitForSelector('[aria-label="Assinatura da empresa"]');
  assert.equal(await page.$('#trial-document'),null);assert.equal(await page.evaluate(()=>window.calls.some(c=>c.name==='registrar_teste_empresa')),false);

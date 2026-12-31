@@ -41,7 +41,8 @@ BEGIN
     'valor_mensal',a.valor_mensal,'limite_motoristas',a.limite_motoristas,'limite_atendimentos',a.limite_atendimentos,
     'atendimentos_mes',coalesce(used,0),'motoristas_ativos',active_drivers,
     'checkout_estado',c.estado_provedor,'checkout_pendente',c.preapproval_id IS NOT NULL AND c.estado_provedor='pending',
-    'cobranca_inicio',c.inicio_cobranca,'proxima_cobranca',c.proxima_cobranca,'pagamento_estado',ultimo);
+    'cobranca_inicio',c.inicio_cobranca,'proxima_cobranca',c.proxima_cobranca,'pagamento_estado',ultimo,
+    'forma',ec_private.assinatura_forma(p_empresa_id),'pix_liberado',ec_private.pix_assinatura_bloqueio(p_empresa_id) IS NULL);
 END $$;
 REVOKE ALL ON FUNCTION public.obter_minha_assinatura(uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.obter_minha_assinatura(uuid) TO authenticated;

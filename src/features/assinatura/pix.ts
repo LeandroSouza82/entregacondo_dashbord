@@ -1,0 +1,16 @@
+import { requireCompanyId } from '../../lib/company';
+import { supabase } from '../../lib/supabase';
+
+export type PixAberto = { pix_id: string; status: string; qr?: string; qr_imagem?: string; expira_em?: string };
+
+async function chamar<T>(corpo: Record<string, unknown>): Promise<T> {
+  const empresa_id = await requireCompanyId();
+  const { data, error } = await supabase.functions.invoke('assinatura-pix', { body: { empresa_id, ...corpo } });
+  if (!error) return data as T;
+  let aviso: unknown;
+  try { aviso = (await error.context?.json())?.error; } catch { /* Resposta sem mensagem. */ }
+  throw new Error(typeof aviso === 'string' ? aviso : 'Não foi possível falar com o Mercado Pago. Confira a internet e tente de novo.');
+}
+
+export const gerarPix = () => chamar<PixAberto>({ acao: 'criar' });
+export const conferirPix = async (pix_id: string) => (await chamar<{ status: string }>({ acao: 'conferir', pix_id })).status;

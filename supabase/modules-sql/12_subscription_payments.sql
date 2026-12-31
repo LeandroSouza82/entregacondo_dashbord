@@ -73,12 +73,7 @@ BEGIN
  VALUES(p_pagamento_id,c.id,p_status,p_aprovado_em,p_atualizado_em,coverage,p_valor)
  ON CONFLICT(pagamento_id) DO UPDATE SET status=excluded.status,aprovado_em=excluded.aprovado_em,
   atualizado_em=excluded.atualizado_em,cobertura_ate=excluded.cobertura_ate;
- UPDATE ec_private.assinaturas_empresas SET
-  pago_ate=(SELECT max(p.cobertura_ate) FROM ec_private.pagamentos_assinatura p
-   JOIN ec_private.checkouts_assinatura x ON x.id=p.checkout_id WHERE x.empresa_id=c.empresa_id AND p.status='approved'),
-  suspensa=EXISTS(SELECT 1 FROM ec_private.pagamentos_assinatura p JOIN ec_private.checkouts_assinatura x ON x.id=p.checkout_id
-   WHERE x.empresa_id=c.empresa_id AND p.status='charged_back')
- WHERE empresa_id=c.empresa_id;
+ PERFORM ec_private.recalcular_acesso_pago(c.empresa_id);
  RETURN true;
 END;
 $$;
