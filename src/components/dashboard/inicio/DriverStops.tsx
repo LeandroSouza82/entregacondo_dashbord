@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { semSinalHa } from '../../../features/inicio/resumoInicio';
 import type { MotoristaDoInicio } from '../../../features/inicio/carregarInicio';
 import type { EntregaDaLista } from '../../../features/deliveries/carregarEntregas';
-import { countByGroup, statusGroup } from '../../../features/deliveries/deliveryList';
+import { AGUARDANDO_ACEITE, countByGroup, statusGroup } from '../../../features/deliveries/deliveryList';
 import { DriverStopTabs, type AbaDeParadas } from './DriverStopTabs';
 
 const hora = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -36,6 +36,7 @@ export function DriverStops({ motorista, paradas, motivos }: { motorista: Motori
                   ? <span className="text-[13px] font-semibold text-red-800">{motivos[p.id]}</span>
                   : <span className="truncate text-[13px] text-[#55657C]">{p.clientes_enderecos?.endereco_completo || 'Endereço não informado'}</span>}
               </span>
+              {p.status === AGUARDANDO_ACEITE && <span className="shrink-0 text-[13px] font-semibold text-amber-900">Esperando aceitar</span>}
               {p.data_hora_entrega && <span className="shrink-0 text-[13px] text-[#55657C]">{hora.format(new Date(p.data_hora_entrega))}</span>}
             </li>
           ))}

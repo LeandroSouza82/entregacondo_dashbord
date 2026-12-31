@@ -1,6 +1,6 @@
 import { mensagemProblemaPadrao } from '../empresa/mensagemProblema';
 import { normalizeCustomerWhatsApp } from '../routes/services/customerContact';
-import { statusGroup, type StatusGroup } from './deliveryList';
+import { AGUARDANDO_ACEITE, statusGroup, type StatusGroup } from './deliveryList';
 
 const TEXTO: Record<Exclude<StatusGroup, 'todas' | 'com_problema'>, string> = {
   a_caminho: 'Seu pedido está a caminho.',
@@ -16,6 +16,6 @@ export function linkWhatsApp(telefone: string | null | undefined, empresa: strin
   if (!numero) return null;
   const grupo = statusGroup(status);
   const mensagem = grupo === 'com_problema' ? mensagemProblema || mensagemProblemaPadrao(empresa)
-    : `Olá! ${empresa ? `Aqui é da ${empresa}. ` : ''}${TEXTO[grupo]}`;
+    : `Olá! ${empresa ? `Aqui é da ${empresa}. ` : ''}${status === AGUARDANDO_ACEITE ? 'Já estamos cuidando do seu pedido.' : TEXTO[grupo]}`;
   return `https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`;
 }

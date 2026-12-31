@@ -59,8 +59,12 @@ BEGIN
  r:=public.tentar_entrega_novamente(ids[2],driver);
  IF r->>'sucesso' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'não reenviou: %',r; END IF;
  novo:=(r->>'nova_entrega_id')::uuid;
+ UPDATE public.push_dispositivos SET ativo=false;
+ INSERT INTO public.push_dispositivos(id,user_id,empresa_id,token) VALUES('99999999-0000-0000-0000-000000000028',motorista::uuid,company,'token-de-teste-cancelamento');
+ DELETE FROM public.push_envios;
  -- Oferta que o motorista nem aceitou: some, e a rota vazia não fica aberta.
  PERFORM public.cancelar_pedido_com_motorista(novo);
+ IF EXISTS(SELECT 1 FROM public.push_envios WHERE tipo='pedido_cancelado') THEN RAISE EXCEPTION 'avisou pedido que ele nem aceitou'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.entregas WHERE id=novo AND status='cancelada' AND rota_id IS NULL) THEN RAISE EXCEPTION 'oferta cancelada'; END IF;
  IF EXISTS(SELECT 1 FROM public.rotas_planejadas WHERE motorista_id=driver AND id<>rt AND status IN ('planejada','em_execucao')) THEN RAISE EXCEPTION 'rota vazia aberta'; END IF;
 
@@ -87,6 +91,7 @@ BEGIN
  EXCEPTION WHEN OTHERS THEN IF SQLERRM NOT LIKE '%já chegou%' THEN RAISE; END IF; END;
  PERFORM public.cancelar_pedido_com_motorista(ids[3]);
  PERFORM public.cancelar_pedido_com_motorista(ids[3]);
+ IF (SELECT count(*) FROM public.push_envios WHERE evento='cancelado:'||ids[3] AND rota_id=rt AND quantidade=1)<>1 THEN RAISE EXCEPTION 'aviso de cancelamento'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.entregas WHERE id=ids[3] AND status='cancelada' AND rota_id=rt) THEN RAISE EXCEPTION 'cancelado sumiu da rota'; END IF;
  PERFORM set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',true);
  BEGIN PERFORM public.cancelar_pedido_com_motorista(ids[4]); RAISE EXCEPTION 'FURO outra empresa cancelou';
@@ -97,8 +102,16 @@ BEGIN
  r:=public.concluir_rota(rt);
  IF r->>'sucesso'='true' THEN RAISE EXCEPTION 'fechou com parada aberta'; END IF;
  PERFORM public.concluir_atendimento_entrega(ids[5],true,now(),now(),'{"recebedor_tipo":"zelador"}');
- r:=public.concluir_rota(rt);
+ r:=public.concluir_rota_em(rt,now()-interval '20 minutes');
  IF r->>'sucesso' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'cancelada prendeu a rota: %',r; END IF;
+ IF (SELECT concluida_em FROM public.rotas_planejadas WHERE id=rt)<>now()-interval '20 minutes' THEN RAISE EXCEPTION 'hora do fim'; END IF;
+ PERFORM public.concluir_rota_em(rt,now()+interval '1 day');
+ IF (SELECT concluida_em FROM public.rotas_planejadas WHERE id=rt)<>now() THEN RAISE EXCEPTION 'fim no futuro'; END IF;
+ PERFORM public.concluir_rota_em(rt,now()-interval '9 days');
+ IF (SELECT concluida_em<>iniciada_em FROM public.rotas_planejadas WHERE id=rt) THEN RAISE EXCEPTION 'fim antes do início'; END IF;
+ -- A rota já fechou, mas o aviso de cancelamento ainda precisa chegar.
+ IF NOT EXISTS(SELECT 1 FROM public.reivindicar_push_envios(10) WHERE tipo='pedido_cancelado') THEN RAISE EXCEPTION 'aviso se perdeu'; END IF;
+ IF has_function_privilege('anon','public.concluir_rota_em(uuid,timestamptz)','EXECUTE') OR has_function_privilege('authenticated','ec_private.avisar_cancelamento(uuid,uuid)','EXECUTE') THEN RAISE EXCEPTION 'permissão a mais'; END IF;
  IF has_function_privilege('anon','public.conferir_retirada_pedidos(uuid[],jsonb)','EXECUTE') OR has_function_privilege('anon','public.cancelar_pedido_com_motorista(uuid)','EXECUTE')
   OR has_function_privilege('authenticated','ec_private.reorganizar_rota(uuid)','EXECUTE') THEN RAISE EXCEPTION 'permissões excessivas'; END IF;
 END $$;

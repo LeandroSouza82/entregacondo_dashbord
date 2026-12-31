@@ -11,6 +11,9 @@ test('route and collection use matching Android voice channels, TTL and generic 
  assert.equal(collection.android.notification.channel_id,'entregacondo_coletas_v3');assert.equal(collection.android.notification.sound,'assinatura_coleta');
  assert.equal(route.android.notification.icon,'ic_stat_entrega');assert.equal(route.android.notification.color,'#C2410C');
  assert.equal(route.android.priority,'high');assert.ok(parseInt(route.android.ttl)<=3600);assert.equal(route.data.route_id,'route');
+ const cancelled=fcmMessage({...job,tipo:'pedido_cancelado',quantidade:1}).message;
+ assert.equal(cancelled.notification.title,'Pedido cancelado');assert.equal(cancelled.notification.body,'A gestão cancelou 1 pedido da sua rota. Toque para conferir.');
+ assert.equal(cancelled.android.notification.channel_id,'entregacondo_avisos_v1');assert.equal(cancelled.android.notification.sound,'default');assert.equal(cancelled.data.type,'pedido_cancelado');
  assert.throws(()=>fcmMessage({...job,expires_at:new Date(0).toISOString()}),/EXPIRED/);
 });
 test('invalid registration is disabled; malformed payload is not confused with a dead token',async()=>{

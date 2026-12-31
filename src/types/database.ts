@@ -207,6 +207,12 @@ export interface Database {
         Update: never
         Relationships: []
       }
+      pedidos_fluxo: {
+        Row: { entrega_id: string; empresa_id: string; motorista_id: string; lote_id: string; etapa: string; aceito_em: string | null; retirado_em: string | null }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       motoristas_identificacao: {
         Row: { empresa_id: string; user_id: string; nome: string; cpf: string; cnh_storage_path: string | null; cnh_mime_type: string | null; cnh_tamanho_bytes: number | null; cnh_enviada_em: string | null; created_at: string; updated_at: string }
         Insert: never
@@ -702,6 +708,7 @@ export interface Database {
         }
         Returns: Json
       }
+      concluir_rota_em: { Args: { p_rota_id: string; p_concluida_em: string }; Returns: Json }
       iniciar_rota_em: { Args: { p_rota_id: string; p_iniciada_em: string }; Returns: Json }
       iniciar_rota: {
         Args: {

@@ -22,7 +22,7 @@ const empresa='11111111-1111-1111-1111-111111111111';
 const hoje=new Date();hoje.setHours(9,10,0,0);const ontem=new Date(hoje);ontem.setDate(ontem.getDate()-1);
 const cliente=(nome,whatsapp)=>({nome_identificador:nome,endereco_completo:'Rua '+nome+', 10',latitude:-27.6,longitude:-48.6,whatsapp_cliente:whatsapp,tempo_medio_minutos:20});
 const e=(id,nome,status,extra={})=>({id,codigo_rastreio:'EC-'+id,cliente_endereco_id:'c-'+nome,destinatario_nome:nome,destinatario_telefone:null,unidade_apartamento:null,chegada_em:null,status,tipo_tarefa:'entrega',descricao_outro:null,prioridade:'normal',observacoes_gestor:null,motorista_id:'m2',janela_inicio:null,janela_fim:null,data_hora_entrega:null,created_at:hoje.toISOString(),clientes_enderecos:cliente(nome,null),...extra});
-const banco=window.banco={calls:[],falhar:'',semTabela:false,resolvidas:[],
+const banco=window.banco={calls:[],falhar:'',semTabela:false,resolvidas:[],pedidos_fluxo:[],
  motoristas:['Ana Lima','Leandro Souza','Marcos Reis','Paula Dias','Zeca Antigo'].map((nome,i)=>({id:'m'+(i+1),nome,ativo:i<4,empresa_id:empresa})),
  entregas:[e('1','Porto Belo','tentativa_falha',{clientes_enderecos:cliente('Porto Belo','5548988887777'),observacoes_gestor:'Boletos'}),e('2','Dona Helena','tentativa_falha'),e('3','Jardim América','entregue',{destinatario_telefone:'5548933332222'}),e('4','Atlântico','em_transito',{janela_inicio:'14:00:00',janela_fim:'15:00:00',tipo_tarefa:'coleta'}),e('5','Terceiro','tentativa_falha'),
   ...Array.from({length:9},(_,i)=>e('9'+i,'Bloco '+i,'atribuida')),e('8','Só Ontem','entregue',{created_at:ontem.toISOString()})],
@@ -86,6 +86,11 @@ try {
   // O que muda na rua chega sozinho, sem fechar o detalhe aberto.
   await page.evaluate(()=>{window.banco.entregas.find(x=>x.id==='4').status='entregue';window.mudou('entregas');});await espera('A caminho (9)');assert.equal(await page.$eval(linha('1')+' button',b=>b.getAttribute('aria-expanded')),'true');
   await page.evaluate(()=>{window.banco.entregas.find(x=>x.id==='4').status='em_transito';window.mudou('entregas');});await espera('A caminho (10)');
+  // Enviado e ainda não aceito: o painel não diz "a caminho"; quando o motorista aceita, muda sozinho.
+  await page.evaluate(()=>{window.banco.pedidos_fluxo=[{entrega_id:'4',etapa:'ofertado'}];window.mudou('pedidos_fluxo');});await espera('Esperando aceitar',linha('4'));await espera('A caminho (10)');
+  await clicar('Ver detalhes',linha('4'));await espera('O motorista ainda não aceitou este pedido.',linha('4'));await caber();await foto('esperando-aceitar');
+  await page.evaluate(()=>{window.banco.pedidos_fluxo[0].etapa='aguardando_retirada';window.mudou('pedidos_fluxo');});await espera('O motorista ainda não chegou neste endereço.',linha('4'));await espera('A caminho',linha('4'));
+  await clicar('Porto Belo',linha('1'));
   // A foto do motorista abre daqui mesmo.
   await clicar('Ver foto',linha('1'));await page.waitForSelector('[role="dialog"] img[alt="Foto enviada pelo motorista"]');
   assert.deepEqual((await chamadas('imagem'))[0].p??(await chamadas('imagem'))[0],{b:'entregas-comprovantes',c:'e/u/1/foto.jpg'});await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('[role="dialog"]'));

@@ -68,7 +68,7 @@ GRANT EXECUTE ON FUNCTION public.conferir_retirada_pedidos(uuid[],jsonb) TO auth
 -- A gestão desiste de um pedido que já está com o motorista, até ele marcar a chegada.
 CREATE OR REPLACE FUNCTION public.cancelar_pedido_com_motorista(p_entrega_id uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE e public.entregas%ROWTYPE; com_ele boolean; rota uuid;
+DECLARE e public.entregas%ROWTYPE; com_ele boolean; aceito boolean; rota uuid;
 BEGIN
   SELECT * INTO e FROM public.entregas WHERE id=p_entrega_id;
   IF NOT FOUND OR auth.uid() IS NULL OR public.fn_usuario_e_gestor_empresa(e.empresa_id,auth.uid()) IS NOT TRUE THEN
@@ -81,12 +81,14 @@ BEGIN
   IF e.chegada_em IS NOT NULL THEN RAISE EXCEPTION 'O motorista já chegou neste endereço. Fale com ele antes de cancelar.' USING ERRCODE='P0001'; END IF;
   IF EXISTS(SELECT 1 FROM public.entregas x WHERE x.coleta_origem_id=e.id AND x.empresa_id=e.empresa_id AND x.status NOT IN ('entregue','tentativa_falha','cancelada')) THEN
     RAISE EXCEPTION 'Há uma entrega esperando esta coleta. Cancele a entrega primeiro.' USING ERRCODE='P0001'; END IF;
-  SELECT COALESCE(bool_and(etapa='liberado'),true) INTO com_ele FROM public.pedidos_fluxo WHERE entrega_id=e.id;
+  SELECT COALESCE(bool_and(etapa='liberado'),true),COALESCE(bool_and(etapa<>'ofertado'),true) INTO com_ele,aceito FROM public.pedidos_fluxo WHERE entrega_id=e.id;
   rota:=e.rota_id;
   UPDATE public.pedidos_fluxo SET etapa='liberado' WHERE entrega_id=e.id AND etapa<>'liberado';
   -- Pacote que já está com o motorista continua visível na rota dele, como cancelado.
   UPDATE public.entregas SET status='cancelada',rota_id=CASE WHEN com_ele THEN rota_id END,updated_at=now() WHERE id=e.id;
   IF rota IS NOT NULL THEN PERFORM ec_private.reorganizar_rota(rota); END IF;
+  -- Pedido que ele nem aceitou só some da lista; não há o que avisar.
+  IF rota IS NOT NULL AND aceito THEN PERFORM ec_private.avisar_cancelamento(e.id,rota); END IF;
   RETURN jsonb_build_object('sucesso',true);
 END $$;
 REVOKE ALL ON FUNCTION public.cancelar_pedido_com_motorista(uuid) FROM PUBLIC,anon;

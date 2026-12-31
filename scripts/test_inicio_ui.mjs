@@ -24,7 +24,7 @@ const e=(id,nome,status,extra={})=>({id,codigo_rastreio:'EC-'+id,rota_id:null,or
 const rota=(id,m,status,dia=hoje)=>({id,motorista_id:m,status,configuracao_navegacao:{},created_at:dia.toISOString()});
 const mot=(id,nome,gps)=>({id,nome,ativo:true,empresa_id:empresa,veiculo_tipo:'moto',veiculo_modelo:'Yamaha Crosser',veiculo_placa:'ABC1D23',status:'em_rota',latitude_atual:gps?-27.6:null,longitude_atual:gps?-48.6:null,localizacao_atualizada_em:gps?new Date(Date.now()-gps).toISOString():null});
 const pedidos=n=>Array.from({length:n},(_,i)=>e('v'+i,'Velho '+i,'tentativa_falha',{created_at:ontem.toISOString()}));
-const banco=window.banco={calls:[],falhar:'',semTabela:false,resolvidas:[],pedidos,
+const banco=window.banco={calls:[],falhar:'',semTabela:false,resolvidas:[],pedidos,pedidos_fluxo:[],
  motoristas:[mot('m1','Ana Lima',1000),mot('m2','Leandro Souza',12*60000+5000),mot('m3','Marcos Reis',3*3600000),mot('m4','Paula Dias')],
  rotas_planejadas:[rota('r1','m1','em_execucao'),rota('r2','m2','em_execucao',ontem),rota('r3','m3','planejada'),rota('r0','m2','concluida')],
  solicitacoes_acesso:[{user_id:'u7',status:'pendente'}],veiculos_motoristas:[{user_id:'u7',marca:'Honda',modelo:'Biz',status_analise:'pendente'}],perfis_usuarios:[{id:'u7',nome:'Rafael Costa'}],

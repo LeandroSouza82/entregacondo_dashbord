@@ -1,6 +1,6 @@
 import { receiptLabel, resultadoDoServico } from '../../components/dashboard/receiptLabels';
 import type { ComprovanteDaLista, EntregaDaLista } from './carregarEntregas';
-import { statusGroup, windowLabel } from './deliveryList';
+import { AGUARDANDO_ACEITE, statusGroup, windowLabel } from './deliveryList';
 
 const hora = (iso: string) => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
@@ -19,7 +19,7 @@ export function detalheEntrega(entrega: EntregaDaLista, comprovante?: Comprovant
   if (grupo === 'a_caminho') {
     if (!entrega.motorista_id) return 'Ainda sem motorista.';
     const janela = entrega.janela_inicio || entrega.janela_fim ? ` Horário combinado: ${windowLabel(entrega)}.` : '';
-    return `O motorista ainda não chegou neste endereço.${janela}`;
+    return `${entrega.status === AGUARDANDO_ACEITE ? 'O motorista ainda não aceitou este pedido' : 'O motorista ainda não chegou neste endereço'}.${janela}`;
   }
   const quando = comprovante?.concluida_em || entrega.data_hora_entrega;
   const as = quando ? ` às ${hora(quando)}` : '';

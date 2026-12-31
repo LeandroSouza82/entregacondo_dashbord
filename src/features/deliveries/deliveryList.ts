@@ -34,6 +34,13 @@ export function statusComResolucao(status: string, resolucao?: string): string {
   return status === 'tentativa_falha' && resolucao ? resolucao : status;
 }
 
+/** Situação só da tela: o pedido foi enviado, mas o motorista ainda não aceitou. No banco ele segue como atribuído. */
+export const AGUARDANDO_ACEITE = 'aguardando_aceite';
+
+export function statusComAceite(status: string, etapa?: string): string {
+  return etapa === 'ofertado' && statusGroup(status) === 'a_caminho' ? AGUARDANDO_ACEITE : status;
+}
+
 export function countByGroup(rows: Pick<DeliveryLike, 'status'>[]): Record<StatusGroup, number> {
   const counts: Record<StatusGroup, number> = { todas: rows.length, a_caminho: 0, entregues: 0, com_problema: 0, canceladas: 0, reenviadas: 0 };
   for (const row of rows) counts[statusGroup(row.status)]++;
@@ -130,7 +137,7 @@ export function deliveriesCsv(
     row.motorista_id ? driverNames[row.motorista_id] || '' : '',
     Number.isFinite(Date.parse(row.created_at)) ? date.format(new Date(row.created_at)) : '',
     windowLabel(row, timeZone),
-    STATUS_TEXT[statusGroup(row.status)],
+    row.status === AGUARDANDO_ACEITE ? 'Esperando o motorista aceitar' : STATUS_TEXT[statusGroup(row.status)],
     receivers[row.id] || '',
   ].map(csvCell).join(';'));
   // BOM para o Excel abrir acentos corretamente; ";" é o separador padrão do Excel em pt-BR.

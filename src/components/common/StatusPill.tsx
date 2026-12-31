@@ -8,6 +8,7 @@ const STYLES: Record<StatusLabel, { pill: string; dot: string; text: string }> =
   Ocorrência: { pill: 'bg-red-50 text-red-800', dot: 'bg-red-500', text: 'Com problema' },
   Cancelada: { pill: 'bg-slate-100 text-slate-600', dot: 'bg-slate-400', text: 'Cancelada' },
   Reenviada: { pill: 'bg-slate-100 text-slate-700', dot: 'bg-slate-400', text: 'Enviada de novo' },
+  'Aguardando aceite': { pill: 'bg-amber-50 text-amber-900', dot: 'bg-amber-500', text: 'Esperando aceitar' },
   Pendente: { pill: 'bg-slate-100 text-slate-700', dot: 'bg-slate-400', text: 'Pendente' },
 };
 

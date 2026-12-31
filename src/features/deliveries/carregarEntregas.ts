@@ -1,6 +1,6 @@
 import { supabase } from '../../lib/supabase';
 import { requireCompanyId } from '../../lib/company';
-import { filtroDoPeriodo, periodRange, statusComResolucao, type DeliveryLike, type PeriodKey } from './deliveryList';
+import { filtroDoPeriodo, periodRange, statusComAceite, statusComResolucao, statusGroup, type DeliveryLike, type PeriodKey } from './deliveryList';
 
 export const LIMITE_ENTREGAS = 2000;
 
@@ -58,26 +58,30 @@ export async function carregarEntregas(periodo: PeriodKey, dia = '', empresaId?:
   const todas = (entregas.data || []) as unknown as EntregaDaLista[];
   const visiveis = todas.slice(0, LIMITE_ENTREGAS);
 
-  const comprovantes: Record<string, ComprovanteDaLista> = {}, motivos: Record<string, string> = {}, resolucoes: Record<string, string> = {};
+  const comprovantes: Record<string, ComprovanteDaLista> = {}, motivos: Record<string, string> = {}, resolucoes: Record<string, string> = {}, etapas: Record<string, string> = {};
   for (let i = 0; i < visiveis.length; i += 200) {
     const lote = visiveis.slice(i, i + 200);
     const falhas = lote.filter(e => e.status === 'tentativa_falha').map(e => e.id);
-    const [recibos, historico, resolvidas] = await Promise.all([
+    const abertas = lote.filter(e => statusGroup(e.status) === 'a_caminho').map(e => e.id);
+    const [recibos, historico, resolvidas, fluxo] = await Promise.all([
       supabase.from('entrega_comprovantes')
         .select('entrega_id,recebedor_tipo,recebedor_nome,observacao,foto_path,assinatura_path,concluida_em,duracao_segundos')
         .eq('empresa_id', empresa).in('entrega_id', lote.map(e => e.id)),
       falhas.length ? supabase.from('historico_atendimentos').select('entrega_id,motivo_falha').in('entrega_id', falhas) : null,
       falhas.length ? supabase.from('ocorrencias_resolvidas').select('entrega_id,resolucao').eq('empresa_id', empresa).in('entrega_id', falhas) : null,
+      abertas.length ? supabase.from('pedidos_fluxo').select('entrega_id,etapa').eq('empresa_id', empresa).in('entrega_id', abertas) : null,
     ]);
     if (recibos.error) throw recibos.error;
     if (historico?.error) throw historico.error;
     if (resolvidas?.error && !tabelaAusente(resolvidas.error.code)) throw resolvidas.error;
+    if (fluxo?.error && !tabelaAusente(fluxo.error.code)) throw fluxo.error;
     for (const { entrega_id, ...recibo } of recibos.data || []) comprovantes[entrega_id] = recibo;
     for (const h of historico?.data || []) if (h.motivo_falha?.trim()) motivos[h.entrega_id] = h.motivo_falha.trim();
     for (const r of resolvidas?.data || []) resolucoes[r.entrega_id] = r.resolucao;
+    for (const f of fluxo?.data || []) etapas[f.entrega_id] = f.etapa;
   }
   return {
-    entregas: visiveis.map(e => ({ ...e, status: statusComResolucao(e.status, resolucoes[e.id]) })),
+    entregas: visiveis.map(e => ({ ...e, status: statusComAceite(statusComResolucao(e.status, resolucoes[e.id]), etapas[e.id]) })),
     passouDoLimite: todas.length > LIMITE_ENTREGAS,
     motoristas: (motoristas.data || []) as MotoristaDaLista[],
     comprovantes, motivos,

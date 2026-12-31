@@ -1,12 +1,21 @@
 export const FIREBASE_PROJECT = 'entregacondo-push-2026';
 export const CHANNEL = 'entregacondo_rotas_v3';
 export const COLLECTION_CHANNEL = 'entregacondo_coletas_v3';
-export type PushJob = {id:string;claim_token:string;token:string;rota_id:string;tipo:'nova_rota'|'nova_coleta';quantidade:number;expires_at:string};
+export const NOTICE_CHANNEL = 'entregacondo_avisos_v1';
+export type PushJob = {id:string;claim_token:string;token:string;rota_id:string;tipo:'nova_rota'|'nova_coleta'|'pedido_cancelado';quantidade:number;expires_at:string};
 export type SendResult = {result:'aceito'|'repetir'|'invalido'|'falhou';code?:string};
+const plural=(n:number)=>n===1?'1 pedido':`${n} pedidos`;
+/** Texto e som de cada aviso. Cancelamento usa o som comum: a assinatura é só para serviço novo. */
+function content(job:PushJob){
+ if(job.tipo==='pedido_cancelado')return {title:'Pedido cancelado',body:`A gestão cancelou ${plural(job.quantidade)} da sua rota. Toque para conferir.`,channel:NOTICE_CHANNEL,sound:'default'};
+ if(job.tipo==='nova_coleta')return {title:'Novo serviço na sua rota',body:`${job.quantidade} serviço(s) adicionado(s) à sua rota. Toque para conferir.`,channel:COLLECTION_CHANNEL,sound:'assinatura_coleta'};
+ return {title:'Nova rota recebida',body:`Você recebeu uma rota com ${job.quantidade} serviço(s). Toque para conferir.`,channel:CHANNEL,sound:'assinatura_rota'};
+}
 export function fcmMessage(job:PushJob,now=Date.now()) {
  const seconds=Math.max(0,Math.min(86400,Math.floor((Date.parse(job.expires_at)-now)/1000)));
  if(!Number.isFinite(seconds)||seconds<=0)throw new Error('EXPIRED');
- return {message:{token:job.token,notification:{title:job.tipo==='nova_coleta'?'Novo serviço na sua rota':'Nova rota recebida',body:job.tipo==='nova_coleta'?`${job.quantidade} serviço(s) adicionado(s) à sua rota. Toque para conferir.`:`Você recebeu uma rota com ${job.quantidade} serviço(s). Toque para conferir.`},data:{route_id:job.rota_id,event_id:job.id,type:job.tipo},android:{priority:'high',ttl:`${seconds}s`,notification:{channel_id:job.tipo==='nova_coleta'?COLLECTION_CHANNEL:CHANNEL,sound:job.tipo==='nova_coleta'?'assinatura_coleta':'assinatura_rota',tag:job.id,icon:'ic_stat_entrega',color:'#C2410C',visibility:'PRIVATE'}}}};
+ const {title,body,channel,sound}=content(job);
+ return {message:{token:job.token,notification:{title,body},data:{route_id:job.rota_id,event_id:job.id,type:job.tipo},android:{priority:'high',ttl:`${seconds}s`,notification:{channel_id:channel,sound,tag:job.id,icon:'ic_stat_entrega',color:'#C2410C',visibility:'PRIVATE'}}}};
 }
 export async function sendFcm(job:PushJob,accessToken:string,request:typeof fetch=fetch):Promise<SendResult>{
  const response=await request(`https://fcm.googleapis.com/v1/projects/${FIREBASE_PROJECT}/messages:send`,{method:'POST',headers:{Authorization:`Bearer ${accessToken}`,'Content-Type':'application/json'},body:JSON.stringify(fcmMessage(job)),signal:AbortSignal.timeout(15000)});

@@ -9,5 +9,7 @@ export function deliveryStatus(status: string) {
           ? "Cancelada"
           : status === "nova_tentativa"
             ? "Reenviada"
-            : "Pendente";
+            : status === "aguardando_aceite"
+              ? "Aguardando aceite"
+              : "Pendente";
 }

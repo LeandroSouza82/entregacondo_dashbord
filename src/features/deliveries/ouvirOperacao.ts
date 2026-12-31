@@ -1,6 +1,6 @@
 import { supabase } from '../../lib/supabase';
 
-const TABELAS = ['entregas', 'rotas_planejadas'] as const;
+const TABELAS = ['entregas', 'rotas_planejadas', 'pedidos_fluxo'] as const;
 const JUNTAR_MS = 700;
 
 /** Chama `aoMudar` logo que uma entrega ou rota da empresa muda no banco. Devolve como parar de ouvir. */

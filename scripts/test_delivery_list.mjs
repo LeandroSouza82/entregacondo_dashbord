@@ -22,6 +22,13 @@ test('statuses fall into the same groups as the overview', () => {
   assert.equal(L.statusGroup('tentativa_falha'), 'com_problema');
   assert.equal(L.statusGroup('atribuida'), 'a_caminho');
   assert.equal(L.statusGroup('em_transito'), 'a_caminho');
+  // Só o que foi enviado e não aceito muda de nome; continua contando como em aberto.
+  assert.equal(L.statusComAceite('atribuida', 'ofertado'), 'aguardando_aceite');
+  assert.equal(L.statusComAceite('atribuida', 'aguardando_retirada'), 'atribuida');
+  assert.equal(L.statusComAceite('atribuida'), 'atribuida');
+  assert.equal(L.statusComAceite('cancelada', 'ofertado'), 'cancelada');
+  assert.equal(L.statusGroup('aguardando_aceite'), 'a_caminho');
+  assert.match(L.deliveriesCsv([row({ status: 'aguardando_aceite' })], {}, {}), /Esperando o motorista aceitar/);
   assert.equal(L.statusGroup('cancelada'), 'canceladas');
   assert.equal(L.statusGroup('pendente'), 'a_caminho');
   assert.equal(L.statusGroup(L.statusComResolucao('tentativa_falha', 'cancelada')), 'canceladas');

@@ -81,6 +81,7 @@ const FILE_ORDER = [
   path.join(MODULES_DIR, '27_recusa_por_item.sql'),
   path.join(MODULES_DIR, '28_conferencia_retirada.sql'),
   path.join(MODULES_DIR, '29_inicio_sem_internet.sql'),
+  path.join(MODULES_DIR, '30_avisos_e_aceite.sql'),
 ];
 
 function buildSchema() {
@@ -124,6 +125,7 @@ BEGIN
         ALTER PUBLICATION supabase_realtime ADD TABLE public.veiculos_documentos;
         ALTER PUBLICATION supabase_realtime ADD TABLE public.rotas_planejadas;
         ALTER PUBLICATION supabase_realtime ADD TABLE public.entregas;
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.pedidos_fluxo;
     END IF;
 EXCEPTION WHEN OTHERS THEN
     NULL;
