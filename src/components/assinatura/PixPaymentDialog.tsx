@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CircleCheck, Copy } from 'lucide-react';
 import { ASSINATURA_MUDOU, dataHora } from '../../features/assinatura/assinatura';
 import { conferirPix, gerarPix, RECEBEDOR_PIX, type PixAberto } from '../../features/assinatura/pix';
+import { abrirRelato } from '../../features/suporte/relatos';
 import { Dialog } from '../common/Dialog';
 import { BOTAO_CLARO, BOTAO_ESCURO } from '../routing/nova-rota/estilos';
 
@@ -44,7 +45,7 @@ export function PixPaymentDialog({ onFechar }: { onFechar: () => void }) {
 
   return (
     <Dialog titulo="Pagar 1 mês com Pix" onFechar={onFechar}>
-      {erro && <><p role="alert" className="font-semibold text-red-800">{erro}</p><button type="button" onClick={tentarDeNovo} className={BOTAO_ESCURO}>Tentar novamente</button></>}
+      {erro && <><p role="alert" className="font-semibold text-red-800">{erro}</p><button type="button" onClick={tentarDeNovo} className={BOTAO_ESCURO}>Tentar novamente</button><button type="button" onClick={() => { onFechar(); abrirRelato('pagamento'); }} className={BOTAO_CLARO}>Relatar problema</button></>}
       {!erro && !pix && <p role="status">Gerando o código Pix...</p>}
       {pago && (
         <div role="status" className="flex flex-col items-center gap-3 py-4 text-center">

@@ -8,6 +8,8 @@ import { NewRouteView } from './components/routing/NewRouteView';
 import { DriversView } from './components/drivers/DriversView';
 import { DeliveriesView } from './components/deliveries/DeliveriesView';
 import { AuthGate } from './components/AuthGate';
+import { SupportView } from './components/suporte/SupportView';
+import { ABRIR_RELATO, type Assunto } from './features/suporte/relatos';
 import { SettingsView } from './components/configuracoes/SettingsView';
 import { CustomerTrackingView } from './components/public/CustomerTrackingView';
 import { ClientsView } from './components/clientes/ClientsView';
@@ -21,7 +23,8 @@ export function App() {
   const [emailActionKey, setEmailActionKey] = useState(() => window.location.hash);
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => /^#\/?assinatura\/?$/.test(window.location.hash) ? 'settings' : 'overview');
   const [soProblemas, setSoProblemas] = useState(false);
-  const abrirTela = (tela: ActiveTab) => { setSoProblemas(false); setActiveTab(tela); };
+  const [relato, setRelato] = useState<{ assunto: Assunto | ''; tela: ActiveTab }>({ assunto: '', tela: 'overview' });
+  const abrirTela = (tela: ActiveTab) => { setSoProblemas(false); if (tela === 'support' && activeTab !== 'support') setRelato({ assunto: '', tela: activeTab }); setActiveTab(tela); };
   const [currentPath, setCurrentPath] = useState(() => ({
     pathname: typeof window !== 'undefined' ? window.location.pathname : '',
     hash: typeof window !== 'undefined' ? window.location.hash : '',
@@ -43,6 +46,12 @@ export function App() {
       window.removeEventListener('hashchange', handleLocationChange);
     };
   }, []);
+
+  useEffect(() => {
+    const relatar = (evento: Event) => { setRelato({ assunto: (evento as CustomEvent<Assunto>).detail, tela: activeTab }); setActiveTab('support'); window.scrollTo({ top: 0 }); };
+    window.addEventListener(ABRIR_RELATO, relatar);
+    return () => window.removeEventListener(ABRIR_RELATO, relatar);
+  }, [activeTab]);
 
   const emailAction = new URLSearchParams(window.location.search).get('auth_action');
   if (emailAction === 'signup' || emailAction === 'recovery') {
@@ -92,6 +101,7 @@ export function App() {
       {activeTab === 'history' && <ReportsView />}
 
       {activeTab === 'settings' && <SettingsView />}
+      {activeTab === 'support' && <SupportView assunto={relato.assunto} telaAnterior={relato.tela} />}
 
       {/* Modal de Nova Entrega */}
 

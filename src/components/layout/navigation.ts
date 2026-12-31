@@ -1,7 +1,7 @@
-import { BarChart3, Building2, House, PackageCheck, Settings, Truck } from 'lucide-react';
+import { BarChart3, Building2, House, LifeBuoy, PackageCheck, Settings, Truck } from 'lucide-react';
 import type { ComponentType } from 'react';
 
-export type ActiveTab = 'overview' | 'new_route' | 'deliveries' | 'drivers' | 'condos' | 'history' | 'settings' | 'proofs';
+export type ActiveTab = 'overview' | 'new_route' | 'deliveries' | 'drivers' | 'condos' | 'history' | 'settings' | 'support' | 'proofs';
 
 export interface NavItem {
   id: ActiveTab;
@@ -20,6 +20,7 @@ export const MAIN_NAV: NavItem[] = [
 export const COMPANY_NAV: NavItem[] = [
   { id: 'history', label: 'Relatórios', icon: BarChart3 },
   { id: 'settings', label: 'Configurações', icon: Settings },
+  { id: 'support', label: 'Relatar problema', icon: LifeBuoy },
 ];
 
 /** Telas que ficam dentro de outra: aparecem como abas no topo da tela principal. */

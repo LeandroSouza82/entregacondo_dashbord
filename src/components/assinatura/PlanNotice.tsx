@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { PRECO_PLANO, type SituacaoPlano } from '../../features/assinatura/situacao';
+import { abrirRelato } from '../../features/suporte/relatos';
 import type { AcaoCartao, Recado } from '../../features/assinatura/useAssinatura';
 
 const TOM = {
@@ -57,6 +58,7 @@ export function PlanNotice({ situacao, emCartao, ocupado, recado, onPix, onCarta
           {situacao.conferir && <button type="button" onClick={onConferir} disabled={ocupado !== null} className={LINK}>{ocupado === 'conferir' ? 'Conferindo…' : 'Já paguei'}</button>}
           {emCartao && situacao.gerenciar && !situacao.trocar && <button type="button" onClick={onTrocar} disabled={ocupado !== null} className={LINK}>Trocar cartão</button>}
           {emCartao && situacao.gerenciar && <button type="button" onClick={onCancelar} disabled={ocupado !== null} className={LINK_SECUNDARIO}>Cancelar assinatura</button>}
+          {(situacao.cartao || situacao.pix || situacao.trocar) && <button type="button" onClick={() => abrirRelato('pagamento')} className={LINK_SECUNDARIO}>Relatar problema no pagamento</button>}
           {!emCartao && <button type="button" aria-expanded={detalhes} onClick={() => setDetalhes(valor => !valor)} className={LINK}>{detalhes ? 'Ocultar detalhes' : 'Ver detalhes do plano'}</button>}
         </div>
         {aberto && <ul className="mt-3 max-w-3xl space-y-1.5 text-[13px] leading-relaxed text-slate-600">{situacao.detalhes.map(linha => <li key={linha}>{linha}</li>)}</ul>}

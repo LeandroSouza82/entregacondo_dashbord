@@ -5,6 +5,8 @@ import { useCompanyIdentity } from '../../lib/companyIdentity';
 import { planAlert, useSubscriptionSummary } from '../../lib/subscriptionSummary';
 import { sairDaConta } from '../../lib/userProfile';
 import { COMPANY_NAV, MAIN_NAV, menuTabOf, type ActiveTab, type NavItem } from './navigation';
+import { relatosNovos } from '../../features/suporte/relatos';
+import { useRelatosNovos } from '../../features/suporte/useRelatosNovos';
 import { useDriverBadge } from './useDriverBadge';
 
 /** Barra fixa do topo no celular. */
@@ -26,8 +28,9 @@ export function MobileNav({ activeTab, onTabChange }: { activeTab: ActiveTab; on
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLElement>(null);
   const badge = useDriverBadge();
+  const relatos = useRelatosNovos();
   const alerta = planAlert(useSubscriptionSummary());
-  const avisos = [badge?.label, alerta].filter(Boolean).join(' · ');
+  const avisos = [badge?.label, relatos ? relatosNovos(relatos) : null, alerta].filter(Boolean).join(' · ');
   const current = menuTabOf(activeTab);
 
   useEffect(() => {
@@ -57,7 +60,7 @@ export function MobileNav({ activeTab, onTabChange }: { activeTab: ActiveTab; on
       {DIRECT.slice(2).map(direct)}
       <button type="button" onClick={() => setOpen(value => !value)} aria-expanded={open} aria-label={avisos ? `Mais · ${avisos}` : undefined} className={`relative ${slot(MORE.some(item => item.id === current))}`}>
         <Menu className="h-6 w-6" />Mais
-        {(badge || alerta) && <span aria-hidden="true" className={`absolute right-[calc(50%-20px)] top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-white ${badge ? 'bg-terracotta-600' : 'bg-[#EAB308]'}`} />}
+        {(badge || relatos || alerta) && <span aria-hidden="true" className={`absolute right-[calc(50%-20px)] top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-white ${badge || relatos ? 'bg-terracotta-600' : 'bg-[#EAB308]'}`} />}
       </button>
 
       {open && (
@@ -66,6 +69,7 @@ export function MobileNav({ activeTab, onTabChange }: { activeTab: ActiveTab; on
             <button key={id} type="button" onClick={() => go(id)} className="flex min-h-[54px] w-full items-center gap-3.5 px-[18px] text-base font-bold text-navy-800">
               <Icon className="h-[22px] w-[22px]" />{label}
               {id === 'drivers' && badge && <span className="ml-auto rounded-full bg-terracotta-600 px-2 py-0.5 text-xs text-white">{badge.text}</span>}
+              {id === 'support' && Boolean(relatos) && <span className="ml-auto rounded-full bg-terracotta-600 px-2 py-0.5 text-xs text-white">{relatos}</span>}
               {id === 'settings' && alerta && <span aria-hidden="true" className="ml-auto h-3 w-3 rounded-full bg-[#EAB308]" />}
             </button>
           ))}

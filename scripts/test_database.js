@@ -98,6 +98,7 @@ try {
    await db.query(read('supabase/tests/assinatura_inteligente_tests.sql'));
    await db.query(read('supabase/tests/pix_assinatura_tests.sql'));
    await db.query(read('supabase/tests/gerenciar_assinatura_tests.sql'));
+   await db.query(read('supabase/tests/relatos_tests.sql'));
    console.log(name+': conferência dos pacotes e cancelamento com o motorista passaram.');
    const tests=await db.query(read('supabase/tests/security_and_approval_tests.sql'));
    const summary=(Array.isArray(tests)?tests:[tests]).find(r=>r.fields?.some(f=>f.name==='passed'));

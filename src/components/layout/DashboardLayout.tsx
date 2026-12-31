@@ -23,7 +23,7 @@ export function DashboardLayout({ children, activeTab, onTabChange }: DashboardL
     <div className="flex min-h-screen bg-surface font-sans text-slate-800 antialiased">
       {desktop ? <Sidebar activeTab={activeTab} onTabChange={changeTab} /> : <MobileTopBar />}
       <div className="flex min-w-0 flex-1 flex-col pb-24 pt-[52px] lg:pb-0 lg:pt-0">
-        {activeTab !== 'settings' && <CompanySubscriptionNotice />}
+        {activeTab !== 'settings' && activeTab !== 'support' && <CompanySubscriptionNotice />}
         <main className="flex-1 px-3.5 py-5 md:p-8">
           <div className="mx-auto w-full max-w-[1400px]">
             <SectionTabs activeTab={activeTab} onTabChange={changeTab} />
