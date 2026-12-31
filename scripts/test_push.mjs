@@ -12,7 +12,10 @@ test('route and collection use matching Android voice channels, TTL and generic 
  assert.equal(route.android.notification.icon,'ic_stat_entrega');assert.equal(route.android.notification.color,'#C2410C');
  assert.equal(route.android.priority,'high');assert.ok(parseInt(route.android.ttl)<=3600);assert.equal(route.data.route_id,'route');
  const cancelled=fcmMessage({...job,tipo:'pedido_cancelado',quantidade:1}).message;
- assert.equal(cancelled.notification.title,'Pedido cancelado');assert.equal(cancelled.notification.body,'A gestão cancelou 1 pedido da sua rota. Toque para conferir.');
+ assert.equal(cancelled.notification.title,'1 pedido cancelado');assert.equal(cancelled.notification.body,'Toque para conferir.');
+ const comPacote=fcmMessage({...job,tipo:'cancelado_com_pacote',quantidade:2}).message;
+ assert.equal(comPacote.notification.title,'2 pedidos cancelados');assert.match(comPacote.notification.body,/combine a devolução/);
+ assert.equal(comPacote.data.type,'pedido_cancelado');assert.equal(comPacote.android.notification.channel_id,'entregacondo_avisos_v1');
  assert.equal(cancelled.android.notification.channel_id,'entregacondo_avisos_v1');assert.equal(cancelled.android.notification.sound,'default');assert.equal(cancelled.data.type,'pedido_cancelado');
  assert.throws(()=>fcmMessage({...job,expires_at:new Date(0).toISOString()}),/EXPIRED/);
 });

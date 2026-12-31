@@ -28,6 +28,9 @@ test('statuses fall into the same groups as the overview', () => {
   assert.equal(L.statusComAceite('atribuida'), 'atribuida');
   assert.equal(L.statusComAceite('cancelada', 'ofertado'), 'cancelada');
   assert.equal(L.statusGroup('aguardando_aceite'), 'a_caminho');
+  assert.equal(L.statusComResolucao('cancelada', 'nova_tentativa'), 'passada_adiante');
+  assert.equal(L.statusComResolucao('cancelada'), 'cancelada');
+  assert.equal(L.statusGroup('passada_adiante'), 'reenviadas');
   assert.match(L.deliveriesCsv([row({ status: 'aguardando_aceite' })], {}, {}), /Esperando o motorista aceitar/);
   assert.equal(L.statusGroup('cancelada'), 'canceladas');
   assert.equal(L.statusGroup('pendente'), 'a_caminho');

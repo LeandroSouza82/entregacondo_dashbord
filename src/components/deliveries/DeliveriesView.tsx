@@ -5,14 +5,16 @@ import { LIMITE_ENTREGAS, carregarEntregas, motoristasPara, type DadosEntregas, 
 import { countByGroup, deliveriesCsv, filterDeliveries, statusGroup, type PeriodKey, type StatusGroup } from '../../features/deliveries/deliveryList';
 import { ouvirOperacao } from '../../features/deliveries/ouvirOperacao';
 import { detalheEntrega, quemRecebeu } from '../../features/deliveries/detalheEntrega';
-import { cancelarEntrega, cancelarPedidoComMotorista, guardarParaOutraRota, salvarCelularDoCliente, tentarDeNovo } from '../../features/deliveries/resolverOcorrencia';
+import { cancelarEntrega, cancelarPedidoComMotorista, guardarParaOutraRota, passarParaOutroMotorista, salvarCelularDoCliente, tentarDeNovo } from '../../features/deliveries/resolverOcorrencia';
+import { podePassar } from '../../features/deliveries/passarPedidos';
 import { useMensagemProblema } from '../../features/empresa/mensagemProblema';
-import { CARTAO } from '../routing/nova-rota/estilos';
+import { BOTAO_CLARO, CARTAO } from '../routing/nova-rota/estilos';
 import { CancelWithDriver } from './CancelWithDriver';
 import { DeliveryFilters } from './DeliveryFilters';
 import { DeliveryRow } from './DeliveryRow';
 import { ProblemActions } from './ProblemActions';
 import { ProofImages } from './ProofImages';
+import { TransferPanel } from './TransferPanel';
 
 const POR_VEZ = 10;
 const VAZIO: DadosEntregas = { entregas: [], passouDoLimite: false, motoristas: [], comprovantes: {}, motivos: {} };
@@ -31,6 +33,7 @@ export function DeliveriesView({ onAbrirNovaRota, soProblemas = false }: { onAbr
   const [busca, setBusca] = useState('');
   const [limite, setLimite] = useState(POR_VEZ);
   const [aberta, setAberta] = useState('');
+  const [passando, setPassando] = useState<{ de: string; id: string } | null>(null);
   const [aviso, setAviso] = useState('');
   const [revisao, setRevisao] = useState(0);
 
@@ -67,6 +70,17 @@ export function DeliveriesView({ onAbrirNovaRota, soProblemas = false }: { onAbr
   const lista = useMemo(() => filterDeliveries(achadas, { group: situacao }), [achadas, situacao]);
 
   function resolvida(mensagem: string) { setAviso(mensagem); setAberta(''); setRevisao(r => r + 1); }
+
+  const nomeDe = (id: string | null) => (id && nomes[id]) || 'O motorista';
+  if (passando) {
+    return (
+      <div className="text-navy-800">
+        <TransferPanel de={nomeDe(passando.de)} inicial={passando.id} pedidos={dados.entregas.filter(e => e.motorista_id === passando.de && podePassar(e))}
+          motoristas={dados.motoristas.filter(m => m.ativo && m.id !== passando.de)} onVoltar={() => setPassando(null)}
+          onPassar={async (ids, m) => { await passarParaOutroMotorista(ids, m.id); setPassando(null); resolvida(`${ids.length === 1 ? '1 entrega passou' : `${ids.length} entregas passaram`} para ${m.nome}.`); }} />
+      </div>
+    );
+  }
 
   async function salvarCelular(entrega: EntregaDaLista, digitado: string) {
     const whatsapp_cliente = await salvarCelularDoCliente(entrega, digitado);
@@ -115,8 +129,9 @@ export function DeliveriesView({ onAbrirNovaRota, soProblemas = false }: { onAbr
                   onOutraRota={() => { guardarParaOutraRota(e); onAbrirNovaRota(); }}
                   onCancelar={async () => { await cancelarEntrega(e.id); resolvida(`Entrega de ${e.destinatario_nome} cancelada.`); }} />
               )}
+              {podePassar(e) && <button type="button" onClick={() => { setPassando({ de: e.motorista_id!, id: e.id }); window.scrollTo({ top: 0 }); }} className={`${BOTAO_CLARO} sm:self-start`}>Passar para outro motorista</button>}
               {statusGroup(e.status) === 'a_caminho' && (
-                <CancelWithDriver key={e.chegada_em ?? 'a-caminho'} nome={e.destinatario_nome} motorista={(e.motorista_id && nomes[e.motorista_id]) || 'O motorista'} chegou={Boolean(e.chegada_em)}
+                <CancelWithDriver key={e.chegada_em ?? 'a-caminho'} nome={e.destinatario_nome} motorista={nomeDe(e.motorista_id)} chegou={Boolean(e.chegada_em)}
                   onCancelar={async () => { await cancelarPedidoComMotorista(e.id); resolvida(`Pedido de ${e.destinatario_nome} cancelado.`); }} />
               )}
             </DeliveryRow>

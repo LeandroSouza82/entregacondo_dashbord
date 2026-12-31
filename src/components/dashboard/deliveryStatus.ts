@@ -11,5 +11,7 @@ export function deliveryStatus(status: string) {
             ? "Reenviada"
             : status === "aguardando_aceite"
               ? "Aguardando aceite"
-              : "Pendente";
+              : status === "passada_adiante"
+                ? "Passada adiante"
+                : "Pendente";
 }

@@ -17,6 +17,8 @@ export interface EntregaDaLista extends DeliveryLike {
   rota_id: string | null;
   chegada_em: string | null;
   ordem_na_rota: number | null;
+  coleta_origem_id: string | null;
+  com_pacote: boolean; // o pacote já está na mão do motorista
   destinatario_telefone: string | null;
   descricao_outro: string | null;
   prioridade: 'baixa' | 'normal' | 'alta' | 'urgente';
@@ -48,7 +50,7 @@ export async function carregarEntregas(periodo: PeriodKey, dia = '', empresaId?:
   const empresa = empresaId ?? await requireCompanyId();
   const [entregas, motoristas] = await Promise.all([
     supabase.from('entregas')
-      .select('id,codigo_rastreio,cliente_endereco_id,rota_id,chegada_em,ordem_na_rota,destinatario_nome,destinatario_telefone,unidade_apartamento,status,tipo_tarefa,descricao_outro,prioridade,observacoes_gestor,motorista_id,janela_inicio,janela_fim,data_hora_entrega,created_at,clientes_enderecos(nome_identificador,endereco_completo,latitude,longitude,whatsapp_cliente,tempo_medio_minutos)')
+      .select('id,codigo_rastreio,cliente_endereco_id,rota_id,chegada_em,ordem_na_rota,coleta_origem_id,destinatario_nome,destinatario_telefone,unidade_apartamento,status,tipo_tarefa,descricao_outro,prioridade,observacoes_gestor,motorista_id,janela_inicio,janela_fim,data_hora_entrega,created_at,clientes_enderecos(nome_identificador,endereco_completo,latitude,longitude,whatsapp_cliente,tempo_medio_minutos)')
       .eq('empresa_id', empresa).or(filtroDoPeriodo(periodRange(periodo, dia)))
       .order('created_at', { ascending: false }).limit(LIMITE_ENTREGAS + 1),
     supabase.from('motoristas').select('id,nome,ativo').eq('empresa_id', empresa).order('nome'),
@@ -62,13 +64,14 @@ export async function carregarEntregas(periodo: PeriodKey, dia = '', empresaId?:
   for (let i = 0; i < visiveis.length; i += 200) {
     const lote = visiveis.slice(i, i + 200);
     const falhas = lote.filter(e => e.status === 'tentativa_falha').map(e => e.id);
+    const encerradas = lote.filter(e => e.status === 'tentativa_falha' || e.status === 'cancelada').map(e => e.id);
     const abertas = lote.filter(e => statusGroup(e.status) === 'a_caminho').map(e => e.id);
     const [recibos, historico, resolvidas, fluxo] = await Promise.all([
       supabase.from('entrega_comprovantes')
         .select('entrega_id,recebedor_tipo,recebedor_nome,observacao,foto_path,assinatura_path,concluida_em,duracao_segundos')
         .eq('empresa_id', empresa).in('entrega_id', lote.map(e => e.id)),
       falhas.length ? supabase.from('historico_atendimentos').select('entrega_id,motivo_falha').in('entrega_id', falhas) : null,
-      falhas.length ? supabase.from('ocorrencias_resolvidas').select('entrega_id,resolucao').eq('empresa_id', empresa).in('entrega_id', falhas) : null,
+      encerradas.length ? supabase.from('ocorrencias_resolvidas').select('entrega_id,resolucao').eq('empresa_id', empresa).in('entrega_id', encerradas) : null,
       abertas.length ? supabase.from('pedidos_fluxo').select('entrega_id,etapa').eq('empresa_id', empresa).in('entrega_id', abertas) : null,
     ]);
     if (recibos.error) throw recibos.error;
@@ -80,8 +83,12 @@ export async function carregarEntregas(periodo: PeriodKey, dia = '', empresaId?:
     for (const r of resolvidas?.data || []) resolucoes[r.entrega_id] = r.resolucao;
     for (const f of fluxo?.data || []) etapas[f.entrega_id] = f.etapa;
   }
+  const coletadas = new Set(visiveis.filter(e => e.status === 'entregue').map(e => e.id));
   return {
-    entregas: visiveis.map(e => ({ ...e, status: statusComAceite(statusComResolucao(e.status, resolucoes[e.id]), etapas[e.id]) })),
+    entregas: visiveis.map(e => ({
+      ...e, com_pacote: e.tipo_tarefa === 'entrega' && etapas[e.id] === 'liberado' && (!e.coleta_origem_id || coletadas.has(e.coleta_origem_id)),
+      status: statusComAceite(statusComResolucao(e.status, resolucoes[e.id]), etapas[e.id]),
+    })),
     passouDoLimite: todas.length > LIMITE_ENTREGAS,
     motoristas: (motoristas.data || []) as MotoristaDaLista[],
     comprovantes, motivos,

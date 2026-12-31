@@ -561,6 +561,7 @@ export interface Database {
       tentar_entrega_novamente: { Args: { p_entrega_id: string; p_motorista_id: string }; Returns: Json }
       vincular_nova_tentativa: { Args: { p_entrega_id: string; p_nova_entrega_id: string }; Returns: Json }
       cancelar_entrega_com_problema: { Args: { p_entrega_id: string }; Returns: Json }
+      passar_pedidos_para_motorista: { Args: { p_ids: string[]; p_motorista_id: string }; Returns: Json }
       cancelar_pedido_com_motorista: { Args: { p_entrega_id: string }; Returns: Json }
       conferir_retirada_pedidos: { Args: { p_recebidos: string[]; p_faltaram?: Json }; Returns: Json }
       configurar_mensagem_problema: { Args: { p_empresa_id: string; p_texto: string }; Returns: Json }

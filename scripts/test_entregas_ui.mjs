@@ -43,6 +43,10 @@ export const supabase={auth:{getSession:async()=>({data:{session:{access_token:'
   if(name==='obter_meu_status_acesso')return {data:{empresa_id:empresa,status:'aprovado',papel:'gestor'},error:null};
   if(name==='salvar_cliente_endereco'){for(const x of banco.entregas)if(x.cliente_endereco_id===p.p_dados.id)x.clientes_enderecos.whatsapp_cliente=p.p_dados.whatsapp_cliente;return {data:{sucesso:true},error:null};}
   if(name==='cancelar_pedido_com_motorista'){const x=banco.entregas.find(x=>x.id===p.p_entrega_id);if(x.chegada_em)return {data:null,error:{code:'P0001',message:'O motorista já chegou neste endereço.'}};x.status='cancelada';return {data:{sucesso:true},error:null};}
+  if(name==='passar_pedidos_para_motorista'){
+   if(banco.recusarPassar)return {data:null,error:{code:'P0001',message:'Um dos pedidos já foi finalizado ou mudou. Atualize a lista.'}};
+   for(const x of p.p_ids.map(id=>banco.entregas.find(e=>e.id===id))){const novo='p'+x.id;banco.entregas.unshift({...structuredClone(x),id:novo,status:'atribuida',motorista_id:p.p_motorista_id});banco.pedidos_fluxo.push({entrega_id:novo,etapa:'ofertado'});x.status='cancelada';banco.resolvidas.push({entrega_id:x.id,resolucao:'nova_tentativa'});}
+   return {data:{sucesso:true},error:null};}
   if(['tentar_entrega_novamente','cancelar_entrega_com_problema','vincular_nova_tentativa'].includes(name)){
    if(banco.semTabela)return {data:null,error:{code:'PGRST202',message:'ausente'}};
    if(banco.resolvidas.some(r=>r.entrega_id===p.p_entrega_id))return {data:null,error:{code:'P0001',message:'Este problema já foi resolvido.'}};
@@ -148,6 +152,26 @@ try {
   await page.evaluate(()=>{window.banco.entregas.find(x=>x.id==='4').chegada_em=null;});await clicar('Atualizar');
   await page.waitForFunction(()=>[...document.querySelectorAll('[data-entrega="4"] button')].some(b=>b.textContent==='Cancelar pedido'));
   await clicar('Cancelar pedido',linha('4'));await clicar('Sim, cancelar',linha('4'));await espera('Pedido de Atlântico cancelado.');await espera('Canceladas (1)');await espera('A caminho (9)');
+  // Passar para outro motorista: várias de uma vez, avisando do pacote que já saiu.
+  await page.goto(`http://127.0.0.1:${port}/__entregas`);await espera('A caminho (10)');
+  await page.evaluate(()=>{const b=window.banco;b.pedidos_fluxo=[{entrega_id:'90',etapa:'aguardando_retirada'},{entrega_id:'91',etapa:'liberado'}];b.entregas.find(x=>x.id==='93').coleta_origem_id='92';b.entregas.find(x=>x.id==='92').tipo_tarefa='coleta';b.entregas.find(x=>x.id==='98').chegada_em=new Date().toISOString();window.mudou('entregas');});await new Promise(r=>setTimeout(r,1200));
+  await clicar('Ver detalhes',linha('90'));await clicar('Passar para outro motorista',linha('90'));await espera('Marque as entregas que saem de Leandro Souza.');
+  const marcar=n=>page.evaluate(n=>[...document.querySelectorAll('main label')].find(l=>l.querySelector('strong')?.textContent===n).click(),n);
+  const marcadas=()=>page.$$eval('main label:has(input:checked) strong',xs=>xs.map(x=>x.textContent));
+  const temBotaoApagado=t=>page.evaluate(t=>[...document.querySelectorAll('main button')].find(b=>b.textContent.trim()===t)?.disabled,t);
+  assert.deepEqual(await marcadas(),['Bloco 0']);assert.equal(await temBotaoApagado('Passar 1 entrega'),true);
+  assert.equal(await page.evaluate(()=>document.querySelector('main').textContent.includes('Bloco 8')),false,'quem já chegou não aparece');
+  await marcar('Bloco 3');assert.deepEqual(await marcadas(),['Bloco 0','Bloco 2','Bloco 3'],'coleta e entrega ligadas');await marcar('Bloco 2');assert.deepEqual(await marcadas(),['Bloco 0']);
+  await marcar('Bloco 1');await espera('1 pacote já está com Leandro Souza.');
+  assert.deepEqual(await page.$$eval('main option',os=>os.map(o=>o.textContent)),['Escolha o motorista','Ana Lima','Marcos Reis','Paula Dias']);
+  await page.select('main select','m1');await caber();await foto('passar');
+  await page.evaluate(()=>{window.banco.recusarPassar=true;});await clicar('Passar 2 entregas');await espera('já foi finalizado ou mudou');assert.deepEqual(await marcadas(),['Bloco 0','Bloco 1']);
+  await page.evaluate(()=>{window.banco.recusarPassar=false;const b=[...document.querySelectorAll('main button')].find(b=>b.textContent==='Passar 2 entregas');b.click();b.click();});
+  await espera('2 entregas passaram para Ana Lima.');await espera('Esperando aceitar',linha('p90'));await espera('Ana Lima',linha('p90'));await espera('A caminho (10)');await espera('Canceladas (0)');
+  const pedidas=await chamadas('passar_pedidos_para_motorista');assert.equal(pedidas.length,2);assert.deepEqual(pedidas[1],{p_ids:['90','91'],p_motorista_id:'m1'});
+  await page.evaluate(()=>{[...document.querySelectorAll('main button')].find(b=>b.textContent.startsWith('Mostrar mais'))?.click();});
+  await espera('Com outro motorista',linha('90'));await clicar('Ver detalhes',linha('90'));await espera('passou para outro motorista',linha('90'));
+  assert.equal(await page.$eval(linha('90'),l=>l.textContent.includes('Cancelar pedido')),false);await foto('passou');
   assert.deepEqual(errors,[]);await page.close();
   console.log(`PASS (${tela.nome}): WhatsApp, celular, tentar de novo, cancelar, busca, período e falhas`);
  }

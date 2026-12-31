@@ -1,6 +1,6 @@
 import { receiptLabel, resultadoDoServico } from '../../components/dashboard/receiptLabels';
 import type { ComprovanteDaLista, EntregaDaLista } from './carregarEntregas';
-import { AGUARDANDO_ACEITE, statusGroup, windowLabel } from './deliveryList';
+import { AGUARDANDO_ACEITE, PASSADA_ADIANTE, statusGroup, windowLabel } from './deliveryList';
 
 const hora = (iso: string) => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
@@ -15,6 +15,7 @@ const LOCAL_SEM_PESSOA: Record<string, string> = { locker: 'no locker', correio:
 
 /** Uma frase que responde: chegou, quem recebeu, a que horas, ou o que deu errado. */
 export function detalheEntrega(entrega: EntregaDaLista, comprovante?: ComprovanteDaLista, motivo?: string): string {
+  if (entrega.status === PASSADA_ADIANTE) return 'Esta entrega passou para outro motorista. Procure pelo mesmo cliente para acompanhar.';
   const grupo = statusGroup(entrega.status);
   if (grupo === 'a_caminho') {
     if (!entrega.motorista_id) return 'Ainda sem motorista.';

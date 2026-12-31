@@ -21,16 +21,20 @@ export interface DeliveryLike {
   clientes_enderecos?: { nome_identificador?: string | null; endereco_completo?: string | null } | null;
 }
 
+/** Situação só da tela: saiu deste motorista e virou um pedido novo com outro. No banco fica como cancelada. */
+export const PASSADA_ADIANTE = 'passada_adiante';
+
 export function statusGroup(status: string): Exclude<StatusGroup, 'todas'> {
   if (status === 'entregue') return 'entregues';
   if (status === 'tentativa_falha' || status === 'falha' || status === 'falhou') return 'com_problema';
   if (status === 'cancelada') return 'canceladas';
-  if (status === 'nova_tentativa') return 'reenviadas';
+  if (status === 'nova_tentativa' || status === PASSADA_ADIANTE) return 'reenviadas';
   return 'a_caminho';
 }
 
 /** A decisão da gestão vale por cima da situação original, que continua no banco como histórico. */
 export function statusComResolucao(status: string, resolucao?: string): string {
+  if (status === 'cancelada' && resolucao === 'nova_tentativa') return PASSADA_ADIANTE;
   return status === 'tentativa_falha' && resolucao ? resolucao : status;
 }
 
@@ -137,7 +141,7 @@ export function deliveriesCsv(
     row.motorista_id ? driverNames[row.motorista_id] || '' : '',
     Number.isFinite(Date.parse(row.created_at)) ? date.format(new Date(row.created_at)) : '',
     windowLabel(row, timeZone),
-    row.status === AGUARDANDO_ACEITE ? 'Esperando o motorista aceitar' : STATUS_TEXT[statusGroup(row.status)],
+    row.status === AGUARDANDO_ACEITE ? 'Esperando o motorista aceitar' : row.status === PASSADA_ADIANTE ? 'Passada para outro motorista' : STATUS_TEXT[statusGroup(row.status)],
     receivers[row.id] || '',
   ].map(csvCell).join(';'));
   // BOM para o Excel abrir acentos corretamente; ";" é o separador padrão do Excel em pt-BR.

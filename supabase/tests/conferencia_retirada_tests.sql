@@ -91,7 +91,7 @@ BEGIN
  EXCEPTION WHEN OTHERS THEN IF SQLERRM NOT LIKE '%já chegou%' THEN RAISE; END IF; END;
  PERFORM public.cancelar_pedido_com_motorista(ids[3]);
  PERFORM public.cancelar_pedido_com_motorista(ids[3]);
- IF (SELECT count(*) FROM public.push_envios WHERE evento='cancelado:'||ids[3] AND rota_id=rt AND quantidade=1)<>1 THEN RAISE EXCEPTION 'aviso de cancelamento'; END IF;
+ IF (SELECT count(*) FROM public.push_envios WHERE evento='cancelado:'||ids[3] AND rota_id=rt AND quantidade=1 AND tipo='cancelado_com_pacote' AND proxima_tentativa>now())<>1 THEN RAISE EXCEPTION 'aviso de cancelamento'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.entregas WHERE id=ids[3] AND status='cancelada' AND rota_id=rt) THEN RAISE EXCEPTION 'cancelado sumiu da rota'; END IF;
  PERFORM set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',true);
  BEGIN PERFORM public.cancelar_pedido_com_motorista(ids[4]); RAISE EXCEPTION 'FURO outra empresa cancelou';
@@ -110,8 +110,9 @@ BEGIN
  PERFORM public.concluir_rota_em(rt,now()-interval '9 days');
  IF (SELECT concluida_em<>iniciada_em FROM public.rotas_planejadas WHERE id=rt) THEN RAISE EXCEPTION 'fim antes do início'; END IF;
  -- A rota já fechou, mas o aviso de cancelamento ainda precisa chegar.
- IF NOT EXISTS(SELECT 1 FROM public.reivindicar_push_envios(10) WHERE tipo='pedido_cancelado') THEN RAISE EXCEPTION 'aviso se perdeu'; END IF;
- IF has_function_privilege('anon','public.concluir_rota_em(uuid,timestamptz)','EXECUTE') OR has_function_privilege('authenticated','ec_private.avisar_cancelamento(uuid,uuid)','EXECUTE') THEN RAISE EXCEPTION 'permissão a mais'; END IF;
+ UPDATE public.push_envios SET proxima_tentativa=now() WHERE tipo='cancelado_com_pacote';
+ IF NOT EXISTS(SELECT 1 FROM public.reivindicar_push_envios(10) WHERE tipo='cancelado_com_pacote') THEN RAISE EXCEPTION 'aviso se perdeu'; END IF;
+ IF has_function_privilege('anon','public.concluir_rota_em(uuid,timestamptz)','EXECUTE') OR has_function_privilege('authenticated','ec_private.avisar_cancelamento(uuid,uuid,boolean)','EXECUTE') THEN RAISE EXCEPTION 'permissão a mais'; END IF;
  IF has_function_privilege('anon','public.conferir_retirada_pedidos(uuid[],jsonb)','EXECUTE') OR has_function_privilege('anon','public.cancelar_pedido_com_motorista(uuid)','EXECUTE')
   OR has_function_privilege('authenticated','ec_private.reorganizar_rota(uuid)','EXECUTE') THEN RAISE EXCEPTION 'permissões excessivas'; END IF;
 END $$;
