@@ -95,7 +95,7 @@ try{
  const texto=()=>page.evaluate(()=>document.querySelector('[role="alert"]')?.innerText||''),clicar=t=>page.evaluate(t=>[...document.querySelectorAll('button')].find(b=>b.textContent===t).click(),t);
  await page.setViewport({width:390,height:844});
  await page.goto(base+'?phase=driver');await page.waitForFunction(()=>document.body.innerText.includes('Esta conta é de motorista'));
- assert.match(await texto(),/entre com a conta de gestor/);assert.match(await texto(),/Você entrou como \S+@/);assert.equal((await texto()).includes('sucesso'),false);
+ assert.match(await texto(),/entre com a conta de gestor/);assert.match(await texto(),/Você entrou como\s+\S+@/);assert.equal((await texto()).includes('sucesso'),false);
  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/acesso-motorista.png'});
  await page.goto(base+'?phase=suspended');await page.waitForFunction(()=>document.body.innerText.includes('Acesso suspenso'));
  await page.goto(base+'?phase=missing');await page.waitForFunction(()=>document.body.innerText.includes('Não conseguimos conferir seu acesso'));
