@@ -14,6 +14,7 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { requireCompanyId, TrialRegistrationRequiredError } from '../lib/company';
 import { AccessProblemError, SEM_CONEXAO, type AccessProblem } from '../lib/accessProblem';
 import { AccessProblemCard } from './AccessProblemCard';
+import { guardarNomeGestor } from '../lib/userProfile';
 import { TrialRegistrationForm } from './TrialRegistrationForm';
 import { AuthEmailActions } from './AuthEmailActions';
 import { EmailCodeForm } from './EmailCodeForm';
@@ -311,6 +312,7 @@ export function AuthGate({ children, initialMode = 'login' }: { children: ReactN
             initialName={currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || ''}
             onComplete={async registration => {
               await requireCompanyId(registration);
+              void guardarNomeGestor(registration.nome_responsavel);
               setRegistrationUserId(null);
               setAuthorizedUserId(session.user.id);
               setError('');

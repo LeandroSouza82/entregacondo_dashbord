@@ -2,6 +2,13 @@ export function normalizeDocument(value: string): string {
   return value.replace(/[./\s-]/g, '').toUpperCase();
 }
 
+/** Pontos e traços enquanto a pessoa digita: 000.000.000-00 ou 00.000.000/0000-00 (o CNPJ novo aceita letras). */
+export function formatarDocumentoDigitado(kind: 'pf' | 'pj', value: string): string {
+  const doc = kind === 'pf' ? value.replace(/\D/g, '').slice(0, 11) : value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14);
+  const separadores: Record<number, string> = kind === 'pf' ? { 3: '.', 6: '.', 9: '-' } : { 2: '.', 5: '.', 8: '/', 12: '-' };
+  return [...doc].map((letra, i) => (separadores[i] || '') + letra).join('');
+}
+
 // Check digits only; this does not verify ownership or registration status.
 export function isValidDocument(kind: 'pf' | 'pj', value: string): boolean {
   const doc = normalizeDocument(value);

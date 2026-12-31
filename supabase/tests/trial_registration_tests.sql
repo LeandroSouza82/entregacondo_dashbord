@@ -25,19 +25,20 @@ SET LOCAL ROLE authenticated;
 DO $$ BEGIN
  BEGIN PERFORM public.iniciar_teste_empresa('Bypass'); RAISE EXCEPTION 'old RPC provisioned'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN PERFORM public.registrar_teste_empresa('{}'); RAISE EXCEPTION 'metadata bypass'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
- BEGIN PERFORM public.registrar_teste_empresa('{"tipo_pessoa":"pf","documento":"52998224724","nome_responsavel":"Test","celular":"48999999999"}'); RAISE EXCEPTION 'bad CPF'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
- BEGIN PERFORM public.registrar_teste_empresa('{"tipo_pessoa":"pj","documento":"11222333000181","nome_responsavel":"Test","celular":"48999999999"}'); RAISE EXCEPTION 'missing legal name'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM public.registrar_teste_empresa('{"tipo_pessoa":"pf","documento":"52998224724","nome_responsavel":"Test","celular":"48999999999","nome_fantasia":"Empresa Teste"}'); RAISE EXCEPTION 'bad CPF'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM public.registrar_teste_empresa('{"tipo_pessoa":"pj","documento":"11222333000181","nome_responsavel":"Test","celular":"48999999999","nome_fantasia":"Empresa Teste"}'); RAISE EXCEPTION 'missing legal name'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM public.registrar_teste_empresa('{"tipo_pessoa":"pf","documento":"52998224725","nome_responsavel":"Test","celular":"48999999999","nome_fantasia":" "}'); RAISE EXCEPTION 'missing company name'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
 END $$;
-SELECT set_config('registration.a',(public.registrar_teste_empresa('{"tipo_pessoa":"pf","documento":"529.982.247-25","nome_responsavel":"Pessoa Teste","celular":"(48) 99999-9999","teste_fim":"2099-01-01","empresa_id":"11111111-1111-1111-1111-111111111111"}')->>'empresa_id'),true);
+SELECT set_config('registration.a',(public.registrar_teste_empresa('{"tipo_pessoa":"pf","documento":"529.982.247-25","nome_responsavel":"Pessoa Teste","celular":"(48) 99999-9999","teste_fim":"2099-01-01","empresa_id":"11111111-1111-1111-1111-111111111111","nome_fantasia":"Empresa Teste"}')->>'empresa_id'),true);
 SELECT pg_temp.registration_check(public.registrar_teste_empresa('{}')->>'empresa_id'=current_setting('registration.a'),'same account retry idempotent');
 RESET ROLE;
-SELECT pg_temp.registration_check((SELECT nome='Pessoa Teste' AND cnpj IS NULL FROM public.empresas WHERE id=current_setting('registration.a')::uuid),'personal document never exposed in public company');
+SELECT pg_temp.registration_check((SELECT nome='Empresa Teste' AND cnpj IS NULL FROM public.empresas WHERE id=current_setting('registration.a')::uuid),'personal document never exposed in public company');
 SELECT pg_temp.registration_check((SELECT documento='52998224725' AND celular='48999999999' AND email='registration1@example.test' FROM ec_private.cadastros_empresas WHERE empresa_id=current_setting('registration.a')::uuid),'normalized private registration');
 SELECT pg_temp.registration_check((SELECT teste_fim=teste_inicio+interval '30 days' AND teste_fim<now()+interval '31 days' FROM ec_private.documentos_teste WHERE empresa_id=current_setting('registration.a')::uuid),'caller cannot choose dates');
 SELECT set_config('request.jwt.claim.sub','ac000000-0000-0000-0000-000000000002',true);
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN
- BEGIN PERFORM public.registrar_teste_empresa('{"tipo_pessoa":"pf","documento":"52998224725","nome_responsavel":"Other Name","celular":"48999999998"}'); RAISE EXCEPTION 'duplicate trial'; EXCEPTION WHEN insufficient_privilege THEN
+ BEGIN PERFORM public.registrar_teste_empresa('{"tipo_pessoa":"pf","documento":"52998224725","nome_responsavel":"Other Name","celular":"48999999998","nome_fantasia":"Empresa Teste"}'); RAISE EXCEPTION 'duplicate trial'; EXCEPTION WHEN insufficient_privilege THEN
  IF SQLERRM LIKE '%registration1%' OR SQLERRM LIKE '%52998224725%' THEN RAISE EXCEPTION 'document/account leaked'; END IF;
  END;
 END $$;
@@ -52,7 +53,7 @@ SELECT pg_temp.registration_check((SELECT empresa_id IS NULL AND titular_id IS N
 SELECT set_config('request.jwt.claim.sub','ac000000-0000-0000-0000-000000000002',true);
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN
- BEGIN PERFORM public.registrar_teste_empresa('{"tipo_pessoa":"pf","documento":"529.982.247-25","nome_responsavel":"Other Name","celular":"48999999998"}'); RAISE EXCEPTION 'trial restarted after deletion'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.registrar_teste_empresa('{"tipo_pessoa":"pf","documento":"529.982.247-25","nome_responsavel":"Other Name","celular":"48999999998","nome_fantasia":"Empresa Teste"}'); RAISE EXCEPTION 'trial restarted after deletion'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 SELECT set_config('registration.b',(public.registrar_teste_empresa('{"tipo_pessoa":"pj","documento":"00.000.000/e08g-12","nome_responsavel":"Responsável Teste","razao_social":"Empresa Teste Ltda","nome_fantasia":"Nome Público","celular":"48999999998"}')->>'empresa_id'),true);
 RESET ROLE;
@@ -60,13 +61,13 @@ SELECT pg_temp.registration_check((SELECT nome='Nome Público' AND cnpj IS NULL 
 SELECT set_config('request.jwt.claim.sub','ac000000-0000-0000-0000-000000000003',true);
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN
- BEGIN PERFORM public.registrar_teste_empresa('{"tipo_pessoa":"pj","documento":"00000000E08G12","nome_responsavel":"Another User","razao_social":"Outra Empresa","celular":"48999999998"}'); RAISE EXCEPTION 'duplicate CNPJ'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.registrar_teste_empresa('{"tipo_pessoa":"pj","documento":"00000000E08G12","nome_responsavel":"Another User","razao_social":"Outra Empresa","celular":"48999999998","nome_fantasia":"Empresa Teste"}'); RAISE EXCEPTION 'duplicate CNPJ'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub','ac000000-0000-0000-0000-000000000004',true);
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN
- BEGIN PERFORM public.registrar_teste_empresa('{"tipo_pessoa":"pf","documento":"11144477735","nome_responsavel":"Unconfirmed User","celular":"48999999998"}'); RAISE EXCEPTION 'unconfirmed trial'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.registrar_teste_empresa('{"tipo_pessoa":"pf","documento":"11144477735","nome_responsavel":"Unconfirmed User","celular":"48999999998","nome_fantasia":"Empresa Teste"}'); RAISE EXCEPTION 'unconfirmed trial'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 RESET ROLE;
 SELECT pg_temp.registration_check(NOT EXISTS(SELECT 1 FROM ec_private.documentos_teste WHERE documento='11144477735'),'unconfirmed email does not consume document');

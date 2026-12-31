@@ -14,12 +14,17 @@ const VAZIO: UserProfile = { nome: 'Gestor', primeiroNome: 'Gestor', email: '', 
 export function extrairPerfil(user: User | null | undefined): UserProfile {
   if (!user) return VAZIO;
   const meta = (user.user_metadata || {}) as Record<string, unknown>;
-  const nome = String(meta.name || meta.full_name || user.email?.split('@')[0] || 'Gestor').trim() || 'Gestor';
+  const nome = String(meta.nome_gestor || meta.name || meta.full_name || user.email?.split('@')[0] || 'Gestor').trim() || 'Gestor';
   const partes = nome.split(/\s+/).filter(Boolean);
   const iniciais = partes.length >= 2
     ? `${partes[0][0]}${partes[partes.length - 1][0]}`
     : nome.slice(0, 2);
   return { nome, primeiroNome: partes[0] || nome, email: user.email || '', iniciais: iniciais.toUpperCase() };
+}
+
+/** O nome digitado no cadastro vale mais que o da conta Google, que se repete a cada entrada. */
+export async function guardarNomeGestor(nome: string): Promise<void> {
+  try { await supabase.auth.updateUser({ data: { nome_gestor: nome } }); } catch { /* Só exibição: o cadastro já foi concluído. */ }
 }
 
 /** Nome e iniciais do usuário logado, só para exibição. */

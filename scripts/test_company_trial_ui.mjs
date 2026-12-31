@@ -9,7 +9,7 @@ window.calls=[];window.phase=new URLSearchParams(location.search).get('phase')||
 const user={id:'manager',email:'manager@example.test',user_metadata:{name:'Gestor',empresa_nome:'Essenza Teste',papel:'admin'}};
 const session=window.phase==='anonymous'?null:{access_token:'synthetic',user};
 function query(table){const q={select(){return q;},eq(){return q;},in(){return q;},gte(){return q;},lt(){return q;},order(){return q;},limit(){return q;},range(){return q;},single:async()=>({data:{nome:'Essenza Teste'}}),maybeSingle:async()=>({data:null}),then(ok,bad){return Promise.resolve({data:[],count:0}).then(ok,bad);}};return q;}
-export const supabase={auth:{getSession:async()=>({data:{session}}),getUser:async()=>({data:{user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signUp:async args=>{window.signup=args;return {data:{user:{...user,email_confirmed_at:null},session:null}};},signOut:async()=>({})},
+export const supabase={auth:{getSession:async()=>({data:{session}}),getUser:async()=>({data:{user}}),updateUser:async a=>{window.calls.push({name:'updateUser',args:a});return {data:{}};},onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signUp:async args=>{window.signup=args;return {data:{user:{...user,email_confirmed_at:null},session:null}};},signOut:async()=>({})},
 from(table){window.calls.push({table});return query(table);},channel(){return{on(){return this;},subscribe(){return this;}};},removeChannel(){},
 functions:{invoke:async(name,body)=>{window.calls.push({name,body});if(name==='assinatura-pix'&&window.pix)return window.pix(body.body);return {error:{message:'not configured'}};}},
 rpc:async(name,args)=>{window.calls.push({name,args});
@@ -35,9 +35,15 @@ try{
  assert.equal(await page.evaluate(()=>Object.keys(window.signup.options.data).some(k=>/cpf|cnpj|documento|celular/.test(k))),false,'private data stays out of auth metadata');
  await page.setViewport({width:1200,height:900});await page.goto(base+'?phase=confirmed');await page.waitForSelector('#trial-document');
  assert.equal(await page.evaluate(()=>window.calls.some(c=>c.name==='registrar_teste_empresa')),false,'no automatic provisioning');
- await page.type('#trial-document','529.982.247-25');await page.type('#trial-phone','(48) 99999-9999');
+ await page.type('#trial-document','52998224724');await page.waitForFunction(()=>document.body.innerText.includes('Este CPF não existe'));await page.keyboard.press('Backspace');await page.keyboard.type('5');
+ await page.type('#trial-phone','48999999999');assert.deepEqual(await page.$$eval('#trial-document,#trial-phone',e=>e.map(i=>i.value)),['529.982.247-25','(48) 99999-9999']);
+ assert.equal(await page.evaluate(()=>document.body.innerText.includes('não existe')),false);assert.equal(await page.$eval('#company-name',e=>e.required),true);
+ await page.type('#company-name',' ');await page.keyboard.type(' ');await page.evaluate(()=>document.querySelector('form').requestSubmit());await page.waitForFunction(()=>document.body.innerText.includes('Informe o nome da empresa.'));
+ assert.equal(await page.evaluate(()=>window.calls.some(c=>c.name==='registrar_teste_empresa')),false,'nome da empresa é obrigatório');
+ await page.type('#company-name','Essenza');await page.$eval('#trial-name',e=>{e.focus();e.select();});await page.keyboard.type('Maria Gestora');
  await page.evaluate(()=>document.querySelector('form').requestSubmit());await page.waitForSelector('[aria-label="Assinatura da empresa"]');
  assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='registrar_teste_empresa').length),1);assert.equal(await page.evaluate(()=>document.body.textContent.includes('30 dias restantes')),true);assert.equal(await page.evaluate(()=>window.calls.some(c=>['empresas','empresa_membros'].includes(c.table)&&c.write)),false);
+ assert.deepEqual(await page.evaluate(()=>window.calls.find(c=>c.name==='updateUser').args.data),{nome_gestor:'Maria Gestora'});
  await page.evaluate(()=>{window.phase='expired';window.dispatchEvent(new Event('focus'));});await page.waitForFunction(()=>document.body.innerText.includes('Seu período de acesso terminou'));assert.match(await page.$eval('[aria-label="Assinatura da empresa"]',e=>e.innerText),/R\$ 149,90/);
  await page.click('[aria-label="Assinatura da empresa"] button');await page.waitForFunction(()=>document.body.textContent.includes('Não foi possível abrir o pagamento'));assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='assinatura-checkout').length),1);assert.equal(await page.evaluate(()=>document.body.innerText.includes('Seu período de acesso terminou')),true,'checkout failure never activates access');
  await page.evaluate(()=>{window.phase='paid';window.dispatchEvent(new Event('focus'));});await page.waitForFunction(()=>!document.body.innerText.includes('Seu período de acesso terminou')&&!document.body.textContent.includes('Não foi possível abrir o pagamento'));await page.evaluate(()=>[...document.querySelectorAll('aside button')].find(b=>b.textContent.includes('Configurações')).click());await page.waitForFunction(()=>document.querySelector('main [aria-label="Assinatura da empresa"]')?.textContent.includes('Assinatura ativa'));assert.equal(await page.$$eval('[aria-label="Assinatura da empresa"]',s=>s.length),1);
@@ -80,7 +86,7 @@ try{
  // Mobile business registration, validation and duplicate-document recovery guidance.
  await page.setViewport({width:390,height:844});await page.goto(base+'?phase=duplicate');await page.waitForSelector('#trial-document');
  await page.click('input[value="pj"]');await page.waitForSelector('#trial-legal-name');
- await page.type('#trial-document','11.222.333/0001-82');await page.type('#trial-legal-name','Empresa Teste Ltda');await page.type('#trial-phone','(48) 99999-9999');
+ await page.type('#trial-document','11.222.333/0001-82');await page.type('#trial-legal-name','Empresa Teste Ltda');await page.type('#company-name','Empresa Teste');await page.type('#trial-phone','(48) 99999-9999');
  await page.evaluate(()=>document.querySelector('form').requestSubmit());await page.waitForFunction(()=>document.body.textContent.includes('Informe um CNPJ válido.'));
  assert.equal(await page.evaluate(()=>window.calls.some(c=>c.name==='registrar_teste_empresa')),false,'bad document never submits');
  await page.$eval('#trial-document',e=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'11.222.333/0001-81');e.dispatchEvent(new Event('input',{bubbles:true}));});

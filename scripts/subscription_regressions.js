@@ -4,7 +4,7 @@ export async function trialConcurrency(db, connect) {
  await db.query("insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values($1,'concurrent-trial@example.test',now(),'{\"empresa_nome\":\"Concurrent Company\"}')",[user]);
  const left=await connect(),right=await connect();
  for(const c of [left,right])await c.query("select set_config('request.jwt.claim.sub',$1,false)",[user]);
- const registration={tipo_pessoa:'pf',documento:'11144477735',nome_responsavel:'Concurrent User',celular:'48999999999'};
+ const registration={tipo_pessoa:'pf',nome_fantasia:'Empresa Teste',documento:'11144477735',nome_responsavel:'Concurrent User',celular:'48999999999'};
  const results=await Promise.all([left.query("select public.registrar_teste_empresa($1) as result",[registration]),right.query("select public.registrar_teste_empresa($1) as result",[registration])]);
  const company=results[0].rows[0].result.empresa_id;
  assert.equal(results[1].rows[0].result.empresa_id,company);
@@ -25,7 +25,7 @@ export async function trialConcurrency(db, connect) {
   await [left,right][i].query("select set_config('request.jwt.claim.sub',$1,false)",[otherUsers[i]]);
   await [left,right][i].query('set role authenticated');
  }
- const shared={tipo_pessoa:'pj',documento:'11222333000181',nome_responsavel:'Race User',razao_social:'Race Company',celular:'48999999999'};
+ const shared={tipo_pessoa:'pj',nome_fantasia:'Empresa Teste',documento:'11222333000181',nome_responsavel:'Race User',razao_social:'Race Company',celular:'48999999999'};
  const outcomes=await Promise.allSettled([left.query('select public.registrar_teste_empresa($1)',[shared]),right.query('select public.registrar_teste_empresa($1)',[shared])]);
  assert.equal(outcomes.filter(r=>r.status==='fulfilled').length,1);
  assert.equal(outcomes.filter(r=>r.status==='rejected'&&r.reason.code==='42501').length,1);

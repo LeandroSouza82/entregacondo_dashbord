@@ -6405,7 +6405,7 @@ BEGIN
   RAISE EXCEPTION 'Esta conta já possui cadastro. Entre na conta original ou contate o suporte para recuperar o acesso.' USING ERRCODE='42501'; END IF;
  IF NOT ec_private.documento_valido(kind,doc) THEN
   RAISE EXCEPTION 'Informe um CPF ou CNPJ válido para o tipo de cadastro selecionado.' USING ERRCODE='22023'; END IF;
- IF length(person) NOT BETWEEN 3 AND 120 OR length(trade_name)>120
+ IF length(person) NOT BETWEEN 3 AND 120 OR length(trade_name) NOT BETWEEN 2 AND 120
  OR (kind='pj' AND length(legal_name) NOT BETWEEN 2 AND 120)
  OR phone !~ '^[1-9][0-9]9[0-9]{8}$' THEN
   RAISE EXCEPTION 'Confira o nome, os dados da empresa e o celular com DDD.' USING ERRCODE='22023'; END IF;
@@ -6416,7 +6416,8 @@ BEGIN
  GET DIAGNOSTICS claimed=ROW_COUNT;
  IF claimed=0 THEN
   RAISE EXCEPTION 'Não foi possível liberar um novo teste com este documento. Entre na conta original ou contate o suporte para recuperar o acesso.' USING ERRCODE='42501'; END IF;
- company_name:=coalesce(nullif(trade_name,''),CASE WHEN kind='pj' THEN legal_name ELSE person END);
+ -- O nome da empresa aparece para os clientes: nunca usa o nome da pessoa no lugar.
+ company_name:=trade_name;
  INSERT INTO public.empresas(nome,codigo_convite,ativa)
  VALUES(company_name,'EC-'||upper(replace(gen_random_uuid()::text,'-','')),true) RETURNING id INTO company;
  INSERT INTO public.perfis_usuarios(id,email,nome) VALUES(u.id,u.email,person)

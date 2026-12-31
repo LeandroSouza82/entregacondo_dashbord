@@ -20,7 +20,7 @@ SELECT pg_temp.trial_check((SELECT teste_fim=teste_inicio+interval '30 days' AND
 SELECT pg_temp.trial_check((SELECT nome='Essenza Teste' AND cidade IS NULL FROM public.empresas WHERE id=current_setting('trial.a')::uuid),'display name saved without fabricated city');
 SELECT set_config('request.jwt.claim.sub','ab000000-0000-0000-0000-000000000002',true);
 SET LOCAL ROLE authenticated;
-SELECT set_config('trial.b',(public.registrar_teste_empresa('{"tipo_pessoa":"pj","documento":"11222333000181","nome_responsavel":"Trial B","razao_social":"Outra Empresa","celular":"48999999998"}')->>'empresa_id'),true);
+SELECT set_config('trial.b',(public.registrar_teste_empresa('{"tipo_pessoa":"pj","documento":"11222333000181","nome_responsavel":"Trial B","razao_social":"Outra Empresa","celular":"48999999998","nome_fantasia":"Empresa Teste"}')->>'empresa_id'),true);
 SELECT pg_temp.trial_check((SELECT count(*)=1 FROM public.empresas),'company B sees only its own company');
 SELECT pg_temp.trial_check((SELECT count(*)=0 FROM public.empresas WHERE id=current_setting('trial.a')::uuid),'company B cannot read company A');
 DO $$ BEGIN
