@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { requireCompanyId } from '../../lib/company';
+import { ehSiteDeTeste, PAGAMENTO_SO_NO_OFICIAL } from '../../lib/ambiente';
 import { supabase } from '../../lib/supabase';
 import { ASSINATURA_MUDOU, type Assinatura } from './assinatura';
 
@@ -67,6 +68,7 @@ export function useAssinatura() {
 
   const executar = useCallback(async (acao: 'cartao' | 'conferir') => {
     if (emAndamento.current || !empresaId) return;
+    if (ehSiteDeTeste()) { setRecado(erro(PAGAMENTO_SO_NO_OFICIAL)); return; }
     emAndamento.current = true; setOcupado(acao); setRecado(null);
     try {
       if (await requireCompanyId() !== empresaId) throw new Error('A empresa mudou');

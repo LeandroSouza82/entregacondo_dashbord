@@ -1,9 +1,11 @@
 import { requireCompanyId } from '../../lib/company';
+import { ehSiteDeTeste, PAGAMENTO_SO_NO_OFICIAL } from '../../lib/ambiente';
 import { supabase } from '../../lib/supabase';
 
 export type PixAberto = { pix_id: string; status: string; qr?: string; qr_imagem?: string; expira_em?: string };
 
 async function chamar<T>(corpo: Record<string, unknown>): Promise<T> {
+  if (ehSiteDeTeste()) throw new Error(PAGAMENTO_SO_NO_OFICIAL);
   const empresa_id = await requireCompanyId();
   const { data, error } = await supabase.functions.invoke('assinatura-pix', { body: { empresa_id, ...corpo } });
   if (!error) return data as T;
