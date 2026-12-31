@@ -62,7 +62,7 @@ try{
   await clicar('Cancelar link já enviado');await espera('foi cancelado');await clicar('Copiar link');await page.waitForFunction(u=>window.copiado!==u,{},url);
   // PDF: só o comprovante sai na folha, com foto, assinatura e mapa.
   await clicar('Salvar em PDF');await page.waitForFunction(()=>window.impressoes.length===1);assert.equal(await page.evaluate(()=>window.impressoes[0]),'Comprovante - Jardim América');
-  await page.emulateMediaType('print');assert.deepEqual(await page.evaluate(()=>[getComputedStyle(document.querySelector('#root')).display,getComputedStyle(document.querySelector('.receipt-print-copy')).display,document.querySelectorAll('.receipt-print-copy img').length]),['none','block',3]);
+  await page.emulateMediaType('print');assert.deepEqual(await page.evaluate(()=>[getComputedStyle(document.querySelector('#root')).display,getComputedStyle(document.querySelector('.receipt-print-copy')).display,document.querySelectorAll('.receipt-print-copy img:not(.receipt-print-logo)').length]),['none','block',3]);
   if(process.env.SCREENSHOT_DIR)await page.pdf({path:`${process.env.SCREENSHOT_DIR}/comprovantes-${tela.nome}.pdf`,preferCSSPageSize:true});await page.emulateMediaType('screen');await fechar();
   // Mapa fora do ar não impede o PDF nem deixa imagem quebrada.
   semMapa=true;await abrir(8);await espera('Portaria fechada');await page.waitForFunction(()=>!document.querySelector('[role="dialog"] img[alt^="Mapa"]'));await clicar('Salvar em PDF');await page.waitForFunction(()=>window.impressoes.length===2);

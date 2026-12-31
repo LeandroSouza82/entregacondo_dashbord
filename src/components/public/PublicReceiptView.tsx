@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ReceiptContent } from '../receipts/ReceiptContent';
 import { ReceiptPrintCopy } from '../receipts/ReceiptPrintCopy';
-import { naoRealizado } from '../../features/receipts/dadosDoComprovante';
 import { printReceipt, waitForReceiptPrintImages } from '../../features/receipts/receiptPrinting';
 import { supabase, supabaseUrl } from '../../lib/supabase';
 import { AlertCircle, Loader2, Printer } from 'lucide-react';
@@ -143,8 +142,7 @@ function ReceiptSession({token}: {token:string}) {
 
         {receipt && !loading && (
           <div className="overflow-hidden rounded-2xl border border-[#E5E9F0] bg-white">
-            <div className="p-5 sm:p-7">
-              <h1 className="mb-4 text-[13px] font-bold uppercase tracking-wide text-[#55657C]">{naoRealizado(receipt) ? 'Registro de tentativa' : 'Comprovante do atendimento'}</h1>
+            <div className="p-3 sm:p-5">
               <ReceiptContent dados={receipt} />
             </div>
             {/* Rodapé de Autenticidade */}

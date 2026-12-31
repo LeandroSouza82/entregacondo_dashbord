@@ -26,5 +26,7 @@
   .receipt-print-copy .receipt-print-map { break-inside: avoid; }
   .receipt-print-copy .receipt-print-map img { max-height: 60mm; margin-bottom: 2mm; }
   .receipt-print-copy img[hidden] { display: none; }
+  .receipt-print-copy .receipt-print-logo { float: left; width: 15mm; height: 15mm; margin: 1mm 5mm 2mm 0; border: 0; }
+  .receipt-print-copy header::after { content: ''; display: block; clear: both; }
   .receipt-print-copy footer { border-top: 0.5pt solid #cbd5e1; padding-top: 3mm; font-size: 8pt; color: #475569; break-inside: avoid; }
 }

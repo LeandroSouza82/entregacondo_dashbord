@@ -11,6 +11,7 @@ export function ReceiptPrintCopy({ receipt }: { receipt: DadosDoComprovante }) {
 
   return <article className="receipt-print-copy" aria-hidden="true">
     <header>
+      <img data-complementar src="/favicon.svg" alt="" className="receipt-print-logo" />
       <p className="receipt-print-eyebrow">{failed ? 'Registro de tentativa de atendimento' : 'Comprovante de atendimento'}</p>
       <h1>{receipt.empresa_nome}</h1>
       <p className={failed ? 'receipt-print-result receipt-print-failed' : 'receipt-print-result'}>{resultado(receipt)}</p>
