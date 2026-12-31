@@ -25,7 +25,7 @@ try {
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/__linhas`);
   const tela = () => page.evaluate(() => [document.querySelector('#n').textContent, document.querySelector('#e').textContent, window.pedidos]);
-  await page.waitForFunction(() => document.querySelector('#e')?.textContent.includes('Vou tentar de novo sozinho'), { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector('#e')?.textContent.includes('Uma nova tentativa será feita automaticamente'), { timeout: 15000 });
   assert.deepEqual((await tela()).filter((_, i) => i !== 1), ['1', 2]);
   await page.evaluate(() => { window.falhar = false; });
   await page.waitForFunction(() => document.querySelector('#n').textContent === '2', { timeout: 15000 });

@@ -867,7 +867,7 @@ export const NewRouteView: React.FC = () => {
       <header className="flex items-center gap-4">
         <div className="min-w-0 flex-1">
           <h1 className="text-[28px] font-extrabold leading-tight tracking-tight">Nova rota</h1>
-          <p className="mt-1 text-[15px] text-[#55657C]">Siga os 3 passos. O rascunho é salvo sozinho.</p>
+          <p className="mt-1 text-[15px] text-[#55657C]">Siga os 3 passos. O rascunho é salvo automaticamente.</p>
         </div>
         <button type="button" data-testid="btn-limpar-rascunho" onClick={handleLimparRascunho} className="min-h-11 shrink-0 px-2 text-sm font-bold text-[#55657C] hover:text-red-700">Limpar tudo</button>
       </header>

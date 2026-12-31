@@ -10,7 +10,7 @@ const erro = (texto: string): Recado => ({ tipo: 'erro', texto });
 function resultado(data: { estado?: string; pagamento?: string | null } | null): Recado {
   if (data?.pagamento === 'approved') return { tipo: 'ok', texto: 'Pagamento confirmado. Seu acesso está liberado.' };
   if (data?.pagamento === 'rejected') return erro('O cartão foi recusado. Troque o cartão no Mercado Pago, em Assinaturas, ou pague este mês com Pix.');
-  if (data?.estado === 'authorized') return { tipo: 'info', texto: 'Cartão cadastrado. Falta o Mercado Pago confirmar a mensalidade; conferimos sozinhos, de hora em hora.' };
+  if (data?.estado === 'authorized') return { tipo: 'info', texto: 'Cartão cadastrado. Falta a confirmação da mensalidade, que é verificada automaticamente de hora em hora.' };
   return { tipo: 'info', texto: 'Ainda não encontramos o pagamento. Se você acabou de pagar com Pix, toque em Pagar com Pix: ele confere na hora.' };
 }
 

@@ -39,7 +39,7 @@ export function OverviewView({ onAbrir, onVerProblemas }: { onAbrir: (tela: Acti
       </header>
       {erro && (
         <p role="alert" className="flex flex-wrap items-center gap-x-3 rounded-xl bg-red-50 px-4 py-2 text-[14.5px] font-semibold text-red-800">
-          Não foi possível atualizar agora. Vamos tentar de novo sozinhos.
+          Não foi possível atualizar agora. Uma nova tentativa será feita automaticamente.
           <button type="button" onClick={() => void atualizar()} className="min-h-11 font-bold underline underline-offset-4">Tentar agora</button>
         </p>
       )}

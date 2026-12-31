@@ -39,7 +39,7 @@ export function situacaoPlano(a: Assinatura): SituacaoPlano {
     texto = `${prazo} Reative a assinatura no Mercado Pago${pix ? ' ou pague com Pix' : ''}.`;
   } else if (autorizado) {
     titulo = 'Aguardando o pagamento do cartão';
-    texto = `${prazo} Conferimos com o Mercado Pago sozinhos, de hora em hora.`;
+    texto = `${prazo} A confirmação do Mercado Pago é verificada automaticamente, de hora em hora.`;
   } else {
     titulo = a.pago_ate ? 'Seu plano venceu' : 'Seu teste grátis terminou';
     texto = tolerancia ? `${prazo} Escolha como pagar para renovar.` : 'Escolha como pagar para voltar a enviar rotas. Seus dados continuam guardados.';
@@ -52,7 +52,7 @@ export function situacaoPlano(a: Assinatura): SituacaoPlano {
     discreto: teste && !recusado && dias > POUCOS_DIAS,
     detalhes: [
       `Plano de ${PRECO_PLANO} por mês: até 3 motoristas ativos e 1.000 atendimentos por mês.`,
-      ...(cartao || pix ? ['Cartão: o Mercado Pago cobra sozinho todo mês. Pix: você paga um mês de cada vez, e avisamos 5 dias antes de vencer.'] : []),
+      ...(cartao || pix ? ['Cartão: a cobrança mensal é automática, pelo Mercado Pago. Pix: você paga um mês de cada vez, e avisamos 5 dias antes de vencer.'] : []),
       ...(teste ? [`O teste vai até ${dataHora(a.teste_fim)}, horário de Brasília.${autorizado ? '' : ' Se você não escolher nada, nada é cobrado.'}`] : []),
       ...(!a.operacional && !suspensa ? ['Até o pagamento ser confirmado, dá para consultar tudo, mas não enviar rotas nem concluir atendimentos.'] : []),
       ...(a.checkout_estado === 'cancelled' && !ativa ? ['A assinatura no cartão foi cancelada. Você pode assinar de novo quando quiser.'] : []),
