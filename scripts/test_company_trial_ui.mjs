@@ -44,12 +44,12 @@ try{
  await page.evaluate(()=>document.querySelector('form').requestSubmit());await page.waitForSelector('[aria-label="Assinatura da empresa"]');
  assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='registrar_teste_empresa').length),1);assert.equal(await page.evaluate(()=>document.body.textContent.includes('30 dias restantes')),true);assert.equal(await page.evaluate(()=>window.calls.some(c=>['empresas','empresa_membros'].includes(c.table)&&c.write)),false);
  assert.deepEqual(await page.evaluate(()=>window.calls.find(c=>c.name==='updateUser').args.data),{nome_gestor:'Maria Gestora'});
- await page.evaluate(()=>{window.phase='expired';window.dispatchEvent(new Event('focus'));});await page.waitForFunction(()=>document.body.innerText.includes('Seu período de acesso terminou'));assert.match(await page.$eval('[aria-label="Assinatura da empresa"]',e=>e.innerText),/R\$ 149,90/);
- await page.click('[aria-label="Assinatura da empresa"] button');await page.waitForFunction(()=>document.body.textContent.includes('Não foi possível abrir o pagamento'));assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='assinatura-checkout').length),1);assert.equal(await page.evaluate(()=>document.body.innerText.includes('Seu período de acesso terminou')),true,'checkout failure never activates access');
- await page.evaluate(()=>{window.phase='paid';window.dispatchEvent(new Event('focus'));});await page.waitForFunction(()=>!document.body.innerText.includes('Seu período de acesso terminou')&&!document.body.textContent.includes('Não foi possível abrir o pagamento'));await page.evaluate(()=>[...document.querySelectorAll('aside button')].find(b=>b.textContent.includes('Configurações')).click());await page.waitForFunction(()=>document.querySelector('main [aria-label="Assinatura da empresa"]')?.textContent.includes('Assinatura ativa'));assert.equal(await page.$$eval('[aria-label="Assinatura da empresa"]',s=>s.length),1);
+ await page.evaluate(()=>{window.phase='expired';window.dispatchEvent(new Event('focus'));});await page.waitForFunction(()=>document.body.innerText.includes('Seu teste grátis terminou'));assert.match(await page.$eval('[aria-label="Assinatura da empresa"]',e=>e.innerText),/R\$ 149,90/);
+ await page.evaluate(()=>[...document.querySelectorAll('[aria-label="Assinatura da empresa"] button')].find(b=>b.textContent.startsWith('Assinar no cartão')).click());await page.waitForFunction(()=>document.body.textContent.includes('Não foi possível abrir o pagamento'));assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='assinatura-checkout').length),1);assert.equal(await page.evaluate(()=>document.body.innerText.includes('Seu teste grátis terminou')),true,'checkout failure never activates access');
+ await page.evaluate(()=>{window.phase='paid';window.dispatchEvent(new Event('focus'));});await page.waitForFunction(()=>!document.body.innerText.includes('Seu teste grátis terminou')&&!document.body.textContent.includes('Não foi possível abrir o pagamento'));await page.evaluate(()=>[...document.querySelectorAll('aside button')].find(b=>b.textContent.includes('Configurações')).click());await page.waitForFunction(()=>document.querySelector('main [aria-label="Assinatura da empresa"]')?.textContent.includes('Plano ativo'));assert.equal(await page.$$eval('[aria-label="Assinatura da empresa"]',s=>s.length),1);
  // Mensalidade atrasada: continua trabalhando, com prazo e o que fazer.
  await page.evaluate(()=>{window.assinatura={estado:'tolerancia',operacional:true,checkout_estado:'authorized',pagamento_estado:'rejected',teste_fim:'2026-12-01T12:00:00Z',acesso_ate:'2027-01-05T13:00:00Z'};window.dispatchEvent(new Event('focus'));});
- await page.waitForFunction(()=>{const x=document.querySelector('[aria-label="Assinatura da empresa"]')?.innerText||'';return x.includes('continuar trabalhando até 05/01/2027')&&x.includes('O cartão foi recusado')&&x.includes('Conferir no Mercado Pago')&&!x.includes('ficam bloqueadas');});
+ await page.waitForFunction(()=>{const x=document.querySelector('[aria-label="Assinatura da empresa"]')?.innerText||'';return x.includes('continuar trabalhando até 05/01/2027')&&x.includes('O cartão foi recusado')&&x.includes('Já paguei')&&!x.includes('pausados');});
  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/tolerancia.png'});
  // Pix: faixa fina, sinal no menu, QR Code e liberação percebida sozinha.
  for(const [nome,w,h] of [['computador',1200,900],['celular',390,844]]){
@@ -75,11 +75,30 @@ try{
  }
  // Cartão recusado e teste grátis mostram as duas formas; cartão ativo não oferece Pix.
  await page.setViewport({width:1200,height:900});
- for(const [a,cartao,pix] of [[{estado:'teste',forma:null,pix_liberado:true},true,true],[{estado:'tolerancia',forma:'cartao',checkout_estado:'authorized',pagamento_estado:'rejected',pix_liberado:true},false,true],[{estado:'tolerancia',forma:'cartao',checkout_estado:'authorized',pix_liberado:false},false,false]]){
+ for(const [a,cartao,pix] of [[{estado:'teste',forma:null,pix_liberado:true,dias_restantes:3},true,true],[{estado:'tolerancia',forma:'cartao',checkout_estado:'authorized',pagamento_estado:'rejected',pix_liberado:true},false,true],[{estado:'tolerancia',forma:'cartao',checkout_estado:'authorized',pix_liberado:false},false,false]]){
   await page.evaluate(a=>{window.assinatura={operacional:true,marca:Math.random(),...a};window.dispatchEvent(new Event('focus'));},a);await new Promise(r=>setTimeout(r,300));
-  const bs=await page.$$eval('[aria-label="Assinatura da empresa"] button',b=>b.map(x=>x.textContent));assert.deepEqual([bs.some(b=>b.startsWith('Assinar no cartão')),bs.includes('Pagar 1 mês com Pix')],[cartao,pix],JSON.stringify(a)+bs);
+  const bs=await page.$$eval('[aria-label="Assinatura da empresa"] button',b=>b.map(x=>x.textContent));assert.deepEqual([bs.some(b=>b.startsWith('Assinar no cartão')),bs.some(b=>b.startsWith('Pagar com Pix'))],[cartao,pix],JSON.stringify(a)+bs);
  }
  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/pix-formas.png'});
+ // Teste com tempo de sobra ocupa só uma linha; as opções abrem quando a pessoa quiser.
+ const aviso='[aria-label="Assinatura da empresa"]',texto2=()=>page.$eval(aviso,e=>e.innerText),por=a=>page.evaluate(a=>{window.assinatura={operacional:true,marca:Math.random(),...a};window.dispatchEvent(new Event('focus'));},a);
+ await page.setViewport({width:390,height:844});await page.goto(base+'?phase=existing');await page.waitForSelector(aviso);await por({estado:'teste',forma:null,pix_liberado:true,dias_restantes:20});
+ await page.waitForFunction(()=>document.querySelector('[aria-label="Assinatura da empresa"]')?.innerText.includes('20 dias restantes'));assert.ok(await page.$eval(aviso,e=>e.offsetHeight)<70);
+ if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/plano-teste.png'});
+ await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='Escolher plano').click());await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.startsWith('Pagar com Pix')));
+ // Teste vencido no celular: curto, dois botões iguais e sem falar de contratação abandonada.
+ await por({estado:'expirada',operacional:false,forma:null,pix_liberado:true,checkout_estado:'pending',checkout_pendente:true});await page.waitForFunction(()=>document.body.innerText.includes('Seu teste grátis terminou'));
+ assert.equal(/pendente|Contratação/.test(await texto2()),false);const alturas=await page.$$eval(aviso+' button',b=>b.filter(x=>x.textContent.includes('149,90')).map(x=>[x.offsetWidth,x.offsetHeight].join()));assert.equal(alturas.length,2);assert.equal(alturas[0],alturas[1]);
+ if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/plano-vencido.png'});
+ // Primeiro Pix: o plano muda para "pix" e a confirmação continua na tela.
+ await page.evaluate(()=>{window.calls=[];window.pix=b=>b.acao==='criar'?{data:{pix_id:'p1',status:'pending',qr:'00020126580014br.gov.bcb.pix0136teste',qr_imagem:'iVBORw0KGgo=',expira_em:'2027-01-01T15:00:00Z'}}:{data:{status:'approved'}};[...document.querySelectorAll('button')].find(b=>b.textContent.startsWith('Pagar com Pix')).click();});
+ await page.waitForFunction(()=>document.querySelector('[role="dialog"] input')?.value.startsWith('0002'));await page.evaluate(()=>{window.assinatura={estado:'ativa',operacional:true,forma:'pix',dias_restantes:31,pix_liberado:false};});
+ await page.waitForFunction(()=>document.querySelector('[role="dialog"]')?.innerText.includes('Pagamento confirmado')&&!document.querySelector('[aria-label="Assinatura da empresa"]'));
+ await new Promise(r=>setTimeout(r,500));assert.match(await page.$eval('[role="dialog"]',e=>e.innerText),/Pagamento confirmado/);assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.body?.body?.acao==='criar').length),1,'não gera outra cobrança');
+ // Voltar do Mercado Pago confere sozinho, uma vez.
+ await page.goto(base+'?phase=expired#/assinatura');await page.waitForFunction(()=>window.calls?.some(c=>c.name==='assinatura-checkout'));await new Promise(r=>setTimeout(r,400));
+ assert.deepEqual(await page.evaluate(()=>window.calls.filter(c=>c.name==='assinatura-checkout').map(c=>c.body.body.consultar)),[true]);
+ await page.setViewport({width:1200,height:900});
  // Existing managers never see the new registration or receive a fresh trial.
  await page.goto(base+'?phase=existing');await page.waitForSelector('[aria-label="Assinatura da empresa"]');
  assert.equal(await page.$('#trial-document'),null);assert.equal(await page.evaluate(()=>window.calls.some(c=>c.name==='registrar_teste_empresa')),false);

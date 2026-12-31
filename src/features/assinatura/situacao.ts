@@ -1,0 +1,62 @@
+/** O que o aviso do plano diz e oferece em cada situação (sem React nem Supabase). */
+import { dataHora, type Assinatura } from './assinatura';
+
+export const PRECO_PLANO = 'R$ 149,90';
+const POUCOS_DIAS = 5;
+
+export type SituacaoPlano = {
+  tom: 'neutro' | 'verde' | 'amarelo' | 'vermelho';
+  titulo: string; texto: string; detalhes: string[];
+  cartao: boolean; pix: boolean; conferir: boolean;
+  /** Tem tempo de sobra: cabe numa linha até a pessoa querer escolher. */
+  discreto: boolean;
+};
+
+export function situacaoPlano(a: Assinatura): SituacaoPlano {
+  const teste = a.estado === 'teste', ativa = a.estado === 'ativa', suspensa = a.estado === 'suspensa', tolerancia = a.estado === 'tolerancia';
+  const autorizado = a.checkout_estado === 'authorized', pausado = a.checkout_estado === 'paused', porPix = a.forma === 'pix';
+  const recusado = !ativa && a.pagamento_estado === 'rejected';
+  const cartao = !ativa && !suspensa && !autorizado && !pausado, pix = !suspensa && a.pix_liberado === true;
+  const dias = a.dias_restantes ?? 0;
+  const prazo = tolerancia ? `Você pode continuar trabalhando até ${dataHora(a.acesso_ate)}.` : 'Os envios estão pausados e seus dados continuam guardados.';
+
+  let titulo: string, texto: string;
+  if (suspensa) {
+    titulo = 'Assinatura suspensa'; texto = 'Fale com o suporte para regularizar. Seus dados continuam guardados.';
+  } else if (ativa) {
+    titulo = 'Plano ativo';
+    texto = porPix ? `Pago até ${dataHora(a.pago_ate)}. Avisamos 5 dias antes de vencer.`
+      : `Pago até ${dataHora(a.pago_ate)}.${autorizado && a.proxima_cobranca ? ` Próxima cobrança no cartão em ${dataHora(a.proxima_cobranca)}.` : ''}`;
+  } else if (teste) {
+    titulo = `Teste grátis: ${dias} ${dias === 1 ? 'dia restante' : 'dias restantes'}`;
+    texto = autorizado ? `Cartão cadastrado. A primeira cobrança será em ${dataHora(a.cobranca_inicio || a.teste_fim)}.`
+      : 'Escolha como pagar quando quiser. Os dias grátis que faltam não se perdem.';
+  } else if (recusado) {
+    titulo = 'O cartão foi recusado';
+    texto = `${prazo} ${pix ? 'Pague este mês com Pix ou troque' : 'Troque'} o cartão no Mercado Pago, em Assinaturas.`;
+  } else if (pausado) {
+    titulo = 'A cobrança no cartão está pausada';
+    texto = `${prazo} Reative a assinatura no Mercado Pago${pix ? ' ou pague com Pix' : ''}.`;
+  } else if (autorizado) {
+    titulo = 'Aguardando o pagamento do cartão';
+    texto = `${prazo} Conferimos com o Mercado Pago sozinhos, de hora em hora.`;
+  } else {
+    titulo = a.pago_ate ? 'Seu plano venceu' : 'Seu teste grátis terminou';
+    texto = tolerancia ? `${prazo} Escolha como pagar para renovar.` : 'Escolha como pagar para voltar a enviar rotas. Seus dados continuam guardados.';
+  }
+
+  return {
+    titulo, texto, cartao, pix,
+    tom: !a.operacional || suspensa ? 'vermelho' : tolerancia ? 'amarelo' : ativa ? 'verde' : 'neutro',
+    conferir: !suspensa && (autorizado || pausado || a.checkout_pendente === true),
+    discreto: teste && !recusado && dias > POUCOS_DIAS,
+    detalhes: [
+      `Plano de ${PRECO_PLANO} por mês: até 3 motoristas ativos e 1.000 atendimentos por mês.`,
+      ...(cartao || pix ? ['Cartão: o Mercado Pago cobra sozinho todo mês. Pix: você paga um mês de cada vez, e avisamos 5 dias antes de vencer.'] : []),
+      ...(teste ? [`O teste vai até ${dataHora(a.teste_fim)}, horário de Brasília.${autorizado ? '' : ' Se você não escolher nada, nada é cobrado.'}`] : []),
+      ...(!a.operacional && !suspensa ? ['Até o pagamento ser confirmado, dá para consultar tudo, mas não enviar rotas nem concluir atendimentos.'] : []),
+      ...(a.checkout_estado === 'cancelled' && !ativa ? ['A assinatura no cartão foi cancelada. Você pode assinar de novo quando quiser.'] : []),
+      `Uso neste mês: ${a.atendimentos_mes ?? 0} de ${a.limite_atendimentos ?? 1000} atendimentos.`,
+    ],
+  };
+}
