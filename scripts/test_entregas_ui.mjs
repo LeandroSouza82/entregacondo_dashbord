@@ -17,7 +17,7 @@ createRoot(document.getElementById('root')).render(<App/>);
 `;
 // Banco de mentira com as mesmas regras do verdadeiro: um problema só se resolve uma vez.
 const fakeSupabase=`
-export const isSupabaseConfigured=true;
+export const isSupabaseConfigured=true;export const supabaseUrl='https://test.supabase.co';
 const empresa='11111111-1111-1111-1111-111111111111';
 const hoje=new Date();hoje.setHours(9,10,0,0);const ontem=new Date(hoje);ontem.setDate(ontem.getDate()-1);
 const cliente=(nome,whatsapp)=>({nome_identificador:nome,endereco_completo:'Rua '+nome+', 10',latitude:-27.6,longitude:-48.6,whatsapp_cliente:whatsapp,tempo_medio_minutos:20});
@@ -29,9 +29,9 @@ const banco=window.banco={calls:[],falhar:'',semTabela:false,resolvidas:[],pedid
  entrega_comprovantes:[{entrega_id:'3',recebedor_tipo:'zelador',recebedor_nome:'Sônia',observacao:null,foto_path:'x',assinatura_path:'y',concluida_em:hoje.toISOString(),duracao_segundos:300},{entrega_id:'1',recebedor_tipo:'tentativa_falha',recebedor_nome:null,observacao:null,foto_path:'e/u/1/foto.jpg',assinatura_path:null,concluida_em:hoje.toISOString(),duracao_segundos:300}],
  historico_atendimentos:[{entrega_id:'1',motivo_falha:'Ninguém para receber'},{entrega_id:'2',motivo_falha:'Portaria fechada'}]};
 const q=table=>{const f=[];const o={};for(const m of ['select','order','limit','or','ilike','not','neq','is'])o[m]=()=>o;
- for(const [m,t] of [['eq',(a,b)=>a===b],['gte',(a,b)=>a>=b],['lt',(a,b)=>a<b],['in',(a,b)=>b.includes(a)]])o[m]=(c,v)=>{if(c!=='empresa_id')f.push(r=>t(r[c],v));return o;};
+ for(const [m,t] of [['eq',(a,b)=>a===b],['gte',(a,b)=>a>=b],['lt',(a,b)=>a<b],['in',(a,b)=>b.includes(a)]])o[m]=(c,v)=>{if(c!=='empresa_id'&&c!=='sucesso')f.push(r=>t(r[c],v));return o;};
  o.or=q=>{const g=[...q.matchAll(/and\\((\\w+)\\.gte\\."([^"]+)",\\w+\\.lt\\."([^"]+)"\\)/g)];if(!g.length)throw Error('filtro or: '+q);f.push(r=>g.some(([,c,a,b])=>r[c]&&r[c]>=a&&r[c]<b));return o;};
- o.maybeSingle=o.single=()=>Promise.resolve({data:table==='empresas'?{id:empresa,nome:'Essenza Teste'}:null,error:null});
+ o.maybeSingle=o.single=()=>table==='entrega_comprovantes'?o.then(r=>({data:r.data?.[0]??null,error:r.error})):Promise.resolve({data:table==='empresas'?{id:empresa,nome:'Essenza Teste'}:null,error:null});
  o.then=(ok,bad)=>{const linhas=table==='ocorrencias_resolvidas'?banco.resolvidas:banco[table]||[];
   const r=table===banco.falhar?{data:null,error:{code:'XX',message:'falha'}}:table==='ocorrencias_resolvidas'&&banco.semTabela?{data:null,error:{code:'PGRST205',message:'ausente'}}:{data:structuredClone(linhas.filter(l=>f.every(t=>t(l)))),error:null};return Promise.resolve(r).then(ok,bad);};return o;};
 window.ouvintes=[];window.mudou=t=>window.ouvintes.filter(o=>o.f.table===t&&o.f.filter==='empresa_id=eq.'+empresa).forEach(o=>o.cb());
@@ -95,9 +95,10 @@ try {
   await clicar('Ver detalhes',linha('4'));await espera('O motorista ainda não aceitou este pedido.',linha('4'));await caber();await foto('esperando-aceitar');
   await page.evaluate(()=>{window.banco.pedidos_fluxo[0].etapa='aguardando_retirada';window.mudou('pedidos_fluxo');});await espera('O motorista ainda não chegou neste endereço.',linha('4'));await espera('A caminho',linha('4'));
   await clicar('Porto Belo',linha('1'));
-  // A foto do motorista abre daqui mesmo.
-  await clicar('Ver foto',linha('1'));await page.waitForSelector('[role="dialog"] img[alt="Foto enviada pelo motorista"]');
-  assert.deepEqual((await chamadas('imagem'))[0].p??(await chamadas('imagem'))[0],{b:'entregas-comprovantes',c:'e/u/1/foto.jpg'});await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('[role="dialog"]'));
+  // O comprovante abre daqui mesmo.
+  await page.evaluate(()=>{const r=window.banco.entrega_comprovantes.find(r=>r.entrega_id==='1');r.entregas={...window.banco.entregas.find(e=>e.id==='1'),motoristas:{nome:'Leandro Souza'}};});
+  await clicar('Ver comprovante',linha('1'));await page.waitForSelector('[role="dialog"] img[alt="Foto do atendimento"]');await espera('Ninguém para receber','[role="dialog"]');
+  assert.equal((await page.evaluate(()=>window.banco.calls.find(c=>c.name==='imagem').p.c)),'e/u/1/foto.jpg');await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('[role="dialog"]'));
   // Sem celular: continua apagado; número errado avisa; salvo, acende na hora.
   await clicar('Dona Helena',linha('2'));assert.match(await zap('2'),/sem celular salvo/);assert.match(await zap('1'),/selecione/);
   await page.type(linha('2')+' input[type="tel"]','4899');await clicar('Salvar celular',linha('2'));await page.waitForSelector(linha('2')+' [role="alert"]');

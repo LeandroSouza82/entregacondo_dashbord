@@ -10,10 +10,10 @@ import { podePassar } from '../../features/deliveries/passarPedidos';
 import { useMensagemProblema } from '../../features/empresa/mensagemProblema';
 import { BOTAO_CLARO, CARTAO } from '../routing/nova-rota/estilos';
 import { CancelWithDriver } from './CancelWithDriver';
+import { ReceiptButton } from '../receipts/ReceiptButton';
 import { DeliveryFilters } from './DeliveryFilters';
 import { DeliveryRow } from './DeliveryRow';
 import { ProblemActions } from './ProblemActions';
-import { ProofImages } from './ProofImages';
 import { TransferPanel } from './TransferPanel';
 
 const POR_VEZ = 10;
@@ -122,7 +122,7 @@ export function DeliveriesView({ onAbrirNovaRota, soProblemas = false }: { onAbr
               motorista={e.motorista_id ? nomes[e.motorista_id] || 'Motorista' : 'Sem motorista'}
               quando={(periodo === '7d' ? formatoQuando : formatoHora).format(new Date(e.data_hora_entrega ?? e.created_at))}
               detalhe={detalheEntrega(e, dados.comprovantes[e.id], dados.motivos[e.id])} onSalvarCelular={celular => salvarCelular(e, celular)}>
-              <ProofImages comprovante={dados.comprovantes[e.id]} />
+              {dados.comprovantes[e.id] && <ReceiptButton entregaId={e.id} empresa={empresa} onCelularSalvo={() => setRevisao(r => r + 1)} />}
               {e.status === 'tentativa_falha' && (
                 <ProblemActions nome={e.destinatario_nome} motoristas={motoristasPara(e, dados.motoristas)}
                   onTentar={async m => { await tentarDeNovo(e.id, m.id); resolvida(`Pedido reenviado para ${m.nome}.`); }}

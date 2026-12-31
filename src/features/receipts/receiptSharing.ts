@@ -1,21 +1,9 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Database} from '../../types/database';
+import type {DadosDoComprovante} from './dadosDoComprovante';
 
-export interface SharedReceipt {
+export interface SharedReceipt extends DadosDoComprovante {
   sucesso: true;
-  entrega_id: string;
-  destinatario_nome: string;
-  endereco?: string | null;
-  empresa_nome: string;
-  tipo_tarefa?: string | null;
-  motivo_falha?: string | null;
-  recebedor_tipo: string;
-  recebedor_nome?: string | null;
-  observacao?: string | null;
-  foto_url?: string | null;
-  assinatura_url?: string | null;
-  concluida_em: string;
-  duracao_segundos: number;
   expira_em: string;
   servidor_em: string;
 }

@@ -1,4 +1,4 @@
-import { ReceiptsView } from './components/dashboard/ReceiptsView';
+import { ReceiptsView } from './components/receipts/ReceiptsView';
 import { ReportsView } from './components/relatorios/ReportsView';
 import { lazy, Suspense, useState, useEffect } from 'react';
 import { DashboardLayout } from './components/layout/DashboardLayout';

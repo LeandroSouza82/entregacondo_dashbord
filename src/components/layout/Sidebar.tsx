@@ -3,7 +3,7 @@ import { EntregaCondoLogo } from '../common/EntregaCondoLogo';
 import { useCompanyIdentity } from '../../lib/companyIdentity';
 import { planAlert, trialProgress, useSubscriptionSummary } from '../../lib/subscriptionSummary';
 import { sairDaConta, useUserProfile } from '../../lib/userProfile';
-import { COMPANY_NAV, MAIN_NAV, menuTabOf, type ActiveTab, type NavItem } from './navigation';
+import { COMPANY_NAV, MAIN_NAV, type ActiveTab, type NavItem } from './navigation';
 import { relatosNovos } from '../../features/suporte/relatos';
 import { useRelatosNovos } from '../../features/suporte/useRelatosNovos';
 import { useDriverBadge } from './useDriverBadge';
@@ -23,10 +23,9 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
   const trial = subscription && !subscription.legado && subscription.estado === 'teste' ? subscription : null;
   const alerta = planAlert(subscription);
   const dias = trial?.dias_restantes ?? 0;
-  const current = menuTabOf(activeTab);
 
   const renderItem = ({ id, label, icon: Icon }: NavItem) => {
-    const active = current === id;
+    const active = activeTab === id;
     const badge = id === 'drivers' ? driverBadge : id === 'support' && relatos ? { text: String(relatos), label: relatosNovos(relatos) } : null;
     const aviso = id === 'settings' ? alerta : null;
     return (

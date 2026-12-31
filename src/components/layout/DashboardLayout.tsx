@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { CompanySubscriptionNotice } from '../CompanySubscriptionNotice';
 import { MobileNav, MobileTopBar } from './MobileNav';
-import { SectionTabs } from './SectionTabs';
 import { Sidebar } from './Sidebar';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import type { ActiveTab } from './navigation';
@@ -26,7 +25,6 @@ export function DashboardLayout({ children, activeTab, onTabChange }: DashboardL
         {activeTab !== 'settings' && activeTab !== 'support' && <CompanySubscriptionNotice />}
         <main className="flex-1 px-3.5 py-5 md:p-8">
           <div className="mx-auto w-full max-w-[1400px]">
-            <SectionTabs activeTab={activeTab} onTabChange={changeTab} />
             {children}
           </div>
         </main>

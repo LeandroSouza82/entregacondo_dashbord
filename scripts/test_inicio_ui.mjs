@@ -16,7 +16,7 @@ createRoot(document.getElementById('root')).render(<App/>);
 `;
 // Banco de mentira com as mesmas regras do verdadeiro: um problema só se resolve uma vez.
 const fakeSupabase=`
-export const isSupabaseConfigured=true;
+export const isSupabaseConfigured=true;export const supabaseUrl='https://test.supabase.co';
 const empresa='11111111-1111-1111-1111-111111111111';
 const hoje=new Date();hoje.setHours(9,10,0,0);const ontem=new Date(hoje);ontem.setDate(ontem.getDate()-1);
 const cliente=(nome,whatsapp)=>({nome_identificador:nome,endereco_completo:'Rua '+nome+', 10',latitude:-27.6,longitude:-48.6,whatsapp_cliente:whatsapp,tempo_medio_minutos:20});

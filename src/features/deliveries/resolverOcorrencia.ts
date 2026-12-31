@@ -75,7 +75,7 @@ export function telefoneDaEntrega(e: Pick<EntregaDaLista, 'destinatario_telefone
 }
 
 /** Grava o celular no cadastro do cliente, para esta e para as próximas entregas. */
-export async function salvarCelularDoCliente(entrega: EntregaDaLista, digitado: string): Promise<string> {
+export async function salvarCelularDoCliente(entrega: Pick<EntregaDaLista, 'cliente_endereco_id' | 'clientes_enderecos'>, digitado: string): Promise<string> {
   const celular = normalizeCustomerWhatsApp(digitado);
   if (!celular) throw new Error('Digite o celular com DDD.');
   const cliente = entrega.clientes_enderecos;

@@ -7,7 +7,7 @@ import { linkWhatsApp } from '../../../features/deliveries/whatsappEntrega';
 import type { PendenciaDaEquipe } from '../../../features/inicio/carregarInicio';
 import { PhoneForm } from '../../deliveries/PhoneForm';
 import { ProblemActions } from '../../deliveries/ProblemActions';
-import { ProofImages } from '../../deliveries/ProofImages';
+import { ReceiptButton } from '../../receipts/ReceiptButton';
 import { WhatsAppButton } from '../../deliveries/WhatsAppButton';
 import { BOTAO_ATENCAO, BOTAO_CLARO, CARTAO } from '../../routing/nova-rota/estilos';
 
@@ -65,7 +65,7 @@ export function AttentionList({ dados, problemas, equipe, empresa, mensagemProbl
                 {aberta && (
                   <div className="mt-3.5 flex flex-col gap-3 text-[14.5px]">
                     {!telefone && <PhoneForm nome={nome} onSalvar={async celular => { await salvarCelularDoCliente(e, celular); await onMudou(); }} />}
-                    <ProofImages comprovante={dados.comprovantes[e.id]} />
+                    {dados.comprovantes[e.id] && <ReceiptButton entregaId={e.id} empresa={empresa} onCelularSalvo={() => void onMudou()} />}
                     <ProblemActions nome={nome} motoristas={motoristasPara(e, dados.motoristas)}
                       onTentar={m => resolver(tentarDeNovo(e.id, m.id), `Pedido reenviado para ${m.nome}.`)}
                       onOutraRota={() => { guardarParaOutraRota(e); onAbrirNovaRota(); }}

@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 const FOCAVEIS = 'button:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], input:not(:disabled)';
 
 /** Janela por cima da tela: prende o foco, fecha no Esc e devolve o foco ao botão que a abriu. */
-export function Dialog({ titulo, ocupado = false, onFechar, onEscape, children }: { titulo: string; ocupado?: boolean; onFechar: () => void; onEscape?: () => void; children: ReactNode }) {
+export function Dialog({ titulo, ocupado = false, largo = false, onFechar, onEscape, children }: { titulo: string; ocupado?: boolean; largo?: boolean; onFechar: () => void; onEscape?: () => void; children: ReactNode }) {
   const caixa = useRef<HTMLDivElement>(null);
   const idTitulo = useId();
   useEffect(() => {
@@ -15,7 +15,7 @@ export function Dialog({ titulo, ocupado = false, onFechar, onEscape, children }
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-navy-800/60 sm:items-center sm:p-4">
       <div ref={caixa} role="dialog" aria-modal="true" aria-labelledby={idTitulo} tabIndex={-1}
-        className="flex max-h-[92vh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-t-2xl bg-white p-5 text-[15px] text-navy-800 outline-none sm:rounded-2xl sm:p-6"
+        className={`flex max-h-[92vh] w-full ${largo ? 'max-w-4xl' : 'max-w-xl'} flex-col gap-4 overflow-y-auto rounded-t-2xl bg-white p-5 text-[15px] text-navy-800 outline-none sm:rounded-2xl sm:p-6`}
         onKeyDown={e => {
           if (e.key === 'Escape' && !ocupado) { e.stopPropagation(); (onEscape ?? onFechar)(); }
           if (e.key !== 'Tab') return;

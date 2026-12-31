@@ -40,9 +40,10 @@ BEGIN
  photo:=company::text||'/cccccccc-cccc-cccc-cccc-cccccccccccc/'||p::text||'/foto.jpg';
  signature:=company::text||'/cccccccc-cccc-cccc-cccc-cccccccccccc/'||p::text||'/assinatura.png';
  INSERT INTO storage.objects(bucket_id,name,metadata) VALUES('entregas-comprovantes',photo,'{"mimetype":"image/jpeg"}'),('entregas-comprovantes',signature,'{"mimetype":"image/png"}');
- INSERT INTO public.entrega_comprovantes(entrega_id,empresa_id,registrado_por,recebedor_tipo,recebedor_nome,foto_path,assinatura_path,chegada_em,concluida_em,duracao_segundos)
- VALUES(p,company,'cccccccc-cccc-cccc-cccc-cccccccccccc','porteiro','Pessoa A',photo,signature,now()-interval '2 minutes',now(),120),
- (q,company,'cccccccc-cccc-cccc-cccc-cccccccccccc','zelador','Pessoa B',NULL,NULL,now()-interval '3 minutes',now(),180);
+ INSERT INTO public.entrega_comprovantes(entrega_id,empresa_id,registrado_por,recebedor_tipo,recebedor_nome,foto_path,assinatura_path,chegada_em,concluida_em,duracao_segundos,latitude,longitude)
+ VALUES(p,company,'cccccccc-cccc-cccc-cccc-cccccccccccc','porteiro','Pessoa A',photo,signature,now()-interval '2 minutes',now(),120,-27.63,-48.68),
+ (q,company,'cccccccc-cccc-cccc-cccc-cccccccccccc','zelador','Pessoa B',NULL,NULL,now()-interval '3 minutes',now(),180,NULL,NULL);
+ UPDATE public.motoristas SET nome='Carlos Sobrenome Reservado' WHERE id=driver;
  photo_url:='https://test.supabase.co/storage/v1/object/sign/entregas-comprovantes/'||photo||'?token='||pg_temp.receipt_media_token(interval '31 days','photo');
  signature_url:='https://test.supabase.co/storage/v1/object/sign/entregas-comprovantes/'||signature||'?token='||pg_temp.receipt_media_token(interval '31 days','signature');
  PERFORM pg_temp.assert_receipt((SELECT public=false FROM storage.buckets WHERE id='entregas-comprovantes'),'bucket is private');
@@ -54,7 +55,9 @@ BEGIN
  PERFORM pg_temp.assert_receipt((SELECT token_hash=sha256(convert_to(repeat('a',64),'UTF8')) AND octet_length(token_hash)=32 FROM ec_private.receipt_shares WHERE entrega_id=p),'only token hash is persisted');
  result:=public.obter_comprovante_compartilhado(repeat('a',64));
  PERFORM pg_temp.assert_receipt(result->>'destinatario_nome'='CLIENT-A' AND result->>'recebedor_nome'='Pessoa A' AND result->>'foto_url'=photo_url AND result->>'assinatura_url'=signature_url,'share returns chosen receipt and exact media');
- PERFORM pg_temp.assert_receipt(NOT (result ?| ARRAY['motorista_id','registrado_por','token_hash','latitude','longitude','paradas','foto_path','assinatura_path']) AND result::text NOT LIKE '%CLIENT-B%','no unrelated operational or storage payload');
+ PERFORM pg_temp.assert_receipt(NOT (result ?| ARRAY['motorista_id','registrado_por','token_hash','paradas','foto_path','assinatura_path']) AND result::text NOT LIKE '%CLIENT-B%','no unrelated operational or storage payload');
+ PERFORM pg_temp.assert_receipt(result->>'codigo_rastreio'='SHARE-P' AND (result->>'chegada_em')::timestamptz=now()-interval '2 minutes' AND (result->>'latitude')::numeric=-27.63 AND (result->>'longitude')::numeric=-48.68,'share shows order code, arrival and confirmation place');
+ PERFORM pg_temp.assert_receipt((SELECT position(' ' IN btrim(nome))>0 AND result->>'motorista_nome'=split_part(btrim(nome),' ',1) AND result::text NOT LIKE '%'||nome||'%' FROM public.motoristas WHERE id=driver),'share shows only the driver first name');
  PERFORM pg_temp.assert_receipt(public.obter_comprovante_compartilhado(p::text)->>'sucesso'='false' AND public.obter_comprovante_compartilhado(repeat('0',64))->>'sucesso'='false','UUID and guessed token expose nothing');
  PERFORM pg_temp.reject_receipt(format('SELECT public.criar_compartilhamento_comprovante(%L,%L,%L,%L)',p,'short',photo_url,signature_url),'Token inválido','short token rejected');
  PERFORM pg_temp.reject_receipt(format('SELECT public.criar_compartilhamento_comprovante(%L,%L,NULL,%L)',p,repeat('b',64),signature_url),'imagens temporárias','missing image URL rejected');

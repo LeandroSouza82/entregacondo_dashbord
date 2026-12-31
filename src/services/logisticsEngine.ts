@@ -27,10 +27,8 @@ const AVERAGE_URBAN_SPEED_KMH = 26;
  */
 const COST_PER_KM_BRL = 1.85;
 
-/**
- * Calcula a distância geodésica entre duas coordenadas usando a fórmula de Haversine
- */
-export function calculateHaversineDistance(p1: PontoCoordenada, p2: PontoCoordenada): number {
+/** Distância em linha reta, em km (fórmula de Haversine). */
+export function calculateStraightDistanceKm(p1: PontoCoordenada, p2: PontoCoordenada): number {
   const dLat = ((p2.lat - p1.lat) * Math.PI) / 180;
   const dLng = ((p2.lng - p1.lng) * Math.PI) / 180;
 
@@ -42,10 +40,12 @@ export function calculateHaversineDistance(p1: PontoCoordenada, p2: PontoCoorden
     Math.sin(dLng / 2) * Math.sin(dLng / 2) * Math.cos(lat1) * Math.cos(lat2);
 
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  const straightDistanceKm = EARTH_RADIUS_KM * c;
+  return EARTH_RADIUS_KM * c;
+}
 
-  // Aplica o fator de via urbana
-  return straightDistanceKm * FACTOR_URBAN_DETOUR;
+/** Distância estimada pelas ruas: a linha reta com o fator de via urbana. */
+export function calculateHaversineDistance(p1: PontoCoordenada, p2: PontoCoordenada): number {
+  return calculateStraightDistanceKm(p1, p2) * FACTOR_URBAN_DETOUR;
 }
 
 /**

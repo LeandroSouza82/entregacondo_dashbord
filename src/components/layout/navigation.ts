@@ -1,4 +1,4 @@
-import { BarChart3, Building2, House, LifeBuoy, PackageCheck, Settings, Truck } from 'lucide-react';
+import { BarChart3, Building2, FileCheck2, House, LifeBuoy, PackageCheck, Settings, Truck } from 'lucide-react';
 import type { ComponentType } from 'react';
 
 export type ActiveTab = 'overview' | 'new_route' | 'deliveries' | 'drivers' | 'condos' | 'history' | 'settings' | 'support' | 'proofs';
@@ -13,6 +13,7 @@ export interface NavItem {
 export const MAIN_NAV: NavItem[] = [
   { id: 'overview', label: 'Início', icon: House },
   { id: 'deliveries', label: 'Entregas', icon: PackageCheck },
+  { id: 'proofs', label: 'Comprovantes', icon: FileCheck2 },
   { id: 'condos', label: 'Clientes', icon: Building2 },
   { id: 'drivers', label: 'Motoristas', icon: Truck },
 ];
@@ -22,17 +23,3 @@ export const COMPANY_NAV: NavItem[] = [
   { id: 'settings', label: 'Configurações', icon: Settings },
   { id: 'support', label: 'Relatar problema', icon: LifeBuoy },
 ];
-
-/** Telas que ficam dentro de outra: aparecem como abas no topo da tela principal. */
-export const SECTION_TABS: { id: ActiveTab; label: string }[][] = [
-  [{ id: 'deliveries', label: 'Entregas' }, { id: 'proofs', label: 'Comprovantes' }],
-];
-
-export function sectionTabsOf(tab: ActiveTab) {
-  return SECTION_TABS.find(section => section.some(item => item.id === tab)) ?? null;
-}
-
-/** Item do menu que deve ficar marcado para a tela aberta. */
-export function menuTabOf(tab: ActiveTab): ActiveTab {
-  return sectionTabsOf(tab)?.[0].id ?? tab;
-}

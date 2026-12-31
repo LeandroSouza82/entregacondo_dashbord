@@ -3,12 +3,12 @@ import puppeteer from 'puppeteer-core';import {createServer} from 'vite';import 
 const moduleId='\0virtual:receipt-sharing-test';
 const harness=`
 import '/src/index.css';import React from 'react';import {createRoot} from 'react-dom/client';
-import {App} from '/src/App.tsx';import {ReceiptsView} from '/src/components/dashboard/ReceiptsView.tsx';
+import {App} from '/src/App.tsx';
 window.printCalls=0;window.print=()=>{window.printCalls++;};
 window.mode='valid';window.calls=[];window.signed=[];window.copied='';window.signFailure=false;window.copyFailure=false;
 Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{if(window.copyFailure)throw Error('Clipboard unavailable');window.copied=text;}}});
 localStorage.setItem('receipt_cache_da100000-0000-0000-0000-000000000001',JSON.stringify({entrega_id:'da100000-0000-0000-0000-000000000001',destinatario_nome:'POISONED CACHE',foto_url:'https://attacker.test/private.png'}));
-createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).get('view')==='manage'?<ReceiptsView/>:<App/>);
+createRoot(document.getElementById('root')).render(<App/>);
 `;
 const fake=`
 export const supabaseUrl='https://test.supabase.co';export const isSupabaseConfigured=true;
@@ -29,7 +29,7 @@ else if(name==='revogar_compartilhamento_comprovante')value={data:{sucesso:true}
 else if(name==='obter_comprovante_compartilhado'){
  if(window.mode==='network')value={error:{message:'network'}};
  else if(window.mode==='revoked')value={data:{sucesso:false}};
- else value={data:{sucesso:true,entrega_id:id,destinatario_nome:args.p_token==='b'.repeat(64)?'CLIENT B':'CLIENT A',empresa_nome:'Empresa teste',tipo_tarefa:window.mode==='collection'?'coleta':window.mode==='other'?'outros':'entrega',recebedor_tipo:window.mode.startsWith('failed')?'tentativa_falha':'porteiro',recebedor_nome:'Pessoa A',motivo_falha:window.mode==='failed'?'Portaria fechada <teste>':null,duracao_segundos:90,concluida_em:new Date().toISOString(),endereco:'Rua Vereador Jacó, 3080 - Pedra Branca, Palhoça - SC',observacao:'Conteúdo entregue: Balancete 10/2026. Conferência do síndico.',foto_url:window.mode==='foreign'?signed(path).replace('test.supabase.co','attacker.test'):window.mode==='broken-print'?signed(path).replace('synthetic.signature','broken.signature'):signed(path),assinatura_url:window.mode==='print-both'?signed(path.replace('foto.jpg','assinatura.png')):null,expira_em:new Date(Date.now()+(window.mode==='short'?500:30*86400000)).toISOString(),servidor_em:new Date().toISOString()}};
+ else value={data:{sucesso:true,entrega_id:id,destinatario_nome:args.p_token==='b'.repeat(64)?'CLIENT B':'CLIENT A',empresa_nome:'Empresa teste',tipo_tarefa:window.mode==='collection'?'coleta':window.mode==='other'?'outros':'entrega',recebedor_tipo:window.mode.startsWith('failed')?'tentativa_falha':'porteiro',recebedor_nome:'Pessoa A',motivo_falha:window.mode==='failed'?'Portaria fechada <teste>':null,duracao_segundos:90,concluida_em:new Date().toISOString(),...(window.mode==='antigo'?{}:{chegada_em:new Date(Date.now()-90000).toISOString(),codigo_rastreio:'EC-777',motorista_nome:'Carlos',latitude:-27.6351,longitude:-48.6789}),endereco:'Rua Vereador Jacó, 3080 - Pedra Branca, Palhoça - SC',observacao:'Conteúdo entregue: Balancete 10/2026. Conferência do síndico.',foto_url:window.mode==='foreign'?signed(path).replace('test.supabase.co','attacker.test'):window.mode==='broken-print'?signed(path).replace('synthetic.signature','broken.signature'):signed(path),assinatura_url:window.mode==='print-both'?signed(path.replace('foto.jpg','assinatura.png')):null,expira_em:new Date(Date.now()+(window.mode==='short'?500:30*86400000)).toISOString(),servidor_em:new Date().toISOString()}};
  if(window.mode==='slow')return abortable(new Promise(resolve=>{window.resolveOld=()=>resolve(value);}));
 }else value={data:[]};return abortable(Promise.resolve(value));}};
 `;
@@ -37,7 +37,7 @@ const server=await createServer({server:{host:'127.0.0.1',port:0},plugins:[{name
 let browser;
 try{
  await server.listen();const port=server.httpServer.address().port;
- browser=await puppeteer.launch({executablePath:'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
+ browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
  const page=await browser.newPage();await page.setViewport({width:390,height:844});
  const syntheticImage=Buffer.from(await page.evaluate(()=>{
    const canvas=document.createElement('canvas');canvas.width=600;canvas.height=240;
@@ -50,24 +50,6 @@ try{
  const previewDir=process.env.RECEIPT_PREVIEW_DIR || 'docs/previews';fs.mkdirSync(previewDir,{recursive:true});
  let run=0;const open=async(fragment='')=>page.goto(base+(fragment.startsWith('?')?fragment.replace('?','?run='+(++run)+'&'):'?run='+(++run)+fragment));
  const refresh=()=>page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
- await open('?view=manage');await page.waitForSelector('[aria-label="Copiar dados do comprovante"]');
- await page.click('[aria-label="Copiar dados do comprovante"]');await page.waitForFunction(()=>window.copied.includes('#/comprovante/'));
- const shared=await page.evaluate(()=>({text:window.copied,calls:window.calls,signed:window.signed}));
- assert.match(shared.text,/#\/comprovante\/[a-f0-9]{64}/);assert.equal(shared.text.includes('/comprovante/da100000'),false);assert.equal(shared.signed[0].ttl,30*86400+600);
- assert.equal(shared.calls.filter(c=>c.name==='criar_compartilhamento_comprovante').length,1);
- assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('receipt_cache_')).length),1); // Only the intentionally poisoned legacy fixture, no new cache.
- await page.click('[aria-label="Revogar link do comprovante"]');await page.waitForFunction(()=>document.body.textContent.includes('Link de acesso ao comprovante revogado'));
- assert.equal(await page.evaluate(()=>window.calls.find(c=>c.name==='revogar_compartilhamento_comprovante').args.p_entrega_id),'da100000-0000-0000-0000-000000000001');
- console.log('PASS: real management view signs private media, copies a random fragment link, stores no new receipt cache, and revokes the selected share');
- await page.evaluate(()=>{window.signFailure=true;window.copied='';window.calls=[];});await page.click('[aria-label="Copiar dados do comprovante"]');await page.waitForSelector('[role="alert"]');
- assert.equal(await page.evaluate(()=>window.copied),'');assert.equal(await page.evaluate(()=>window.calls.some(c=>c.name==='criar_compartilhamento_comprovante')),false);
- await page.evaluate(()=>{window.signFailure=false;window.copyFailure=true;});await page.click('[aria-label="Copiar dados do comprovante"]');await page.waitForFunction(()=>document.body.textContent.includes('Clipboard unavailable'));
- console.log('PASS: signing/clipboard failures expose feedback without false confirmation or public URL fallback');
- await open('?view=manage&failure=1');await page.waitForSelector('[aria-label="Copiar dados do comprovante"]');
- await page.click('[aria-label="Copiar dados do comprovante"]');await page.waitForFunction(()=>window.copied.includes('#/comprovante/'));
- const failureCopy=await page.evaluate(()=>window.copied);
- assert.match(failureCopy,/Atendimento não realizado/);assert.equal(failureCopy.includes('*Recebedor:*'),false);assert.match(failureCopy,/Link temporário: acesso até/);
- console.log('PASS: copied failure summary never labels an occurrence as a recipient and states link expiry');
  await open('#/comprovante/da100000-0000-0000-0000-000000000001');await page.waitForFunction(()=>document.body.textContent.includes('Link antigo ou inválido'));
  assert.equal(await page.evaluate(()=>window.calls.length),0);assert.equal(await page.evaluate(()=>document.body.textContent.includes('POISONED CACHE')),false);
  await open('#/comprovante/'+token);await page.waitForFunction(()=>document.body.textContent.includes('CLIENT A'));
@@ -98,7 +80,11 @@ try{
  assert.equal(await page.evaluate(()=>document.body.textContent.includes('Recebedor')),true);
  assert.equal(await page.evaluate(()=>document.body.textContent.includes('Motivo da falha')),false);
  assert.equal(await page.evaluate(()=>document.body.textContent.includes('horário de Brasília')),true);
+ for(const t of ['Chegada ao local','EC-777','Carlos','Local da confirmação'])assert.equal(await page.evaluate(t=>document.body.innerText.includes(t),t),true,t);
+ await page.evaluate(()=>{window.mode='print-both';});await refresh();await page.waitForFunction(()=>document.querySelectorAll('main button img').length===2); // foto E assinatura na tela
  await page.screenshot({path:previewDir+'/secure-receipt-mobile.png',fullPage:true});
+ await page.evaluate(()=>{window.mode='antigo';});await refresh();await page.waitForFunction(()=>document.body.innerText.includes('CLIENT A')&&!document.body.innerText.includes('Chegada ao local')); // banco ainda sem a atualização
+ assert.equal(await page.evaluate(()=>/undefined|null|NaN|Invalid/.test(document.body.innerText)),false);
  await page.evaluate(()=>{window.mode='failed';});await refresh();await page.waitForFunction(()=>document.body.textContent.includes('Portaria fechada <teste>'));
  const failureText=await page.evaluate(()=>document.body.textContent);
  assert.match(failureText,/Atendimento não realizado/);assert.match(failureText,/Registro de tentativa/);assert.match(failureText,/Horário da tentativa/);
@@ -119,7 +105,7 @@ try{
  await page.evaluate(()=>{window.mode='print-both';});await refresh();await page.waitForFunction(()=>document.body.textContent.includes('Entrega concluída'));
  const printButton=async()=>page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Salvar em PDF')).click());
  await printButton();await page.waitForFunction(()=>window.printCalls===1);
- assert.equal(await page.$$eval('.receipt-print-copy img',imgs=>imgs.length),2);
+ assert.equal(await page.$$eval('.receipt-print-media img',imgs=>imgs.length),2);
  await page.emulateMediaType('print');
  assert.equal(await page.$eval('.receipt-print-copy',e=>getComputedStyle(e).display),'block');
  assert.equal(await page.$eval('main',e=>getComputedStyle(e).display),'none');

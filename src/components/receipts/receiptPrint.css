@@ -1,11 +1,14 @@
-.receipt-print-copy { display: none; }
+.receipt-print-copy, .receipt-print-portal { display: none; }
 
 @media print {
   @page { size: A4; margin: 15mm; }
   body:has(.receipt-public-page) { background: white !important; color: #0f1b2d; }
   .receipt-public-page { display: block !important; min-height: 0 !important; padding: 0 !important; background: white !important; }
   .receipt-public-page > * { display: none !important; }
-  .receipt-public-page > .receipt-print-copy { display: block !important; font: 11pt/1.5 Arial, sans-serif; }
+  body:has(> .receipt-print-portal) { background: white !important; color: #0f1b2d; }
+  body:has(> .receipt-print-portal) > :not(.receipt-print-portal) { display: none !important; }
+  .receipt-print-portal { display: block; }
+  .receipt-public-page > .receipt-print-copy, .receipt-print-portal > .receipt-print-copy { display: block !important; font: 11pt/1.5 Arial, sans-serif; }
   .receipt-print-copy header { border-bottom: 2pt solid #0f1b2d; padding-bottom: 5mm; margin-bottom: 6mm; }
   .receipt-print-copy h1 { font-size: 22pt; font-weight: bold; margin: 1mm 0 3mm; overflow-wrap: anywhere; }
   .receipt-print-copy h2 { font-size: 13pt; font-weight: bold; margin: 0 0 3mm; break-after: avoid; }
@@ -20,5 +23,8 @@
   .receipt-print-copy figure { margin: 3mm 0 5mm; break-inside: avoid; }
   .receipt-print-copy figcaption { font-size: 10pt; margin-bottom: 2mm; font-weight: bold; }
   .receipt-print-copy img { display: block; max-width: 100%; width: 100%; height: auto; max-height: 85mm; object-fit: contain; border: 0.5pt solid #cbd5e1; }
+  .receipt-print-copy .receipt-print-map { break-inside: avoid; }
+  .receipt-print-copy .receipt-print-map img { max-height: 60mm; margin-bottom: 2mm; }
+  .receipt-print-copy img[hidden] { display: none; }
   .receipt-print-copy footer { border-top: 0.5pt solid #cbd5e1; padding-top: 3mm; font-size: 8pt; color: #475569; break-inside: avoid; }
 }

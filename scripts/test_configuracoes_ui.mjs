@@ -16,7 +16,7 @@ createRoot(document.getElementById('root')).render(<App/>);
 `;
 // Banco de mentira com as mesmas regras do verdadeiro: um problema só se resolve uma vez.
 const fakeSupabase=`
-export const isSupabaseConfigured=true;
+export const isSupabaseConfigured=true;export const supabaseUrl='https://test.supabase.co';
 const empresa='11111111-1111-1111-1111-111111111111';
 const agora=new Date();agora.setHours(9,0,0,0);
 const banco=window.banco={calls:[],falhar:'',semColuna:false,legado:true,saiu:false,empresa:{id:empresa,nome:'Essenza Teste',ponto_partida_endereco:'Rua Oriente, 14, Palhoça',ponto_partida_lat:-27.62,ponto_partida_lng:-48.67,mensagem_problema:null},
