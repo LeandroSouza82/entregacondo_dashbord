@@ -71,7 +71,7 @@ export function ReportsView() {
         motorista={filtroMotorista} motoristas={motoristas} onMotorista={setMotorista} tipo={tipo} onTipo={setTipo} />
       {!carregando && erro && (
         <p role="alert" className="flex flex-wrap items-center gap-x-3 rounded-xl bg-red-50 px-4 py-2 text-[14.5px] font-semibold text-red-800">{erro}
-          <button type="button" onClick={() => setRevisao(r => r + 1)} className="min-h-11 font-bold underline underline-offset-4">Tentar de novo</button></p>
+          <button type="button" onClick={() => setRevisao(r => r + 1)} className="min-h-11 font-bold underline underline-offset-4">Tentar novamente</button></p>
       )}
       <section aria-label="Resumo do período" aria-busy={carregando} className={`${CARTAO} px-[22px] py-[18px]`}>
         <h2 className="mb-2 text-[17px] font-extrabold">{de === ate ? br(de) : `De ${br(de)} a ${br(ate)}`}{nome && `, ${nome}`}</h2>
@@ -94,8 +94,8 @@ export function ReportsView() {
         <DayChart barras={barras} />
         <div className="grid items-start gap-5 lg:grid-cols-[1.6fr_1fr]">
           <DriverTable linhas={porMotorista(filtrados)} />
-          <section aria-label="Por que não deu certo" className={`${CARTAO} px-[22px] pb-2.5 pt-5`}>
-            <h2 className="mb-2 text-[17px] font-extrabold">Por que não deu certo</h2>
+          <section aria-label="Motivos das ocorrências" className={`${CARTAO} px-[22px] pb-2.5 pt-5`}>
+            <h2 className="mb-2 text-[17px] font-extrabold">Motivos das ocorrências</h2>
             {!motivos.length && <p className="pb-3 text-[15px] text-[#55657C]">Nenhum problema no período.</p>}
             <ul>{motivos.map(m => <li key={m.nome} className="flex justify-between gap-3 border-t border-[#EEF1F5] py-3 text-[15px]"><span className="min-w-0 break-words">{m.nome}</span><strong>{m.total}</strong></li>)}</ul>
           </section>

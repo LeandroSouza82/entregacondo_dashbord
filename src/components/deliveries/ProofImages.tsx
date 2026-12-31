@@ -18,7 +18,7 @@ export function ProofImages({ comprovante }: { comprovante?: ComprovanteDaLista 
   async function abrir({ titulo, caminho }: Imagem) {
     setErro('');
     const { data, error } = await supabase.storage.from('entregas-comprovantes').createSignedUrl(caminho, 60);
-    if (error || !data) setErro('Não foi possível abrir esta imagem. Tente de novo.');
+    if (error || !data) setErro('Não foi possível abrir esta imagem. Tente novamente.');
     else setAberta({ titulo, url: data.signedUrl });
   }
 

@@ -67,7 +67,7 @@ export function AttentionList({ dados, problemas, equipe, empresa, mensagemProbl
                     {!telefone && <PhoneForm nome={nome} onSalvar={async celular => { await salvarCelularDoCliente(e, celular); await onMudou(); }} />}
                     <ProofImages comprovante={dados.comprovantes[e.id]} />
                     <ProblemActions nome={nome} motoristas={motoristasPara(e, dados.motoristas)}
-                      onTentar={m => resolver(tentarDeNovo(e.id, m.id), `Pedido enviado de novo para ${m.nome}.`)}
+                      onTentar={m => resolver(tentarDeNovo(e.id, m.id), `Pedido reenviado para ${m.nome}.`)}
                       onOutraRota={() => { guardarParaOutraRota(e); onAbrirNovaRota(); }}
                       onCancelar={() => resolver(cancelarEntrega(e.id), `Entrega de ${nome} cancelada.`)} />
                   </div>

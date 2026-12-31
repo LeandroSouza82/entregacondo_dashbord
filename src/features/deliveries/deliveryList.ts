@@ -113,7 +113,7 @@ export function greeting(hour: number) {
 }
 
 const STATUS_TEXT: Record<Exclude<StatusGroup, 'todas'>, string> = {
-  a_caminho: 'A caminho', entregues: 'Entregue', com_problema: 'Com problema', canceladas: 'Cancelada', reenviadas: 'Enviada de novo',
+  a_caminho: 'A caminho', entregues: 'Entregue', com_problema: 'Com problema', canceladas: 'Cancelada', reenviadas: 'Reenviada',
 };
 const KIND_TEXT: Record<string, string> = { entrega: 'Entrega', coleta: 'Coleta', outros: 'Outros' };
 

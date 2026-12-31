@@ -9,7 +9,7 @@ async function chamar<T>(corpo: Record<string, unknown>): Promise<T> {
   if (!error) return data as T;
   let aviso: unknown;
   try { aviso = (await error.context?.json())?.error; } catch { /* Resposta sem mensagem. */ }
-  throw new Error(typeof aviso === 'string' ? aviso : 'Não foi possível falar com o Mercado Pago. Confira a internet e tente de novo.');
+  throw new Error(typeof aviso === 'string' ? aviso : 'Não foi possível conectar ao Mercado Pago. Confira a internet e tente novamente.');
 }
 
 export const gerarPix = () => chamar<PixAberto>({ acao: 'criar' });

@@ -59,7 +59,7 @@ try {
   const caber=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'cabe na largura da tela');
   const chamadas=nome=>page.evaluate(n=>window.banco.calls.filter(c=>c.name===n).map(c=>c.p),nome);
   const menu=tela.nome==='celular'?'nav[aria-label="Menu do celular"]':'aside';
-  const PADRAO=n=>`Olá! Aqui é da ${n}. Nosso motorista passou aí e não conseguiu fazer a entrega. Qual o melhor horário para tentar de novo?`;
+  const PADRAO=n=>`Olá! Aqui é da ${n}. Nosso motorista esteve no local, mas não conseguiu concluir a entrega. Qual é o melhor horário para uma nova tentativa?`;
 
   await page.goto(`http://127.0.0.1:${port}/__config`);await page.waitForFunction(()=>document.querySelector('[aria-label="Endereço"]')?.value.startsWith('Rua Oriente')&&document.querySelector('textarea')?.value.includes('Essenza Teste'));
   await espera('Sua empresa não tem cobrança de plano no momento.');await caber();await foto('inicio');if(process.env.SCREENSHOT_DIR)await page.screenshot({path:`${process.env.SCREENSHOT_DIR}/configuracoes-${tela.nome}-inteira.png`,fullPage:true});

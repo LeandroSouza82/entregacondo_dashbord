@@ -6,7 +6,7 @@ const TEXTO: Record<Exclude<StatusGroup, 'todas' | 'com_problema'>, string> = {
   a_caminho: 'Seu pedido está a caminho.',
   entregues: 'Sua entrega foi concluída. Posso ajudar em algo?',
   canceladas: 'Estou falando sobre a sua entrega.',
-  reenviadas: 'Vamos passar aí de novo para fazer a sua entrega.',
+  reenviadas: 'Faremos uma nova tentativa de entrega em breve.',
 };
 
 /** Link que abre a conversa do cliente já com a mensagem pronta. Sem número válido, null. `mensagemProblema`: texto das Configurações. */

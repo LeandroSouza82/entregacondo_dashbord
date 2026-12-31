@@ -21,7 +21,7 @@ export function RouteActions({ motorista, enviando, temParadas, temUltimaRota, o
       </button>
       {ultima && <p className="text-sm font-bold text-navy-800">Última rota enviada</p>}
       <div className="flex flex-wrap gap-2.5">
-        <button type="button" onClick={onWhatsApp} disabled={!compartilhar} className={`${BOTAO_CLARO} flex-1 basis-40`}><MessageCircle className="h-[18px] w-[18px]" />Mandar no WhatsApp</button>
+        <button type="button" onClick={onWhatsApp} disabled={!compartilhar} className={`${BOTAO_CLARO} flex-1 basis-40`}><MessageCircle className="h-[18px] w-[18px]" />Enviar pelo WhatsApp</button>
         <button type="button" onClick={onCopiar} disabled={!compartilhar} className={`${BOTAO_CLARO} flex-1 basis-40`}><Copy className="h-[18px] w-[18px]" />Copiar lista</button>
       </div>
     </>

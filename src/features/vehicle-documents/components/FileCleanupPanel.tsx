@@ -32,7 +32,7 @@ export function FileCleanupPanel() {
         {fila && <p>Esperando limpeza: <strong>{fila.pendentes + fila.emProcessamento}</strong>. Com falha: <strong>{fila.falhas}</strong>.</p>}
         <button type="button" disabled={ocupado} onClick={() => void limpar()} className={`${BOTAO_CLARO} self-start`}>{ocupado ? 'Aguarde...' : 'Limpar agora'}</button>
         {mensagem && <p role="status" className="font-semibold">{mensagem}</p>}
-        {falhas.map(f => <p key={f.filaId} className="flex flex-wrap items-center gap-2 text-sm"><span className="break-all">{f.storagePath}</span><button type="button" disabled={ocupado} onClick={() => void executar(async () => { await retomarLimpezaFalha(f.filaId); return 'Arquivo voltou para a fila.'; })} className="min-h-11 font-bold underline">Tentar de novo</button></p>)}
+        {falhas.map(f => <p key={f.filaId} className="flex flex-wrap items-center gap-2 text-sm"><span className="break-all">{f.storagePath}</span><button type="button" disabled={ocupado} onClick={() => void executar(async () => { await retomarLimpezaFalha(f.filaId); return 'Arquivo voltou para a fila.'; })} className="min-h-11 font-bold underline">Tentar novamente</button></p>)}
       </div>
     </details>
   );

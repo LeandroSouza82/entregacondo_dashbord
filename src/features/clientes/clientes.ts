@@ -64,7 +64,7 @@ export async function salvarCliente(dados: DadosCliente, atual: Cliente | null, 
     cidade: cidadeDoEndereco(endereco), cep: endereco.match(/\b\d{5}-?\d{3}\b/)?.[0] || '', tempo_medio_minutos: atual?.tempoMedio ?? 15,
   } });
   const resposta = data as { sucesso?: boolean; mensagem?: string } | null;
-  if (error || resposta?.sucesso !== true) throw new Error(resposta?.mensagem || 'Não foi possível salvar. Confira a internet e tente outra vez.');
+  if (error || resposta?.sucesso !== true) throw new Error(resposta?.mensagem || 'Não foi possível salvar. Confira a internet e tente novamente.');
 
   if (atual?.observacao && !observacao) {
     const limpeza = await supabase.rpc('limpar_observacao_cliente', { p_id: atual.id });

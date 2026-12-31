@@ -64,13 +64,13 @@ try{
   await mudar({estado:'expirada',operacional:false,dias_restantes:0});await page.waitForFunction(()=>document.querySelector('[aria-label="Aviso do plano"]')?.innerText.includes('pausadas'));await foto('vermelho');
   await page.evaluate(()=>{window.calls=[];window.pixStatus='pending';window.pix=b=>b.acao==='criar'?(window.semPix?{error:{context:{json:async()=>({error:'O Pix não está disponível agora.'})}}}:{data:{pix_id:'p1',status:'pending',qr:'00020126580014br.gov.bcb.pix0136teste',qr_imagem:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',expira_em:'2027-01-01T15:00:00Z'}}):{data:{status:window.pixStatus}};window.semPix=true;});
   await page.click(faixa+' button');await page.waitForFunction(()=>document.querySelector('[role="dialog"]')?.innerText.includes('não está disponível agora'));
-  await page.evaluate(()=>{window.semPix=false;[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent==='Tentar de novo').click();});
+  await page.evaluate(()=>{window.semPix=false;[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent==='Tentar novamente').click();});
   await page.waitForFunction(()=>document.querySelector('[role="dialog"] img')?.complete&&document.querySelector('[role="dialog"] input').value.startsWith('000201'));
   assert.equal(await page.$eval('[role="dialog"] img',i=>i.naturalWidth>0),true);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await foto('qrcode');
   await new Promise(r=>setTimeout(r,5600));assert.ok(await page.evaluate(()=>window.calls.some(c=>c.body?.body?.acao==='conferir'&&c.body.body.pix_id==='p1')));assert.equal(await page.evaluate(()=>document.body.innerText.includes('Pagamento confirmado')),false);
   await page.evaluate(()=>{window.pixStatus='approved';window.assinatura={forma:'pix',operacional:true,estado:'ativa',dias_restantes:31,pix_liberado:false};});
   await page.waitForFunction(()=>document.querySelector('[role="dialog"]')?.innerText.includes('Pagamento confirmado'));await foto('confirmado');
-  await page.evaluate(()=>[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent==='Voltar ao trabalho').click());await some();assert.equal(await page.$('[role="dialog"]'),null);
+  await page.evaluate(()=>[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.textContent==='Voltar ao painel').click());await some();assert.equal(await page.$('[role="dialog"]'),null);
   const n=await page.evaluate(()=>window.calls.length);await new Promise(r=>setTimeout(r,5600));assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='assinatura-pix').length)<=n,true);
  }
  // Cartão recusado e teste grátis mostram as duas formas; cartão ativo não oferece Pix.
@@ -125,6 +125,6 @@ try{
  await page.goto(base+'?phase=suspended');await page.waitForFunction(()=>document.body.innerText.includes('Acesso suspenso'));
  await page.goto(base+'?phase=missing');await page.waitForFunction(()=>document.body.innerText.includes('Não conseguimos conferir seu acesso'));
  if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/acesso-internet.png'});
- await page.evaluate(()=>{window.phase='existing';window.provisioned=true;});await clicar('Tentar de novo');await page.waitForFunction(()=>!document.body.innerText.includes('Não conseguimos conferir')&&document.querySelector('nav'));
+ await page.evaluate(()=>{window.phase='existing';window.provisioned=true;});await clicar('Tentar novamente');await page.waitForFunction(()=>!document.body.innerText.includes('Não conseguimos conferir')&&document.querySelector('nav'));
  assert.deepEqual(errors,[]);console.log('PASS: two-step signup, no document in auth metadata, CPF registration, mobile CNPJ validation, duplicate recovery guidance, existing managers, trial expiry, billing errors and suspended/driver authorization.');
 }finally{await browser?.close();await server.close();}

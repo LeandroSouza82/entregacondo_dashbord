@@ -393,7 +393,7 @@ export const NewRouteView: React.FC = () => {
         if (!has) return;
         try { await salvarSede(empresaId, { endereco: enderecoFinal, coordenadas: coordsFinais }); }
         catch {
-          setMensagemErro('A sede ficou salva só neste navegador. Não consegui gravar na empresa; tente fixar de novo.');
+          setMensagemErro('A sede foi salva apenas neste navegador. Não foi possível gravá-la na empresa; tente fixar novamente.');
           setTimeout(() => setMensagemErro(null), 5000);
         }
       });
@@ -593,7 +593,7 @@ export const NewRouteView: React.FC = () => {
       } catch (e) {
         console.warn('Falha ao gravar o cliente da parada editada:', e);
         // Com endereço novo, o id antigo levaria o motorista ao lugar errado.
-        if (novoLocal || clienteEnderecoId.startsWith('cli-')) return 'Não foi possível salvar o endereço. Tente de novo.';
+        if (novoLocal || clienteEnderecoId.startsWith('cli-')) return 'Não foi possível salvar o endereço. Tente novamente.';
       }
     }
     const destino = coordenadas;
@@ -716,7 +716,7 @@ export const NewRouteView: React.FC = () => {
     }
 
     if (entregasDaRota.some(p => !/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(p.clienteEnderecoId))) {
-      setMensagemErro('Um dos endereços ainda não foi salvo. Edite a parada, toque em Salvar e tente de novo.'); return;
+      setMensagemErro('Um dos endereços ainda não foi salvo. Edite a parada, toque em Salvar e tente novamente.'); return;
     }
     try {
       for (const p of entregasDaRota) validateDraftRule({date:p.janelaData ?? '',start:p.janelaInicio ?? '',end:p.janelaFim ?? '',collection:p.coletaOrigemId ?? '',minutes:Math.round(p.tempoMedioAtendimentoMinutos || 0)},p.tipoTarefa ?? 'entrega',entregasDaRota);
@@ -789,7 +789,7 @@ export const NewRouteView: React.FC = () => {
         setMensagemSucesso(resp.mensagem);
         setDespachoEnviado(resp.mensagem);
         setTimeout(() => setDespachoEnviado(null), 6000);
-        // Paradas que vieram de "Tentar de novo": tira o problema da lista de pendências.
+        // Paradas que vieram de "Tentar novamente": tira o problema da lista de pendências.
         if (!(await vincularNovasTentativas(paradasParaOMapa))) {
           setMensagemErro('A rota foi enviada, mas um problema antigo continua aberto na tela Entregas.');
           setTimeout(() => setMensagemErro(null), 8000);

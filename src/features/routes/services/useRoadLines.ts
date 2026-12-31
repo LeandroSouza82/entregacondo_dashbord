@@ -27,7 +27,7 @@ export function useRoadLines(chave: string, ativo: boolean) {
       const semCota = (falha.reason as Error)?.message === QUOTA_MESSAGE;
       const espera = semCota ? undefined : NOVAS_TENTATIVAS_MS[tentativa];
       setErro(semCota ? 'O desenho do caminho volta amanhã: o limite grátis de hoje acabou. As paradas continuam no mapa.'
-        : espera ? 'Não deu para desenhar o caminho agora. Uma nova tentativa será feita automaticamente.' : 'Não deu para desenhar o caminho. As paradas continuam no mapa.');
+        : espera ? 'Não foi possível traçar o caminho agora. Uma nova tentativa será feita automaticamente.' : 'Não foi possível traçar o caminho. As paradas continuam no mapa.');
       if (espera) relogio = window.setTimeout(() => void buscar(tentativa + 1), espera);
     };
     // Espera o mapa parar de mudar antes de pedir o trajeto (economiza cota).

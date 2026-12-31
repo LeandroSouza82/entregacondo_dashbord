@@ -7,7 +7,7 @@ const STYLES: Record<StatusLabel, { pill: string; dot: string; text: string }> =
   'Em rota': { pill: 'bg-navy-100 text-navy-700', dot: 'bg-navy-600', text: 'A caminho' },
   Ocorrência: { pill: 'bg-red-50 text-red-800', dot: 'bg-red-500', text: 'Com problema' },
   Cancelada: { pill: 'bg-slate-100 text-slate-600', dot: 'bg-slate-400', text: 'Cancelada' },
-  Reenviada: { pill: 'bg-slate-100 text-slate-700', dot: 'bg-slate-400', text: 'Enviada de novo' },
+  Reenviada: { pill: 'bg-slate-100 text-slate-700', dot: 'bg-slate-400', text: 'Reenviada' },
   'Aguardando aceite': { pill: 'bg-amber-50 text-amber-900', dot: 'bg-amber-500', text: 'Esperando aceitar' },
   'Passada adiante': { pill: 'bg-slate-100 text-slate-700', dot: 'bg-slate-400', text: 'Com outro motorista' },
   Pendente: { pill: 'bg-slate-100 text-slate-700', dot: 'bg-slate-400', text: 'Pendente' },

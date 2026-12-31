@@ -72,7 +72,7 @@ try{
   await page.click('[aria-label="Ver detalhes de Condutor Crosser"]');await espera('(48) 98888-7777','[data-fleet-driver="fleet-a"]');assert.equal(await page.$eval('[data-fleet-driver="fleet-a"] a',l=>l.href),'https://wa.me/5548988887777');await caber();await foto('detalhes');
   await clicar('Suspender acesso','[data-fleet-driver="fleet-a"]');await page.type('[role="dialog"] textarea','Moto na oficina');await clicar('Suspender acesso','[role="dialog"]');await fechou();await espera('Acesso suspenso.');await espera('Motivo: Moto na oficina','[data-fleet-driver="fleet-a"]');
   assert.deepEqual(await chamada('suspender_acesso_membro'),{p_membro_id:'member-a',p_motivo:'Moto na oficina'});assert.ok((await pilulas()).includes('Condutor Crosser: Suspenso'));
-  await clicar('Liberar acesso de novo');await espera('Acesso liberado.');assert.ok((await pilulas()).includes('Condutor Crosser: Sem rota'));
+  await clicar('Liberar acesso novamente');await espera('Acesso liberado.');assert.ok((await pilulas()).includes('Condutor Crosser: Sem rota'));
   // Recusa por item: o motivo pode ser tocado embaixo da própria foto; só vai o que foi marcado.
   await clicar('Ver veículo e documentos');await espera('Analisar veículo','[role="dialog"]');await clicar('Visualizar','[role="dialog"]');await espera('Algo errado?');await foto('foto-aberta');
   await clicar('Escura ou borrada','[aria-label="Foto da frente"]');await page.keyboard.press('Escape');await espera('O que precisa corrigir?');
@@ -80,7 +80,7 @@ try{
   await clicar('Vencido','[data-item-recusa="crlv"]');await clicar('Placa errada','[data-item-recusa="dados"]');await clicar('Placa errada','[data-item-recusa="dados"]');await caber();
   await page.$eval('[data-item-recusa="frente"]',e=>e.scrollIntoView());await foto('recusa-por-item');await clicar('Recusar e avisar o motorista');await fechou();
   assert.deepEqual(await page.evaluate(()=>window.recusa),{p_veiculo_id:'vehicle-a',p_revisao_esperada:3,p_itens:{frente:'Escura ou borrada',crlv:'Vencido'}});
-  await page.evaluate(()=>{window.vehicle.status_analise='pendente';window.vehicle.analisado_em='2026-12-30T12:00:00Z';window.fleet[0].veiculo_placa='abc-1d23';window.emitVehicleChange();});await espera('Condutor Crosser corrigiu o veículo e enviou de novo');
+  await page.evaluate(()=>{window.vehicle.status_analise='pendente';window.vehicle.analisado_em='2026-12-30T12:00:00Z';window.fleet[0].veiculo_placa='abc-1d23';window.emitVehicleChange();});await espera('Condutor Crosser corrigiu o veículo e reenviou');
   assert.deepEqual(errors,[]);await page.close();
   console.log(`PASS (${tela.nome}): pedidos, recusa, revisão, aprovação com e sem veículo, equipe, suspender e liberar`);
  }

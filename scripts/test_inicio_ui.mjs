@@ -121,7 +121,7 @@ try {
   await page.type(problema('4')+' input[type="tel"]','48977776666');await clicar('Salvar celular',problema('4'));await some(problema('4')+' input[type="tel"]');assert.match(await zap('4'),/wa\.me\/5548977776666/);
 
   // Resolver daqui mesmo.
-  await clicar('Tentar de novo',problema('4'));await clicar('Agora, com Leandro',problema('4'));await espera('Pedido enviado de novo para Leandro Souza.');await some(problema('4'));
+  await clicar('Tentar novamente',problema('4'));await clicar('Agora, com Leandro',problema('4'));await espera('Pedido reenviado para Leandro Souza.');await some(problema('4'));
   await clicar('Porto Belo',problema('1'));await clicar('Cancelar entrega',problema('1'));await clicar('Sim, cancelar',problema('1'));await espera('Entrega de Porto Belo cancelada.');await some(problema('1'));
   await espera('Tem gente esperando a sua resposta.');
   // Sozinha: a novidade chega sem apertar nada, e sem pendência a tela diz que está tudo certo.

@@ -12,10 +12,10 @@ export class AccessProblemError extends Error {
 
 export const SEM_CONEXAO: AccessProblem = {
   titulo: 'Não conseguimos conferir seu acesso', acao: 'tentar',
-  mensagem: 'Pode ser a internet ou uma falha passageira. Sua conta continua igual. Tente de novo em instantes.',
+  mensagem: 'Pode ser a conexão com a internet ou uma falha temporária. Sua conta não foi alterada. Tente novamente em instantes.',
 };
 export const SESSAO_ENCERRADA: AccessProblem = {
-  titulo: 'Sua sessão terminou', mensagem: 'Por segurança, entre de novo com a sua conta.', acao: 'trocar',
+  titulo: 'Sua sessão expirou', mensagem: 'Por segurança, entre novamente com a sua conta.', acao: 'trocar',
 };
 
 /** O servidor respondeu, mas a conta não é de um gestor aprovado. */

@@ -54,8 +54,8 @@ export function situacaoPlano(a: Assinatura): SituacaoPlano {
       `Plano de ${PRECO_PLANO} por mês: até 3 motoristas ativos e 1.000 atendimentos por mês.`,
       ...(cartao || pix ? ['Cartão: a cobrança mensal é automática, pelo Mercado Pago. Pix: você paga um mês de cada vez, e avisamos 5 dias antes de vencer.'] : []),
       ...(teste ? [`O teste vai até ${dataHora(a.teste_fim)}, horário de Brasília.${autorizado ? '' : ' Se você não escolher nada, nada é cobrado.'}`] : []),
-      ...(!a.operacional && !suspensa ? ['Até o pagamento ser confirmado, dá para consultar tudo, mas não enviar rotas nem concluir atendimentos.'] : []),
-      ...(a.checkout_estado === 'cancelled' && !ativa ? ['A assinatura no cartão foi cancelada. Você pode assinar de novo quando quiser.'] : []),
+      ...(!a.operacional && !suspensa ? ['Até o pagamento ser confirmado, as consultas continuam disponíveis, mas não é possível enviar rotas nem concluir atendimentos.'] : []),
+      ...(a.checkout_estado === 'cancelled' && !ativa ? ['A assinatura no cartão foi cancelada. Você pode assinar novamente quando quiser.'] : []),
       `Uso neste mês: ${a.atendimentos_mes ?? 0} de ${a.limite_atendimentos ?? 1000} atendimentos.`,
     ],
   };

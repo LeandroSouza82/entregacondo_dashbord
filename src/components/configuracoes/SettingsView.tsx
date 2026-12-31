@@ -15,7 +15,7 @@ export function SettingsView() {
     <div className="flex flex-col gap-5 text-navy-800">
       <header>
         <h1 className="text-[28px] font-extrabold tracking-tight">Configurações</h1>
-        <p className="mt-1 text-[15px] text-[#55657C]">Arrume uma vez e vale para todas as rotas.</p>
+        <p className="mt-1 text-[15px] text-[#55657C]">As configurações valem para todas as rotas.</p>
       </header>
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <CompanyNameCard />

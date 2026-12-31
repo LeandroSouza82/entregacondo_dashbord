@@ -18,19 +18,19 @@ function conferir({ data, error }: Resposta, padrao: string) {
 
 export async function tentarDeNovo(entregaId: string, motoristaId: string): Promise<void> {
   conferir(await supabase.rpc('tentar_entrega_novamente', { p_entrega_id: entregaId, p_motorista_id: motoristaId }),
-    'Não foi possível enviar de novo. Confira a internet e tente outra vez.');
+    'Não foi possível reenviar. Confira a internet e tente novamente.');
   removerTentativaDoRascunho(entregaId);
 }
 
 export async function cancelarEntrega(entregaId: string): Promise<void> {
   conferir(await supabase.rpc('cancelar_entrega_com_problema', { p_entrega_id: entregaId }),
-    'Não foi possível cancelar. Confira a internet e tente outra vez.');
+    'Não foi possível cancelar. Confira a internet e tente novamente.');
   removerTentativaDoRascunho(entregaId);
 }
 
 export async function cancelarPedidoComMotorista(entregaId: string): Promise<void> {
   conferir(await supabase.rpc('cancelar_pedido_com_motorista', { p_entrega_id: entregaId }),
-    'Não foi possível cancelar. Confira a internet e tente outra vez.');
+    'Não foi possível cancelar. Confira a internet e tente novamente.');
 }
 
 export async function passarParaOutroMotorista(entregaIds: string[], motoristaId: string): Promise<void> {

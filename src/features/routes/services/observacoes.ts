@@ -4,7 +4,7 @@ export const BALANCETE = 'Balancete';
 export const GRUPOS_OBSERVACOES: { nome: string; itens: string[] }[] = [
   { nome: 'Documentos', itens: [BALANCETE, 'Boletos', 'Prestação de contas', 'Registro de ata', 'Edital de convocação', 'Convenção', 'Regimento interno', 'Circulares e avisos', 'Notificações e multas', 'Contratos', 'Notas fiscais', 'Procurações', 'Laudos e certificados', 'Apólice de seguro', 'Documentos diversos'] },
   { nome: 'Materiais', itens: ['Brindes', 'Chaves', 'Controles e tags', 'Placas e cartazes', 'Material de limpeza', 'Material de escritório'] },
-  { nome: 'Na hora de entregar', itens: ['Interfonar antes', 'Portaria só até as 17h', 'Deixar com o zelador', 'Entregar ao síndico', 'Pegar assinatura', 'Trazer documento de volta', 'Cuidado com o cachorro'] },
+  { nome: 'Na hora de entregar', itens: ['Interfonar antes', 'Portaria só até as 17h', 'Deixar com o zelador', 'Entregar ao síndico', 'Coletar assinatura', 'Trazer documento de volta', 'Cuidado com o cachorro'] },
 ];
 
 export const semAcento = (texto: string) => texto.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();

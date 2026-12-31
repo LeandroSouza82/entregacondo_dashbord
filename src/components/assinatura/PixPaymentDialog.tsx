@@ -44,17 +44,17 @@ export function PixPaymentDialog({ onFechar }: { onFechar: () => void }) {
 
   return (
     <Dialog titulo="Pagar 1 mês com Pix" onFechar={onFechar}>
-      {erro && <><p role="alert" className="font-semibold text-red-800">{erro}</p><button type="button" onClick={tentarDeNovo} className={BOTAO_ESCURO}>Tentar de novo</button></>}
+      {erro && <><p role="alert" className="font-semibold text-red-800">{erro}</p><button type="button" onClick={tentarDeNovo} className={BOTAO_ESCURO}>Tentar novamente</button></>}
       {!erro && !pix && <p role="status">Gerando o código Pix...</p>}
       {pago && (
         <div role="status" className="flex flex-col items-center gap-3 py-4 text-center">
           <CircleCheck aria-hidden="true" className="h-14 w-14 text-[#15803D]" />
           <strong className="text-lg">Pagamento confirmado</strong>
           <p>Seu plano ganhou mais 1 mês.</p>
-          <button type="button" onClick={onFechar} className={BOTAO_ESCURO}>Voltar ao trabalho</button>
+          <button type="button" onClick={onFechar} className={BOTAO_ESCURO}>Voltar ao painel</button>
         </div>
       )}
-      {vencido && <><p role="status">Este código não vale mais. Gere outro para pagar.</p><button type="button" onClick={tentarDeNovo} className={BOTAO_ESCURO}>Gerar novo código</button></>}
+      {vencido && <><p role="status">Este código expirou. Gere um novo para pagar.</p><button type="button" onClick={tentarDeNovo} className={BOTAO_ESCURO}>Gerar novo código</button></>}
       {esperando && !pix?.qr && <p role="status">O Mercado Pago está confirmando o seu pagamento. Pode fechar esta janela.</p>}
       {esperando && pix?.qr && (
         <>

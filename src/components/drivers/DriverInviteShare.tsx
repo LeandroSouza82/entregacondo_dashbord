@@ -49,11 +49,11 @@ export function DriverInviteShare() {
         <label className={ROTULO}>Link do convite<input aria-label="Link de convite da empresa" value={company.url} readOnly onFocus={e => e.target.select()} className={CAMPO} /></label>
         <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
           <a href={`https://wa.me/?text=${encodeURIComponent(texto!)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] bg-[#166534] px-[18px] text-[14.5px] font-bold text-white hover:bg-[#14532D]"><MessageCircle aria-hidden="true" className="h-5 w-5" />Enviar convite pelo WhatsApp</a>
-          <button type="button" onClick={() => void copiar(texto!, 'Convite copiado. Agora é só colar na conversa.')} className={BOTAO_CLARO}><Copy aria-hidden="true" className="h-[18px] w-[18px]" />Copiar convite completo</button>
+          <button type="button" onClick={() => void copiar(texto!, 'Convite copiado. Cole o texto na conversa.')} className={BOTAO_CLARO}><Copy aria-hidden="true" className="h-[18px] w-[18px]" />Copiar convite completo</button>
         </div>
       </>}
       {notice && <p role="status" className="font-semibold text-[#14532D]">{notice}</p>}
-      {error && <div><p role="alert" className="font-semibold text-red-700">{error}</p>{!company && <button type="button" onClick={() => setRevision(n => n + 1)} className="min-h-11 font-bold underline underline-offset-4">Tentar de novo</button>}</div>}
+      {error && <div><p role="alert" className="font-semibold text-red-700">{error}</p>{!company && <button type="button" onClick={() => setRevision(n => n + 1)} className="min-h-11 font-bold underline underline-offset-4">Tentar novamente</button>}</div>}
     </section>
   );
 }

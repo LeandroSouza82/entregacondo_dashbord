@@ -11,7 +11,7 @@ function resultado(data: { estado?: string; pagamento?: string | null } | null):
   if (data?.pagamento === 'approved') return { tipo: 'ok', texto: 'Pagamento confirmado. Seu acesso está liberado.' };
   if (data?.pagamento === 'rejected') return erro('O cartão foi recusado. Troque o cartão no Mercado Pago, em Assinaturas, ou pague este mês com Pix.');
   if (data?.estado === 'authorized') return { tipo: 'info', texto: 'Cartão cadastrado. Falta a confirmação da mensalidade, que é verificada automaticamente de hora em hora.' };
-  return { tipo: 'info', texto: 'Ainda não encontramos o pagamento. Se você acabou de pagar com Pix, toque em Pagar com Pix: ele confere na hora.' };
+  return { tipo: 'info', texto: 'Ainda não encontramos o pagamento. Se você acabou de pagar com Pix, toque em Pagar com Pix: a confirmação é imediata.' };
 }
 
 /** Situação do plano sempre atualizada, contratação no cartão e conferência do pagamento. */
@@ -84,7 +84,7 @@ export function useAssinatura() {
       if (url.protocol !== 'https:' || !['www.mercadopago.com.br', 'mercadopago.com.br'].includes(url.hostname)) throw new Error('Endereço inválido');
       window.location.assign(url.href);
     } catch {
-      if (vivo.current) setRecado(erro(acao === 'conferir' ? 'Não foi possível conferir agora. Tente de novo em instantes.' : 'Não foi possível abrir o pagamento. Tente de novo em instantes.'));
+      if (vivo.current) setRecado(erro(acao === 'conferir' ? 'Não foi possível conferir agora. Tente novamente em instantes.' : 'Não foi possível abrir o pagamento. Tente novamente em instantes.'));
     } finally {
       emAndamento.current = false;
       if (vivo.current) setOcupado(null);

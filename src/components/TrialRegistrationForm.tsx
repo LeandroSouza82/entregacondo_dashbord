@@ -66,7 +66,7 @@ export function TrialRegistrationForm({ email, initialName, onComplete, onSignOu
       <div>
         <label htmlFor="company-name" className="block text-xs font-bold text-slate-800 mb-1.5">Nome da empresa *</label>
         <input id="company-name" className={inputClass} required minLength={2} maxLength={120} autoComplete="organization" placeholder="Como seus clientes conhecem" value={tradeName} onChange={e => setTradeName(e.target.value)} aria-describedby="company-name-help" />
-        <p id="company-name-help" className="text-xs text-slate-500 mt-1">É o nome que seus clientes vão ver nas mensagens e no rastreio, e que fica no topo do painel. Dá para mudar depois em Configurações.</p>
+        <p id="company-name-help" className="text-xs text-slate-500 mt-1">É o nome que seus clientes vão ver nas mensagens e no rastreio, e que fica no topo do painel. Você pode alterar depois em Configurações.</p>
       </div>
       <div>
         <label htmlFor="trial-name" className="block text-xs font-bold text-slate-800 mb-1.5">Seu nome completo (gestor) *</label>

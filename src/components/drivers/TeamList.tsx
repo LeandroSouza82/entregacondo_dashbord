@@ -43,7 +43,7 @@ export function TeamList({ equipe, carregando, onVeiculo, onSuspender, onReativa
                     {telefone && <WhatsAppButton nome={m.nome} link={`https://wa.me/${telefone}`} texto="Falar no WhatsApp" />}
                     {item?.veiculo_declarado && <button type="button" onClick={() => onVeiculo(item)} className={BOTAO_CLARO}>Ver veículo e documentos</button>}
                     {item?.status === 'aprovado' && <button type="button" onClick={() => onSuspender(item)} className={`${BOTAO_CLARO} !text-red-800`}>Suspender acesso</button>}
-                    {item?.status === 'suspenso' && <button type="button" disabled={ocupado} onClick={() => { setOcupado(true); void onReativar(item).finally(() => setOcupado(false)); }} className={BOTAO_CLARO}>Liberar acesso de novo</button>}
+                    {item?.status === 'suspenso' && <button type="button" disabled={ocupado} onClick={() => { setOcupado(true); void onReativar(item).finally(() => setOcupado(false)); }} className={BOTAO_CLARO}>Liberar acesso novamente</button>}
                   </div>
                 </div>
               )}

@@ -29,13 +29,13 @@ export function ProblemActions({ nome, motoristas, onTentar, onOutraRota, onCanc
     <div className="flex flex-col gap-2.5">
       {passo === 'inicio' && (
         <div className={LINHA}>
-          <button type="button" onClick={() => mudar('tentar')} className={BOTAO_CLARO}>Tentar de novo</button>
+          <button type="button" onClick={() => mudar('tentar')} className={BOTAO_CLARO}>Tentar novamente</button>
           <button type="button" onClick={() => mudar('cancelar')} className={`${BOTAO_CLARO} !text-red-800`}>Cancelar entrega</button>
         </div>
       )}
       {passo === 'tentar' && (
         <>
-          <strong className="text-[15px]">Quando tentar de novo?</strong>
+          <strong className="text-[15px]">Quando tentar novamente?</strong>
           <div className={LINHA}>
             {motoristas.slice(0, 3).map(m => <button key={m.id} type="button" disabled={ocupado} onClick={() => void executar(() => onTentar(m))} className={BOTAO_CLARO}>Agora, com {nomeCurto(m.nome, nomes)}</button>)}
             {motoristas.length > 3 && (
@@ -45,7 +45,7 @@ export function ProblemActions({ nome, motoristas, onTentar, onOutraRota, onCanc
                 {motoristas.slice(3).map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}
               </select>
             )}
-            <button type="button" disabled={ocupado} onClick={() => void executar(onOutraRota)} className={BOTAO_CLARO}>Outro dia: pôr na Nova rota</button>
+            <button type="button" disabled={ocupado} onClick={() => void executar(onOutraRota)} className={BOTAO_CLARO}>Outro dia: incluir na Nova rota</button>
             <button type="button" disabled={ocupado} onClick={() => mudar('inicio')} className={VOLTAR}>Voltar</button>
           </div>
         </>

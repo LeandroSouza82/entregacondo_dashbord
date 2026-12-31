@@ -33,6 +33,6 @@ export function detalheEntrega(entrega: EntregaDaLista, comprovante?: Comprovant
     return `${local ? `${entrega.tipo_tarefa === 'coleta' ? 'Retirado' : 'Deixado'} ${local}` : `Recebido por ${quemRecebeu(comprovante)}`}${as}.${provas ? ` Com ${provas}.` : ''}`;
   }
   const razao = (motivo || comprovante?.observacao || 'O motorista não conseguiu entregar').replace(/[.\s]+$/, '');
-  const fim = grupo === 'canceladas' ? ' Entrega cancelada.' : grupo === 'reenviadas' ? ' Já foi enviada de novo.' : '';
+  const fim = grupo === 'canceladas' ? ' Entrega cancelada.' : grupo === 'reenviadas' ? ' Já foi reenviada.' : '';
   return `${razao}${as}.${fim}`;
 }

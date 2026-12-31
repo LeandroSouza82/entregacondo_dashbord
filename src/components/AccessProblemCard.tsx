@@ -8,7 +8,7 @@ export function AccessProblemCard({ problema, email, conferindo, onRetry, onChan
   problema: AccessProblem; email: string; conferindo: boolean; onRetry: () => void; onChangeAccount: () => void;
 }) {
   const trocar = problema.acao === 'trocar';
-  const tentar = <button type="button" disabled={conferindo} onClick={onRetry} className={trocar ? secundario : principal}>{conferindo ? 'Conferindo…' : 'Tentar de novo'}</button>;
+  const tentar = <button type="button" disabled={conferindo} onClick={onRetry} className={trocar ? secundario : principal}>{conferindo ? 'Conferindo…' : 'Tentar novamente'}</button>;
   return (
     <div className="space-y-4" role="alert">
       <div className="space-y-1.5 text-center">

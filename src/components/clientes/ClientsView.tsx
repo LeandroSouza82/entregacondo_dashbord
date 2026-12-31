@@ -59,7 +59,7 @@ export function ClientsView() {
       {falhou && (
         <p role="alert" className="flex flex-wrap items-center gap-x-3 rounded-xl bg-red-50 px-4 py-2 text-[14.5px] font-semibold text-red-800">
           Não foi possível carregar os clientes.
-          <button type="button" onClick={() => void carregar()} className="min-h-11 font-bold underline underline-offset-4">Tentar de novo</button>
+          <button type="button" onClick={() => void carregar()} className="min-h-11 font-bold underline underline-offset-4">Tentar novamente</button>
         </p>
       )}
 

@@ -19,7 +19,7 @@ export function PendingDrivers({ itens, carregando, onAprovar, onRecusar, onAnal
         return (
           <article key={item.id} {...(entrando ? { 'data-pedido': item.id } : { 'data-vehicle-change': item.id })} className="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-[#F1DFC0] py-4">
             <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-0.5">
-              <h3 className="text-[15.5px] font-bold">{item.usuario_nome} {entrando ? 'quer entrar na equipe' : trocando ? 'quer trocar de veículo' : v?.analisado_em ? 'corrigiu o veículo e enviou de novo' : 'enviou o veículo para você aprovar'}</h3>
+              <h3 className="text-[15.5px] font-bold">{item.usuario_nome} {entrando ? 'quer entrar na equipe' : trocando ? 'quer trocar de veículo' : v?.analisado_em ? 'corrigiu o veículo e reenviou' : 'enviou o veículo para você aprovar'}</h3>
               {!entrando && trocando && <p className="text-sm text-[#55657C]">Atual na frota: {item.motorista_veiculo} · {item.motorista_placa}</p>}
               <p className="text-sm text-[#55657C]">{!veiculo ? 'Ainda não enviou o veículo.' : entrando ? `${veiculo}. ${docs ? 'Documentos enviados.' : 'Faltam os documentos.'}` : trocando ? `Solicitado: ${veiculo}` : veiculo}</p>
             </div>

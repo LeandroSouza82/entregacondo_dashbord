@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 
 export const mensagemProblemaPadrao = (empresa: string) =>
-  `Olá! ${empresa ? `Aqui é da ${empresa}. ` : ''}Nosso motorista passou aí e não conseguiu fazer a entrega. Qual o melhor horário para tentar de novo?`;
+  `Olá! ${empresa ? `Aqui é da ${empresa}. ` : ''}Nosso motorista esteve no local, mas não conseguiu concluir a entrega. Qual é o melhor horário para uma nova tentativa?`;
 
 /** Texto escrito pela gestão, ou vazio quando vale o padrão. */
 export async function carregarMensagemProblema(empresaId: string): Promise<string> {

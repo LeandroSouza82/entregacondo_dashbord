@@ -47,7 +47,7 @@ export function DeliveriesView({ onAbrirNovaRota, soProblemas = false }: { onAbr
       .then(novos => { if (ativo) setResultado({ consulta, dados: novos, erro: '' }); })
       .catch(e => {
         console.warn('[DeliveriesView] Falha ao carregar entregas:', e);
-        if (ativo) setResultado({ consulta, dados: VAZIO, erro: 'Não foi possível carregar as entregas. Toque em Atualizar para tentar de novo.' });
+        if (ativo) setResultado({ consulta, dados: VAZIO, erro: 'Não foi possível carregar as entregas. Toque em Atualizar para tentar novamente.' });
       });
     return () => { ativo = false; };
   }, [consulta]);
@@ -125,7 +125,7 @@ export function DeliveriesView({ onAbrirNovaRota, soProblemas = false }: { onAbr
               <ProofImages comprovante={dados.comprovantes[e.id]} />
               {e.status === 'tentativa_falha' && (
                 <ProblemActions nome={e.destinatario_nome} motoristas={motoristasPara(e, dados.motoristas)}
-                  onTentar={async m => { await tentarDeNovo(e.id, m.id); resolvida(`Pedido enviado de novo para ${m.nome}.`); }}
+                  onTentar={async m => { await tentarDeNovo(e.id, m.id); resolvida(`Pedido reenviado para ${m.nome}.`); }}
                   onOutraRota={() => { guardarParaOutraRota(e); onAbrirNovaRota(); }}
                   onCancelar={async () => { await cancelarEntrega(e.id); resolvida(`Entrega de ${e.destinatario_nome} cancelada.`); }} />
               )}

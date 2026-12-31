@@ -112,11 +112,11 @@ try {
   await clicar('Cancelar entrega',linha('2'));await clicar('Sim, cancelar',linha('2'));await espera('Entrega de Dona Helena cancelada.');await espera('Canceladas (1)');await espera('Com problema (2)');
 
   // Tentar agora: motorista da entrega primeiro, inativo fora da lista, um pedido só mesmo com toque duplo.
-  await clicar('Porto Belo',linha('1'));await clicar('Tentar de novo',linha('1'));await foto('tentar');
+  await clicar('Porto Belo',linha('1'));await clicar('Tentar novamente',linha('1'));await foto('tentar');
   assert.deepEqual(await page.$$eval(linha('1')+' button',bs=>bs.map(b=>b.textContent).filter(t=>t.startsWith('Agora'))),['Agora, com Leandro','Agora, com Ana','Agora, com Marcos']);
   assert.deepEqual(await page.$$eval(linha('1')+' option',os=>os.map(o=>o.textContent)),['Outro motorista','Paula Dias']);
   await page.evaluate(()=>{const b=[...document.querySelectorAll('[data-entrega="1"] button')].find(b=>b.textContent==='Agora, com Ana');b.click();b.click();});
-  await espera('Pedido enviado de novo para Ana Lima.');await espera('Com problema (1)');await espera('A caminho (11)');await espera('Enviada de novo',linha('1'));
+  await espera('Pedido reenviado para Ana Lima.');await espera('Com problema (1)');await espera('A caminho (11)');await espera('Reenviada',linha('1'));
   assert.deepEqual((await chamadas('tentar_entrega_novamente'))[0],{p_entrega_id:'1',p_motorista_id:'m1'});
   assert.equal(await page.evaluate(()=>window.banco.resolvidas.length),2);
 
@@ -134,7 +134,7 @@ try {
   await page.evaluate(()=>{window.banco.semTabela=false;});
 
   // Outro dia: vai para o rascunho da Nova rota e só resolve quando a rota sai.
-  await clicar('Não, voltar',linha('5'));await clicar('Tentar de novo',linha('5'));await clicar('Outro dia: pôr na Nova rota',linha('5'));
+  await clicar('Não, voltar',linha('5'));await clicar('Tentar novamente',linha('5'));await clicar('Outro dia: incluir na Nova rota',linha('5'));
   await page.waitForFunction(()=>document.querySelector('#tela')?.textContent==='new_route');
   const rascunho=await page.evaluate(()=>JSON.parse(localStorage.getItem('ec_draft_current_route')).entregasDaRota);
   assert.equal(rascunho.length,1);assert.equal(rascunho[0].novaTentativaDe,'5');assert.equal(rascunho[0].destinatario,'Terceiro');assert.equal(await page.evaluate(()=>window.banco.resolvidas.length),2);
@@ -173,6 +173,6 @@ try {
   await espera('Com outro motorista',linha('90'));await clicar('Ver detalhes',linha('90'));await espera('passou para outro motorista',linha('90'));
   assert.equal(await page.$eval(linha('90'),l=>l.textContent.includes('Cancelar pedido')),false);await foto('passou');
   assert.deepEqual(errors,[]);await page.close();
-  console.log(`PASS (${tela.nome}): WhatsApp, celular, tentar de novo, cancelar, busca, período e falhas`);
+  console.log(`PASS (${tela.nome}): WhatsApp, celular, tentar novamente, cancelar, busca, período e falhas`);
  }
 } finally {await browser?.close();await server.close();}

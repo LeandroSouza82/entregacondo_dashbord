@@ -25,7 +25,7 @@ export function CompanySubscriptionNotice({ emCartao = false }: { emCartao?: boo
   if (!assinatura) return falhou ? (
     <section aria-label="Assinatura da empresa" className="flex flex-wrap items-center gap-x-4 px-4 py-1 text-sm sm:px-8">
       <p role="alert">Não foi possível conferir o plano agora.</p>
-      <button type="button" onClick={atualizar} className="min-h-11 font-semibold underline">Tentar de novo</button>
+      <button type="button" onClick={atualizar} className="min-h-11 font-semibold underline">Tentar novamente</button>
     </section>
   ) : null;
 

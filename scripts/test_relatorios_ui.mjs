@@ -61,7 +61,7 @@ try {
   await page.goto(`http://127.0.0.1:${port}/__relatorios`);await mostra('26 25 1 10 min');await caber();await foto('inicio');
   assert.deepEqual(await barras(),[0,0,0,1,0,1,24]);await espera('A rota inteligente economizou 7,5 km em 34,5 km de rotas planejadas.');
   await page.evaluate(()=>[...document.querySelectorAll('[data-barra]')].at(-2).click());await espera('1 atendimento, 0 concluídos, 1 não realizado.','[role="status"]');
-  assert.deepEqual(await page.$$eval('tbody tr',ts=>ts.map(t=>[...t.children].map(c=>c.textContent).join(' '))),['Ana Lima 24 24 0 10 min','Marcos Reis 2 1 1 10 min']);await espera('Portaria fechada1','[aria-label="Por que não deu certo"]');
+  assert.deepEqual(await page.$$eval('tbody tr',ts=>ts.map(t=>[...t.children].map(c=>c.textContent).join(' '))),['Ana Lima 24 24 0 10 min','Marcos Reis 2 1 1 10 min']);await espera('Portaria fechada1','[aria-label="Motivos das ocorrências"]');
 
   await page.select('[aria-label="Motorista do histórico"]','m2');await mostra('2 1 1 10 min');await espera('12 km de rotas planejadas.');
   await page.select('[aria-label="Tipo do histórico"]','coleta');await mostra('1 1 0 10 min');await espera('Nenhum problema no período.');assert.equal(await page.evaluate(()=>document.body.textContent.includes('rotas planejadas')),false);
@@ -81,7 +81,7 @@ try {
   // Sem os km o relatório continua; sem o histórico avisa e se recupera.
   await page.evaluate(()=>{window.banco.falhar='rotas_planejadas';});await clicar('7 dias');await mostra('26 25 1 10 min');assert.equal(await page.evaluate(()=>document.body.textContent.includes('rotas planejadas')),false);
   await page.evaluate(()=>{window.banco.falhar='historico_atendimentos';});await clicar('30 dias');await espera('Não foi possível consultar o histórico');assert.equal(await numeros(),'– – – –');
-  await page.evaluate(()=>{window.banco.falhar='';});await clicar('Tentar de novo');await mostra('28 26 2 10 min');
+  await page.evaluate(()=>{window.banco.falhar='';});await clicar('Tentar novamente');await mostra('28 26 2 10 min');
   assert.deepEqual(errors,[]);await page.close();
   console.log(`PASS (${tela.nome}): números, gráfico, motoristas, motivos, km, filtros, datas, planilha e falhas`);
  }

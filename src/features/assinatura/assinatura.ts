@@ -24,7 +24,7 @@ export type AvisoPix = { tom: 'amarelo' | 'laranja' | 'vermelho'; texto: string 
 export function avisoPix(a: Partial<Assinatura> | null): AvisoPix | null {
   if (!a || a.legado || a.forma !== 'pix') return null;
   if (a.estado === 'tolerancia') return { tom: 'laranja', texto: `Seu plano venceu. Você pode trabalhar até ${dataHora(a.acesso_ate)}.` };
-  if (a.estado === 'expirada') return { tom: 'vermelho', texto: 'Seu plano venceu e as entregas estão pausadas. Pague para voltar na hora.' };
+  if (a.estado === 'expirada') return { tom: 'vermelho', texto: 'Seu plano venceu e as entregas estão pausadas. Pague para liberar imediatamente.' };
   const dias = a.dias_restantes ?? Infinity;
   if (a.estado !== 'ativa' || dias > DIAS_DE_AVISO) return null;
   return { tom: 'amarelo', texto: `Seu plano vence em ${dias} ${dias === 1 ? 'dia' : 'dias'}.` };

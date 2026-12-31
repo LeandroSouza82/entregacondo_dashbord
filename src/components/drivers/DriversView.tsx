@@ -39,7 +39,7 @@ export function DriversView() {
       {falha && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[14.5px] font-semibold text-red-800">{falha}</p>}
       {erro ? (
         <p role="alert" className="flex flex-wrap items-center gap-x-3 rounded-xl bg-red-50 px-4 py-2 text-[14.5px] font-semibold text-red-800">{erro}
-          <button type="button" onClick={() => void carregarDados()} className="min-h-11 font-bold underline underline-offset-4">Tentar de novo</button></p>
+          <button type="button" onClick={() => void carregarDados()} className="min-h-11 font-bold underline underline-offset-4">Tentar novamente</button></p>
       ) : <>
         <PendingDrivers itens={solicitacoes} carregando={carregando} onAprovar={abrir('aprovar')} onRecusar={abrir('recusar')} onAnalisar={abrir('veiculo')} />
         <TeamList equipe={equipe} carregando={carregando} onVeiculo={abrir('veiculo')} onSuspender={abrir('suspender')}
@@ -58,9 +58,9 @@ export function DriversView() {
 
       {janela?.tipo === 'aprovar' && <ApproveDialog pedido={item!} motoristas={motoristas} onFechar={fechar} onConfirmar={async dados => { await aprovar(dados); fechar(); }} />}
       {janela?.tipo === 'recusar' && <ReasonDialog titulo={`Recusar ${item!.usuario_nome}?`} confirmar="Recusar pedido" motivos={MOTIVOS_PEDIDO} exemplo="Toque em um motivo acima ou escreva aqui"
-        texto="O motorista vê o motivo no app e pode corrigir e pedir de novo." onFechar={fechar} onConfirmar={async motivo => { await rejeitar(item!.solicitacao_id ?? item!.id, motivo); fechar(); }} />}
+        texto="O motorista vê o motivo no app e pode corrigir e enviar um novo pedido." onFechar={fechar} onConfirmar={async motivo => { await rejeitar(item!.solicitacao_id ?? item!.id, motivo); fechar(); }} />}
       {janela?.tipo === 'suspender' && <ReasonDialog titulo={`Suspender ${item!.usuario_nome}?`} confirmar="Suspender acesso" motivos={MOTIVOS_SUSPENSAO} exemplo="Toque em um motivo acima ou escreva aqui"
-        texto="Ele para de receber e de ver rotas no app na mesma hora. Você pode liberar de novo quando quiser." onFechar={fechar} onConfirmar={async motivo => { await suspender(item!.membro_id ?? item!.id, motivo); fechar(); }} />}
+        texto="Ele para de receber e de ver rotas no app imediatamente. Você pode liberar o acesso novamente quando quiser." onFechar={fechar} onConfirmar={async motivo => { await suspender(item!.membro_id ?? item!.id, motivo); fechar(); }} />}
       {janela?.tipo === 'veiculo' && <VehicleReviewDialog item={item!} onClose={fechar} onReviewed={mensagem => { fechar(); setSucesso(mensagem); void carregarDados(); }} />}
     </div>
   );
