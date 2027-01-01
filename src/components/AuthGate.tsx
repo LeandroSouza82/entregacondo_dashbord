@@ -18,6 +18,7 @@ import { guardarNomeGestor } from '../lib/userProfile';
 import { TrialRegistrationForm } from './TrialRegistrationForm';
 import { AuthEmailActions } from './AuthEmailActions';
 import { EmailCodeForm } from './EmailCodeForm';
+import { GoogleButton } from './GoogleButton';
 
 type AuthMode = 'login' | 'cadastro';
 
@@ -444,7 +445,13 @@ export function AuthGate({ children, initialMode = 'login' }: { children: ReactN
             {modo === 'login' && <AuthEmailActions email={email} onConfirmationRequested={setConfirmationEmail} />}
 
             {/* FORMULÁRIO DE CADASTRO DE GESTOR */}
-            {modo === 'cadastro' && <p className="text-xs leading-relaxed text-slate-600">Etapa 1 de 2: crie sua conta e confirme o e-mail. Em seguida, complete o cadastro com CPF ou CNPJ para liberar 30 dias grátis, sem cartão. Depois, R$ 149,90/mês por empresa, com até 3 motoristas ativos e 1.000 atendimentos por mês. Seus dados ficam preservados se não assinar.</p>}
+            {modo === 'cadastro' && <p className="text-xs leading-relaxed text-slate-600">Etapa 1 de 2: crie sua conta com o Google ou com seu e-mail. Em seguida, complete o cadastro com CPF ou CNPJ para liberar 30 dias grátis, sem cartão. Depois, R$ 149,90/mês por empresa, com até 3 motoristas ativos e 1.000 atendimentos por mês. Seus dados ficam preservados se não assinar.</p>}
+            {modo === 'cadastro' && (
+              <>
+                <GoogleButton texto="Criar conta com Google" ajuda="Não é necessário criar senha nem confirmar o e-mail. Se sua conta Google já tiver uma empresa, você entrará nela." />
+                <div className="flex items-center gap-3 text-xs font-semibold text-slate-500"><span className="h-px flex-1 bg-slate-200" />ou crie com seu e-mail<span className="h-px flex-1 bg-slate-200" /></div>
+              </>
+            )}
             {modo === 'cadastro' && (
               <form onSubmit={registrarGestor} className="space-y-4">
                 <div>

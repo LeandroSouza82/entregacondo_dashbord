@@ -21,6 +21,12 @@ try{
  await server.listen();browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:process.env.CHROME_PATH ? ['--no-sandbox','--disable-dev-shm-usage'] : []});
  const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));const base='http://127.0.0.1:'+server.httpServer.address().port;
  await page.setViewport({width:390,height:844});await page.goto(base+'/#/cadastro');await page.waitForSelector('input[autocomplete=new-password]');
+ // Criar empresa também pelo Google: a mesma entrada, com escolha de conta.
+ await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Criar conta com Google')).click());
+ await page.waitForFunction(()=>window.calls.some(c=>c.name==='google'));assert.equal(await page.evaluate(()=>window.calls.find(c=>c.name==='google').args.options.queryParams.prompt),'select_account');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/criar-empresa.png',fullPage:true});
+ await page.evaluate(()=>{window.calls.length=0;});
+
  await page.type('input[placeholder="Ex: Carlos Oliveira"]','Gestor');await page.type('input[type=email]','existing@example.test');await page.type('input[autocomplete=new-password]','password-test');
  await page.evaluate(()=>document.querySelector('form').requestSubmit());await page.waitForFunction(()=>document.body.innerText.includes('Este e-mail já possui cadastro'));
  assert.equal(await page.$eval('input[type=password]',e=>e.value),'','repeated signup never treats new password as changed');
