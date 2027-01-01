@@ -4,8 +4,7 @@ import { useCompanyIdentity } from '../../lib/companyIdentity';
 import { planAlert, trialProgress, useSubscriptionSummary } from '../../lib/subscriptionSummary';
 import { sairDaConta, useUserProfile } from '../../lib/userProfile';
 import { COMPANY_NAV, MAIN_NAV, type ActiveTab, type NavItem } from './navigation';
-import { relatosNovos } from '../../features/suporte/relatos';
-import { useRelatosNovos } from '../../features/suporte/useRelatosNovos';
+import { seloSuporte, useAvisosSuporte } from '../../features/suporte/useAvisosSuporte';
 import { useDriverBadge } from './useDriverBadge';
 
 interface SidebarProps {
@@ -18,7 +17,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
   const company = useCompanyIdentity();
   const perfil = useUserProfile();
   const driverBadge = useDriverBadge();
-  const relatos = useRelatosNovos();
+  const suporte = seloSuporte(useAvisosSuporte());
   const subscription = useSubscriptionSummary();
   const trial = subscription && !subscription.legado && subscription.estado === 'teste' ? subscription : null;
   const alerta = planAlert(subscription);
@@ -26,7 +25,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
 
   const renderItem = ({ id, label, icon: Icon }: NavItem) => {
     const active = activeTab === id;
-    const badge = id === 'drivers' ? driverBadge : id === 'support' && relatos ? { text: String(relatos), label: relatosNovos(relatos) } : null;
+    const badge = id === 'drivers' ? driverBadge : id === 'support' ? suporte : null;
     const aviso = id === 'settings' ? alerta : null;
     return (
       <button

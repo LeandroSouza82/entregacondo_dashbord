@@ -544,6 +544,9 @@ export interface Database {
     Functions: {
       registrar_relato: {Args: {p_empresa_id: string; p_assunto: string; p_descricao: string; p_imagens?: string[]; p_contexto?: Json}; Returns: Json}
       meus_relatos: {Args: {p_empresa_id: string}; Returns: Json}
+      alertas_teste_novos: {Args: Record<string, never>; Returns: number | null}
+      listar_alertas_teste: {Args: {p_verificados?: boolean}; Returns: Json}
+      verificar_alerta_teste: {Args: {p_id: string; p_verificado: boolean}; Returns: boolean}
       relatos_novos: {Args: Record<string, never>; Returns: number | null}
       listar_relatos_suporte: {Args: {p_resolvidos?: boolean}; Returns: Json}
       atualizar_relato: {Args: {p_id: string; p_status: string; p_resposta?: string | null}; Returns: boolean}

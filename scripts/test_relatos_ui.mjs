@@ -6,7 +6,7 @@ import ts from 'typescript';
 const id='\0virtual:relatos-harness';
 const harness=`import '/src/index.css';import React from 'react';import {createRoot} from 'react-dom/client';import {App} from '/src/App.tsx';localStorage.clear();createRoot(document.getElementById('root')).render(<App/>);`;
 const fake=`export const isSupabaseConfigured=true;export const supabaseUrl='https://x.test';export const supabaseAnonKey='k';const empresa='11111111-1111-1111-1111-111111111111',u='22222222-2222-2222-2222-222222222222';
-const b=window.banco={calls:[],uploads:[],falharEnvio:0,falharRelato:0,suporte:location.search.includes('suporte'),meus:[],relatos:[{id:'r1',numero:41,assunto:'pagamento',descricao:'O sistema não permite essa transação.',imagens:['a.jpg'],contexto:{tela:'settings',navegador:'Chrome Android',tamanho_da_tela:'390 x 844',site:'dashboard.entregacondo.com.br',estranho:'<b>x</b>'},status:'novo',resposta:null,criado_em:'2026-12-31T17:00:00Z',empresa:'Condomínio Azul',autor:'Maria',email:'maria@example.test',celular:'48999999999'}]};
+const b=window.banco={calls:[],uploads:[],falharEnvio:0,falharRelato:0,suporte:location.search.includes('suporte'),meus:[],alertas:[{id:'a1',motivo:'placa',detalhe:'ABC1D23',verificado:false,criado_em:'2026-12-31T17:00:00Z',empresa:'Entregas Novas',email:'novo@example.test',celular:'48988887777',teste_fim:'2027-01-30T17:00:00Z',anterior:'Entregas Antigas',anterior_email:'antigo@example.test',anterior_teste_fim:'2026-12-20T17:00:00Z'}],relatos:[{id:'r1',numero:41,assunto:'pagamento',descricao:'O sistema não permite essa transação.',imagens:['a.jpg'],contexto:{tela:'settings',navegador:'Chrome Android',tamanho_da_tela:'390 x 844',site:'dashboard.entregacondo.com.br',estranho:'<b>x</b>'},status:'novo',resposta:null,criado_em:'2026-12-31T17:00:00Z',empresa:'Condomínio Azul',autor:'Maria',email:'maria@example.test',celular:'48999999999'}]};
 const session={access_token:'t',user:{id:u,email:'g@example.test',user_metadata:{name:'Gestor'}}};
 const q=()=>{const o={};for(const m of ['select','order','range','limit','or','ilike','not','neq','is','eq','gte','lt','in','abortSignal'])o[m]=()=>o;o.single=o.maybeSingle=async()=>({data:{id:empresa,nome:'Essenza Teste'},error:null});o.then=(ok,bad)=>Promise.resolve({data:[],count:0,error:null}).then(ok,bad);return o;};
 const canal={on(){return canal;},subscribe(){return canal;},unsubscribe(){}};
@@ -15,6 +15,9 @@ storage:{from:balde=>({upload:async(caminho,blob,op)=>{if(b.falharEnvio-->0)retu
 rpc:async(name,p)=>{b.calls.push({name,p});const ok=data=>({data,error:null});
 if(name==='obter_meu_status_acesso')return ok({empresa_id:empresa,status:'aprovado',papel:'gestor'});
 if(name==='obter_minha_assinatura')return ok({legado:false,operacional:false,estado:'expirada',dias_restantes:0,pix_liberado:true,forma:null,servidor_em:'2026-12-31T15:00:00Z',teste_fim:'2026-12-01T12:00:00Z'});
+if(name==='alertas_teste_novos')return ok(b.suporte?b.alertas.filter(a=>!a.verificado).length:null);
+if(name==='listar_alertas_teste')return ok(b.alertas.filter(a=>a.verificado===p.p_verificados));
+if(name==='verificar_alerta_teste'){b.alertas.find(a=>a.id===p.p_id).verificado=p.p_verificado;return ok(true);}
 if(name==='relatos_novos')return ok(b.suporte?b.relatos.filter(r=>r.status==='novo').length:null);
 if(name==='meus_relatos')return ok(b.meus);
 if(name==='registrar_relato'){if(b.falharRelato-->0)return {data:null,error:{code:'22023',message:'Você atingiu o limite de relatos de hoje.'}};b.meus.unshift({id:'m1',numero:42,assunto:p.p_assunto,descricao:p.p_descricao,status:'novo',resposta:null,imagens:p.p_imagens.length,criado_em:'2026-12-31T18:00:00Z'});return ok({sucesso:true,numero:42});}
@@ -56,6 +59,9 @@ try{
   assert.match(await page.$eval('a[href*="wa.me"]',a=>decodeURIComponent(a.href)),/wa\.me\/5548999999999\?text=.*relato nº 41/);await foto('caixa');
   await clicar('Ver imagem 1');await page.waitForSelector('[role="dialog"] img');await page.click('[aria-label="Fechar"]');
   await page.type('[data-relato="41"] textarea','Pagamento liberado.');await clicar('Marcar como resolvido');await espera('Nenhum relato em aberto.');assert.deepEqual((await chamadas('atualizar_relato'))[0],{p_id:'r1',p_status:'resolvido',p_resposta:'Pagamento liberado.'});
+  await page.waitForFunction(()=>document.querySelector('nav [aria-label*="1 alerta novo"]')&&!document.querySelector('nav [aria-label*="relato novo"]'));
+  await clicar('Alertas do teste grátis (1)');await espera('ABC1D23');await espera('Entregas Antigas');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await foto('alertas');
+  await clicar('Marcar como verificado');await espera('Nenhum alerta pendente.');await page.waitForFunction(()=>!document.querySelector('nav [aria-label*="novo"]'));await clicar('Relatos recebidos');await espera('Nenhum relato em aberto.');
   await page.waitForFunction(()=>!document.querySelector('nav [aria-label*="novo"]'));await clicar('Resolvidos');await espera('Reabrir');
   assert.deepEqual(errors,[]);await page.close();console.log(`PASS (${tela.nome}): relato com imagem, falhas, protocolo, caixa do suporte, resposta e contador`);
  }

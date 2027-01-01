@@ -127,6 +127,7 @@ BEGIN
  UPDATE ec_private.documentos_teste SET empresa_id=company WHERE tipo_pessoa=kind AND documento=doc;
  INSERT INTO ec_private.cadastros_empresas(empresa_id,tipo_pessoa,documento,nome_responsavel,razao_social,nome_fantasia,celular,email)
  VALUES(company,kind,doc,person,CASE WHEN kind='pj' THEN legal_name ELSE NULL END,nullif(trade_name,''),phone,u.email);
+ PERFORM ec_private.proteger_teste_gratis(company,kind,doc,phone);
  RETURN jsonb_build_object('sucesso',true,'empresa_id',company,'existente',false,'teste_fim',now()+interval '30 days');
 END;
 $$;

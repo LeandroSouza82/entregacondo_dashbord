@@ -25,13 +25,23 @@ export async function trialConcurrency(db, connect) {
   await [left,right][i].query("select set_config('request.jwt.claim.sub',$1,false)",[otherUsers[i]]);
   await [left,right][i].query('set role authenticated');
  }
- const shared={tipo_pessoa:'pj',nome_fantasia:'Empresa Teste',documento:'11222333000181',nome_responsavel:'Race User',razao_social:'Race Company',celular:'48999999999'};
+ const shared={tipo_pessoa:'pj',nome_fantasia:'Empresa Teste',documento:'11222333000181',nome_responsavel:'Race User',razao_social:'Race Company',celular:'48977770001'};
  const outcomes=await Promise.allSettled([left.query('select public.registrar_teste_empresa($1)',[shared]),right.query('select public.registrar_teste_empresa($1)',[shared])]);
  assert.equal(outcomes.filter(r=>r.status==='fulfilled').length,1);
  assert.equal(outcomes.filter(r=>r.status==='rejected'&&r.reason.code==='42501').length,1);
  assert.equal((await db.query("select count(*)::int n from ec_private.documentos_teste where documento=$1",[shared.documento])).rows[0].n,1);
  for(const c of [left,right]){await c.query('reset role');await c.query("select set_config('request.jwt.claim.sub','',false)");}
- return 4;
+ // Contas e documentos diferentes disputando o mesmo celular: só uma recebe o teste.
+ for(let i=0;i<2;i++) {
+  const id='ab000000-0000-0000-0000-00000000008'+i;
+  await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())",[id,`phone-race-${i}@example.test`]);
+  await [left,right][i].query("select set_config('request.jwt.claim.sub',$1,false)",[id]);await [left,right][i].query('set role authenticated');
+ }
+ const cadastro=documento=>[{tipo_pessoa:'pf',nome_fantasia:'Empresa Teste',documento,nome_responsavel:'Race User',celular:'48977770002'}];
+ const celular=await Promise.allSettled([left.query('select public.registrar_teste_empresa($1)',cadastro('52998224725')),right.query('select public.registrar_teste_empresa($1)',cadastro('12345678909'))]);
+ assert.equal(celular.filter(r=>r.status==='fulfilled').length,1);assert.equal(celular.filter(r=>r.status==='rejected'&&r.reason.code==='42501').length,1);
+ for(const c of [left,right]){await c.query('reset role');await c.query("select set_config('request.jwt.claim.sub','',false)");}
+ return 5;
 }
 
 export async function legacyPolicyCleanup(db, read) {

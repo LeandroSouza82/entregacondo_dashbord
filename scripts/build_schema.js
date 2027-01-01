@@ -87,6 +87,7 @@ const FILE_ORDER = [
   path.join(MODULES_DIR, '33_pix_assinatura.sql'),
   path.join(MODULES_DIR, '34_gerenciar_assinatura.sql'),
   path.join(MODULES_DIR, '35_relatos.sql'),
+  path.join(MODULES_DIR, '36_protecao_teste_gratis.sql'),
 ];
 
 function buildSchema() {

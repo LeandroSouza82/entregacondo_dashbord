@@ -11,7 +11,7 @@ const session=window.phase==='anonymous'?null:{access_token:'synthetic',user};
 function query(table){const q={select(){return q;},eq(){return q;},in(){return q;},gte(){return q;},lt(){return q;},order(){return q;},limit(){return q;},range(){return q;},single:async()=>({data:{nome:'Essenza Teste'}}),maybeSingle:async()=>({data:null}),then(ok,bad){return Promise.resolve({data:[],count:0}).then(ok,bad);}};return q;}
 export const supabase={auth:{getSession:async()=>({data:{session}}),getUser:async()=>({data:{user}}),updateUser:async a=>{window.calls.push({name:'updateUser',args:a});return {data:{}};},onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signUp:async args=>{window.signup=args;return {data:{user:{...user,email_confirmed_at:null},session:null}};},signOut:async()=>({})},
 from(table){window.calls.push({table});return query(table);},channel(){return{on(){return this;},subscribe(){return this;}};},removeChannel(){},
-functions:{invoke:async(name,body)=>{window.calls.push({name,body});if(name==='assinatura-pix'&&window.pix)return window.pix(body.body);if(name==='assinatura-gerenciar'&&window.gerenciar)return window.gerenciar(body.body);return {error:{message:'not configured'}};}},
+functions:{invoke:async(name,body)=>{window.calls.push({name,body});if(name==='conferir-cnpj'&&window.cnpj)return window.cnpj(body.body);if(name==='assinatura-pix'&&window.pix)return window.pix(body.body);if(name==='assinatura-gerenciar'&&window.gerenciar)return window.gerenciar(body.body);return {error:{message:'not configured'}};}},
 rpc:async(name,args)=>{window.calls.push({name,args});
 if(name==='sincronizar_meu_perfil')return {data:{sucesso:true}};
 if(name==='obter_meu_status_acesso'){
@@ -133,10 +133,20 @@ try{
  await page.$eval('#trial-document',e=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'11.222.333/0001-81');e.dispatchEvent(new Event('input',{bubbles:true}));});
  await page.evaluate(()=>document.querySelector('form').requestSubmit());await page.waitForFunction(()=>document.body.textContent.includes('contate o suporte'));
  assert.equal(await page.$('[aria-label="Assinatura da empresa"]'),null,'duplicate never enters dashboard');
+ assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='conferir-cnpj').length),1,'uma consulta por CNPJ; indisponível não impede o envio');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'registration fits mobile');if(process.env.TRIAL_SCREENSHOT_PATH)await page.screenshot({path:process.env.TRIAL_SCREENSHOT_PATH,fullPage:true});
  const registration=await page.evaluate(()=>window.calls.find(c=>c.name==='registrar_teste_empresa').args.p_cadastro);
  assert.equal(registration.documento,'11222333000181');assert.equal(registration.tipo_pessoa,'pj');
  assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>/cpf|cnpj|documento/.test(k))),false);
+ // CNPJ inativo ou não localizado não segue; ativo preenche a razão social.
+ const cnpj=async r=>{await page.goto(base+'?phase=confirmed');await page.waitForSelector('#trial-document');await page.evaluate(r=>{window.cnpj=async()=>({data:r});},r);await page.click('input[value="pj"]');await page.type('#trial-document','11222333000181');};
+ for(const [situacao,texto] of [['inativa','não está ativo na Receita Federal'],['nao_encontrada','Não localizamos este CNPJ']]){
+  await cnpj({situacao});await page.waitForFunction(t=>document.body.innerText.includes(t),{},texto);if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/cnpj-'+situacao+'.png',fullPage:true});
+  await page.type('#trial-legal-name','X Ltda');await page.type('#company-name','Empresa');await page.type('#trial-phone','48999999999');await page.evaluate(()=>document.querySelector('form').requestSubmit());await page.waitForFunction(t=>document.querySelector('form [role="alert"]')?.innerText.includes(t),{},texto);
+  assert.equal(await page.evaluate(()=>window.calls.some(c=>c.name==='registrar_teste_empresa')),false);
+ }
+ await cnpj({situacao:'ativa',razao_social:'EMPRESA MODELO LTDA'});await page.waitForFunction(()=>document.querySelector('#trial-legal-name').value==='EMPRESA MODELO LTDA');
+ if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/cnpj-ativa.png',fullPage:true});
  for(const phase of ['missing','suspended','driver']){await page.goto(base+'?phase='+phase);await page.waitForFunction(()=>document.body.textContent.includes('Entrar com outra conta'));assert.equal(await page.$('[data-company-identity]'),null);assert.equal(await page.evaluate(()=>window.calls.some(c=>c.name==='registrar_teste_empresa')),false);}
  // Cada recusa diz o motivo, com qual conta entrou e o que fazer. Falha passageira não fecha o painel de quem trabalha.
  const texto=()=>page.evaluate(()=>document.querySelector('[role="alert"]')?.innerText||''),clicar=t=>page.evaluate(t=>[...document.querySelectorAll('button')].find(b=>b.textContent===t).click(),t);
