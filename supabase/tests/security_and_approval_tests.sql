@@ -321,6 +321,30 @@ BEGIN
       END;
       result:=public.concluir_atendimento_entrega(proof_id,true,t,now(),jsonb_build_object('recebedor_tipo','vizinho'));
       PERFORM pg_temp.check_result(result->>'codigo'='ENTREGA_JA_REGISTRADA' AND (SELECT count(*)=1 FROM public.historico_atendimentos WHERE entrega_id=proof_id) AND (SELECT recebedor_tipo='zelador' FROM public.entrega_comprovantes WHERE entrega_id=proof_id),'receipt retry is immutable and idempotent');
+      -- Encerrada antes, sem comprovante: o registro do motorista é vinculado uma única vez.
+      DECLARE closed_id uuid; refused boolean:=false; BEGIN
+        INSERT INTO public.entregas(empresa_id,codigo_rastreio,cliente_endereco_id,destinatario_nome,motorista_id,rota_id,status)
+        VALUES(company_a,'CLOSED-TEST',addr_id,'Closed','c1000000-0000-0000-0000-000000000001',route_id,'em_transito') RETURNING id INTO closed_id;
+        PERFORM public.registrar_conclusao_entrega(closed_id,true);
+        photo:=company_a::text||'/'||driver_a::text||'/'||closed_id::text||'/photo.jpg';
+        receipt:=jsonb_build_object('recebedor_tipo','porteiro','recebedor_nome','Ana','foto_path',photo);
+        PERFORM set_config('role','authenticated',true);
+        INSERT INTO storage.objects(bucket_id,name) VALUES('entregas-comprovantes',photo);
+        result:=public.concluir_atendimento_entrega(closed_id,false,t,now(),'{}','ausente');
+        PERFORM set_config('role','postgres',true);
+        PERFORM pg_temp.check_result(result->>'sucesso'='false' AND NOT EXISTS(SELECT 1 FROM public.entrega_comprovantes WHERE entrega_id=closed_id),'different outcome never attaches a receipt to a closed stop');
+        PERFORM set_config('role','authenticated',true);
+        result:=public.concluir_atendimento_entrega(closed_id,true,t,now(),receipt);
+        PERFORM set_config('role','postgres',true);
+        PERFORM pg_temp.check_result(result->>'sucesso'='true' AND (SELECT foto_path=photo AND recebedor_nome='Ana' AND chegada_em=t AND registrado_por=driver_a FROM public.entrega_comprovantes WHERE entrega_id=closed_id),'receipt sent after the stop was closed is kept');
+        PERFORM pg_temp.check_result((SELECT count(*)=1 FROM public.historico_atendimentos WHERE entrega_id=closed_id),'attaching a receipt does not duplicate history');
+        PERFORM set_config('role','authenticated',true);
+        result:=public.concluir_atendimento_entrega(closed_id,true,t,now(),receipt||'{"recebedor_nome":"Outra"}');
+        BEGIN INSERT INTO storage.objects(bucket_id,name) VALUES('entregas-comprovantes',photo||'.2');
+        EXCEPTION WHEN insufficient_privilege THEN refused:=true; END;
+        PERFORM set_config('role','postgres',true);
+        PERFORM pg_temp.check_result(result->>'sucesso'='true' AND refused AND (SELECT recebedor_nome='Ana' FROM public.entrega_comprovantes WHERE entrega_id=closed_id),'an attached receipt is immutable and closes the upload');
+      END;
       PERFORM set_config('request.jwt.claim.sub',admin_b::text,true);
       result:=public.iniciar_atendimento_entrega(proof_id,t);
       PERFORM pg_temp.check_result(result->>'sucesso'='false','foreign company cannot start attendance');
