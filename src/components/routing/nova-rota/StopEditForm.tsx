@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type ComponentProps, type FormEvent } from 'react';
 import type { PontoCoordenada, PontoParada } from '../../../types/logistics';
 import { formatarTelefoneDigitado } from '../../../features/routes/utils/telefone';
 import type { Cartorio } from '../../../features/routes/services/cartorios';
@@ -7,6 +7,8 @@ import { formatarTelefone } from '../SavedContactsPicker';
 import { BOTAO_CLARO, BOTAO_ESCURO, CAMPO, ROTULO } from './estilos';
 import { ObservationField } from './ObservationField';
 import { RegistryPicker } from './RegistryPicker';
+
+export type CartoriosDaRota = Pick<ComponentProps<typeof RegistryPicker>, 'naRota' | 'versao' | 'onSalvo' | 'onExcluido'>;
 
 export interface DadosParada {
   nome: string;
@@ -19,10 +21,11 @@ export interface DadosParada {
   cartorio?: Cartorio;
 }
 
-export function StopEditForm({ parada, empresaId, focarCelular, onSalvar, onFechar, onCondicoes }: {
+export function StopEditForm({ parada, empresaId, focarCelular, cartoriosDaRota, onSalvar, onFechar, onCondicoes }: {
   parada: PontoParada;
   empresaId: string;
   focarCelular: boolean;
+  cartoriosDaRota: CartoriosDaRota;
   /** Devolve a mensagem de erro, ou null quando salvou. */
   onSalvar: (dados: DadosParada) => Promise<string | null>;
   onFechar: () => void;
@@ -53,7 +56,8 @@ export function StopEditForm({ parada, empresaId, focarCelular, onSalvar, onFech
       <label className={ROTULO}>{parada.cartorio ? 'Condomínio da ata' : 'Cliente ou condomínio'}
         <input value={dados.nome} onChange={e => mudar({ nome: e.target.value })} autoComplete="off" className={CAMPO} />
       </label>
-      {parada.cartorio ? <RegistryPicker selecionado={dados.cartorio?.id ?? parada.clienteEnderecoId} empresaId={empresaId} onSelecionar={cartorio => mudar({ cartorio })} />
+      {parada.cartorio ? <RegistryPicker {...cartoriosDaRota} selecionado={dados.cartorio?.id ?? parada.clienteEnderecoId} empresaId={empresaId} onSelecionar={cartorio => mudar({ cartorio })}
+        onExcluido={id => { if (dados.cartorio?.id === id) mudar({ cartorio: undefined }); cartoriosDaRota.onExcluido(id); }} />
       : <div className={ROTULO}>Endereço
         <PlacesAutocompleteInput name="editar_endereco_ec" value={dados.endereco} empresaId={empresaId} coordenadas={dados.coordenadas}
           onChange={endereco => mudar({ endereco, coordenadas: endereco.trim() === parada.enderecoFormatado.trim() ? parada.coordenadas : null })}

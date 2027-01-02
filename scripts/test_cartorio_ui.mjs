@@ -34,7 +34,7 @@ export const supabase={auth:{getSession:async()=>({data:{session:{access_token:'
  channel:()=>canal,removeChannel:async()=>{},from:q,
  functions:{invoke:async(name,{body})=>{const n=body?.pontos?.length??0;return {data:body?.tipo==='matriz'?{disponivel:true,duracoes_s:Array.from({length:n},(_,i)=>Array.from({length:n},(__,j)=>i===j?0:60)),distancias_m:Array.from({length:n},(_,i)=>Array.from({length:n},(__,j)=>Math.abs(i-j)*1000))}:{disponivel:true,linha:[[-48.67,-27.62],[-48.68,-27.63]],distancia_m:7600,duracao_s:1200},error:null};}},
  rpc:async(name,params)=>{window.rpcCalls.push({name,params});
-  const data=name==='avisos_dos_motoristas'?[{motorista_id:'c1000000-0000-0000-0000-000000000001',avisos_ligados:!window.semAviso}]:name==='obter_meu_status_acesso'?{empresa_id:empresa,status:'aprovado',papel:'gestor'}:name==='enviar_pedidos_motorista'?{sucesso:true,mensagem:'Pedidos enviados.'}:name==='salvar_cliente_endereco'?(()=>{const d=params.p_dados,c={id:'e'+(window.cartorios.length+1)+'000000-0000-0000-0000-000000000001',nome_identificador:d.nome_identificador,endereco_completo:d.endereco_completo,latitude:d.latitude,longitude:d.longitude,tipo_local:d.tipo_local};if(d.tipo_local==='cartorio')window.cartorios=[...window.cartorios,c];return {cliente:c};})():null;return {data,error:null};}};
+  const data=name==='avisos_dos_motoristas'?[{motorista_id:'c1000000-0000-0000-0000-000000000001',avisos_ligados:!window.semAviso}]:name==='obter_meu_status_acesso'?{empresa_id:empresa,status:'aprovado',papel:'gestor'}:name==='enviar_pedidos_motorista'?{sucesso:true,mensagem:'Pedidos enviados.'}:name==='excluir_cliente_endereco'?(window.emUso===params.p_id?{sucesso:false,codigo:'ENDERECO_EM_USO'}:(window.cartorios=window.cartorios.filter(c=>c.id!==params.p_id),{sucesso:true})):name==='salvar_cliente_endereco'?(()=>{const d=params.p_dados,c={id:d.id||'e'+(window.cartorios.length+1)+'000000-0000-0000-0000-000000000001',nome_identificador:d.nome_identificador,endereco_completo:d.endereco_completo,latitude:d.latitude,longitude:d.longitude,tipo_local:d.tipo_local};if(d.tipo_local==='cartorio')window.cartorios=[...window.cartorios.filter(x=>x.id!==c.id),c];return {cliente:c};})():null;return {data,error:null};}};
 `;
 const server=await createServer({server:{host:'127.0.0.1',port:0},plugins:[{
  name:'cartorio-harness',enforce:'pre',
@@ -92,6 +92,26 @@ try {
   await clicar('Salvar parada',form);await page.waitForFunction(f=>!document.querySelector(f),{},form);
   const dom=(await draft()).find(p=>p.destinatario==='Dom Bernardo');assert.equal(dom.cartorio,'Cartório Cobrasol');assert.equal(dom.enderecoFormatado,'Rua Coesa, São José');
   const texto=await page.evaluate(p=>window.puras.formatRouteForWhatsApp([p]),dom);assert.match(texto,/\*1 - Dom Bernardo\*/);assert.match(texto,/📍 Cartório Cobrasol: Rua Coesa, São José/);
+
+  // Corrigir o cartório atualiza a lista e as atas da rota em montagem.
+  const picker='[aria-label="Cartório"]';await page.waitForFunction(()=>document.querySelector('[aria-label="Editar cartório Cartório Faria"]'));
+  await page.click('button[aria-label="Editar cartório Cartório Faria"]');await page.waitForSelector('[aria-label="Editar Cartório Faria"]');
+  if(process.env.SCREENSHOT_DIR){await page.$eval(picker,e=>e.scrollIntoView({block:'center'}));await page.screenshot({path:`${process.env.SCREENSHOT_DIR}/cartorio-${tela.nome}-4-corrigir.png`});}
+  await page.$eval('input[name="cartorio_endereco_ec"]',e=>e.select());await page.type('input[name="cartorio_endereco_ec"]','Rua Esplanada, 88, Caminho Novo');await clicar('Salvar alterações');
+  await page.waitForFunction(()=>!document.querySelector('[aria-label="Editar Cartório Faria"]'));
+  const correcao=await page.evaluate(()=>window.rpcCalls.filter(c=>c.name==='salvar_cliente_endereco').at(-1).params.p_dados);assert.equal(correcao.id,'e1000000-0000-0000-0000-000000000001');
+  assert.equal((await draft()).find(p=>p.destinatario==='Residencial Vogue').enderecoFormatado,'Rua Esplanada, 88, Caminho Novo');
+
+  // Excluir: em uso na rota não pode; já usado antes explica; sem uso pede confirmação.
+  const excluir=async nome=>{await page.waitForSelector(`button[aria-label="Excluir cartório ${nome}"]`);await page.click(`button[aria-label="Excluir cartório ${nome}"]`);};
+  await excluir('Cartório Faria');await tem('Remova-as da rota antes de excluir');assert.equal(await page.$('[role="dialog"]'),null);
+  await clicar('Cadastrar outro cartório');await page.type('input[name="cartorio_nome_ec"]','Cartório Errado');await page.type('input[name="cartorio_endereco_ec"]','Rua Errada, 1');await clicar('Salvar cartório');
+  await page.waitForSelector('button[aria-label="Editar cartório Cartório Errado"]');await page.evaluate(()=>{window.emUso=window.cartorios.find(c=>c.nome_identificador==='Cartório Errado').id;});
+  await excluir('Cartório Errado');await page.waitForSelector('[role="dialog"]');if(process.env.SCREENSHOT_DIR)await page.screenshot({path:`${process.env.SCREENSHOT_DIR}/cartorio-${tela.nome}-5-excluir.png`});
+  await clicar('Excluir cartório','[role="dialog"]');await tem('já foi usado em atas');
+  await page.evaluate(()=>{window.emUso=null;});await excluir('Cartório Errado');await page.waitForSelector('[role="dialog"]');await clicar('Excluir cartório','[role="dialog"]');
+  await page.waitForFunction(()=>!document.querySelector('button[aria-label="Editar cartório Cartório Errado"]')&&!document.querySelector('[role="dialog"]'));
+  assert.equal(await page.$('[aria-label="Cartório"] button[aria-pressed="true"]'),null,'o excluído não continua escolhido');
 
   // O pedido vai com o condomínio no nome e o cartório no endereço.
   await clicar(celular?'Enviar para Marcos':'Enviar rota para Marcos');await page.waitForFunction(()=>window.rpcCalls.some(c=>c.name==='enviar_pedidos_motorista'));

@@ -112,6 +112,7 @@ export const NewRouteView: React.FC = () => {
   const [tipoTarefa, setTipoTarefa] = useState<'entrega' | 'coleta' | 'outros'>('entrega');
   const [especificacaoOutro, setEspecificacaoOutro] = useState<string>('');
   const [cartorio, setCartorio] = useState<Cartorio | null>(null);
+  const [versaoCartorios, setVersaoCartorios] = useState(0);
   /** A ata é do condomínio, mas o motorista vai ao cartório. */
   const registroDeAta = tipoTarefa === 'outros' && ehRegistroDeAta(especificacaoOutro);
   const [erroValidacao, setErroValidacao] = useState<string | null>(null);
@@ -621,6 +622,22 @@ export const NewRouteView: React.FC = () => {
     return null;
   };
 
+  // Cartório corrigido ou excluído: a rota em montagem acompanha.
+  const cartoriosDaRota = {
+    naRota: entregasDaRota.filter(p => p.cartorio).map(p => p.clienteEnderecoId),
+    versao: versaoCartorios,
+    onSalvo: (c: Cartorio) => {
+      setCartorio(atual => atual?.id === c.id ? c : atual);
+      setVersaoCartorios(v => v + 1);
+      setEntregasDaRota(prev => prev.map(p => p.cartorio && p.clienteEnderecoId === c.id ? { ...p, cartorio: c.nome, nomeLocal: c.nome, enderecoFormatado: c.endereco, coordenadas: c.coordenadas } : p));
+      despachoKey.current = crypto.randomUUID();
+    },
+    onExcluido: (id: string) => {
+      setCartorio(atual => atual?.id === id ? null : atual);
+      setVersaoCartorios(v => v + 1);
+    },
+  };
+
   // Ordem escolhida à mão: desliga a rota inteligente para não ser refeita.
   const handleOrdem = useCallback((ids: string[]) => {
     setOtimizarAutomatico(false);
@@ -947,7 +964,7 @@ export const NewRouteView: React.FC = () => {
                 paraAta={registroDeAta} placeholder="Digite o nome para buscar" />
             </div>
 
-            {registroDeAta ? <RegistryPicker selecionado={cartorio?.id ?? null} empresaId={empresaId}
+            {registroDeAta ? <RegistryPicker {...cartoriosDaRota} selecionado={cartorio?.id ?? null} empresaId={empresaId}
               onSelecionar={c => { setCartorio(c); setPontoPreview({ nome: c.nome, coordenadas: c.coordenadas }); setErroValidacao(null); }} />
             : <div className={ROTULO}>
               Endereço
@@ -981,7 +998,7 @@ export const NewRouteView: React.FC = () => {
             <button type="button" onClick={handleAdicionarEntrega} className={`${BOTAO_ESCURO} w-full`}>Adicionar parada</button>
           </section>
 
-          <StopList paradas={paradasParaOMapa} empresaId={empresaId} onOrdem={handleOrdem} onSalvar={handleSalvarParada} onRemover={handleRemoverParada} onCondicoes={setEditingRule} />
+          <StopList cartoriosDaRota={cartoriosDaRota} paradas={paradasParaOMapa} empresaId={empresaId} onOrdem={handleOrdem} onSalvar={handleSalvarParada} onRemover={handleRemoverParada} onCondicoes={setEditingRule} />
         </div>
 
         <div className="w-full min-w-0 lg:sticky lg:top-6 lg:flex-1">

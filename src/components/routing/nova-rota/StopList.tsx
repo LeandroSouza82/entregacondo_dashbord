@@ -2,12 +2,13 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { PontoParada } from '../../../types/logistics';
 import { moverItem, posicaoArrastada } from '../../../features/routes/utils/ordemParadas';
 import { CARTAO } from './estilos';
-import { StopEditForm, type DadosParada } from './StopEditForm';
+import { StopEditForm, type CartoriosDaRota, type DadosParada } from './StopEditForm';
 import { StopRow } from './StopRow';
 
-export function StopList({ paradas, empresaId, onOrdem, onSalvar, onRemover, onCondicoes }: {
+export function StopList({ paradas, empresaId, cartoriosDaRota, onOrdem, onSalvar, onRemover, onCondicoes }: {
   paradas: PontoParada[];
   empresaId: string;
+  cartoriosDaRota: CartoriosDaRota;
   /** Nova ordem escolhida à mão, pelos ids. */
   onOrdem: (ids: string[]) => void;
   onSalvar: (id: string, dados: DadosParada) => Promise<string | null>;
@@ -69,7 +70,7 @@ export function StopList({ paradas, empresaId, onOrdem, onSalvar, onRemover, onC
               onEditar={(celular = false) => setEdicao(editando ? null : { id: p.id, celular })}
               onRemover={() => onRemover(p.id)} alca={alcaDe(p.id, i)}>
               {editando && (
-                <StopEditForm key={p.id} parada={p} empresaId={empresaId} focarCelular={edicao.celular}
+                <StopEditForm key={p.id} parada={p} empresaId={empresaId} cartoriosDaRota={cartoriosDaRota} focarCelular={edicao.celular}
                   onSalvar={async dados => {
                     const erro = await onSalvar(p.id, dados);
                     if (!erro) setEdicao(null);

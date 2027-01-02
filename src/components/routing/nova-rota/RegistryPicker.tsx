@@ -1,86 +1,101 @@
 import { useEffect, useState } from 'react';
-import { Check, Landmark, Plus } from 'lucide-react';
-import type { PontoCoordenada } from '../../../types/logistics';
-import { cadastrarCartorio, listarCartorios, type Cartorio } from '../../../features/routes/services/cartorios';
-import { PlacesAutocompleteInput } from '../PlacesAutocompleteInput';
-import { BOTAO_CLARO, BOTAO_ESCURO, CAMPO, ROTULO } from './estilos';
+import { Check, Landmark, Pencil, Plus, Trash2 } from 'lucide-react';
+import { excluirCartorio, listarCartorios, type Cartorio } from '../../../features/routes/services/cartorios';
+import { Dialog } from '../../common/Dialog';
+import { BOTAO_CLARO } from './estilos';
+import { RegistryForm } from './RegistryForm';
 
-const NOVO = { nome: '', endereco: '', coordenadas: null as PontoCoordenada | null };
+const ICONE = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] hover:bg-slate-100';
+const porNome = (a: Cartorio, b: Cartorio) => a.nome.localeCompare(b.nome, 'pt-BR');
 
-/** Escolhe o cartório da ata. O cadastro é feito aqui mesmo, uma única vez. */
-export function RegistryPicker({ selecionado, empresaId, onSelecionar }: { selecionado: string | null; empresaId: string; onSelecionar: (cartorio: Cartorio) => void }) {
+/** Escolhe o cartório da ata. Cadastrar, corrigir e excluir também é feito aqui. */
+export function RegistryPicker({ selecionado, empresaId, naRota, versao, onSelecionar, onSalvo, onExcluido }: {
+  selecionado: string | null;
+  empresaId: string;
+  /** Cartórios das paradas que já estão na rota: não podem ser excluídos. */
+  naRota: string[];
+  /** Muda quando a lista foi alterada em outro lugar da tela. */
+  versao: number;
+  onSelecionar: (cartorio: Cartorio) => void;
+  onSalvo: (cartorio: Cartorio) => void;
+  onExcluido: (id: string) => void;
+}) {
   const [cartorios, setCartorios] = useState<Cartorio[] | null>(null);
-  const [cadastrando, setCadastrando] = useState(false);
-  const [novo, setNovo] = useState(NOVO);
-  const [salvando, setSalvando] = useState(false);
+  const [formulario, setFormulario] = useState<'novo' | Cartorio | null>(null);
+  const [excluindo, setExcluindo] = useState<Cartorio | null>(null);
+  const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
   const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let ativo = true;
     listarCartorios()
-      .then(lista => { if (ativo) { setErro(''); setCartorios(lista); setCadastrando(lista.length === 0); } })
+      .then(lista => { if (ativo) { setErro(''); setCartorios(lista); } })
       .catch((e: Error) => { if (ativo) setErro(e.message); });
     return () => { ativo = false; };
-  }, [tentativa]);
+  }, [tentativa, versao]);
 
-  const mudar = (parte: Partial<typeof NOVO>) => { setErro(''); setNovo(atual => ({ ...atual, ...parte })); };
-
-  async function salvar() {
-    if (salvando) return;
-    setSalvando(true);
-    try {
-      const salvo = await cadastrarCartorio(novo);
-      setCartorios(lista => [...(lista ?? []).filter(c => c.id !== salvo.id), salvo].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')));
-      setNovo(NOVO); setCadastrando(false); setErro('');
-      onSelecionar(salvo);
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : 'Não foi possível salvar o cartório. Tente novamente.');
-    } finally { setSalvando(false); }
+  function salvo(cartorio: Cartorio, antes: Cartorio | null) {
+    setCartorios(lista => [...(lista ?? []).filter(c => c.id !== cartorio.id), cartorio].sort(porNome));
+    setFormulario(null);
+    onSalvo(cartorio);
+    if (!antes || antes.id === selecionado) onSelecionar(cartorio);
   }
 
+  async function excluir(cartorio: Cartorio) {
+    setOcupado(true);
+    try {
+      await excluirCartorio(cartorio.id);
+      setCartorios(lista => (lista ?? []).filter(c => c.id !== cartorio.id));
+      setErro(''); onExcluido(cartorio.id);
+    } catch (e) { setErro((e as Error).message); }
+    finally { setOcupado(false); setExcluindo(null); }
+  }
+
+  function pedirExclusao(cartorio: Cartorio) {
+    if (naRota.includes(cartorio.id)) { setErro(`Há atas desta rota para ${cartorio.nome}. Remova-as da rota antes de excluir o cartório.`); return; }
+    setErro(''); setExcluindo(cartorio);
+  }
+
+  const vazio = cartorios?.length === 0;
   return (
     <div role="group" aria-label="Cartório" className="space-y-2.5">
       <p className="text-[13.5px] font-bold text-navy-800">Cartório <span className="font-medium text-[#55657C]">(destino do motorista)</span></p>
       {!cartorios && !erro && <p role="status" className="text-sm text-[#55657C]">Carregando os cartórios…</p>}
-      {cartorios && cartorios.length > 0 && (
-        <div className="grid max-h-72 gap-2 overflow-y-auto">
+      {cartorios && !vazio && (
+        <ul className={`grid gap-2 p-px ${formulario ? '' : 'max-h-80 overflow-y-auto'}`}>{/* A rolagem cortaria as sugestões de endereço do formulário. */}
           {cartorios.map(c => {
             const ativo = c.id === selecionado;
+            if (typeof formulario === 'object' && formulario?.id === c.id)
+              return <li key={c.id}><RegistryForm atual={c} cartorios={cartorios} empresaId={empresaId} onSalvo={novo => salvo(novo, c)} onVoltar={() => setFormulario(null)} /></li>;
             return (
-              <button key={c.id} type="button" aria-pressed={ativo} onClick={() => onSelecionar(c)}
-                className={`flex min-h-14 items-center gap-3 rounded-[10px] border px-3.5 py-2.5 text-left transition-colors ${ativo ? 'border-[#8250C8] bg-[#F6F1FD] ring-1 ring-[#8250C8]' : 'border-[#B9C4D3] bg-white hover:bg-slate-50'}`}>
-                <Landmark aria-hidden="true" className={`h-5 w-5 shrink-0 ${ativo ? 'text-[#6B3FB0]' : 'text-[#55657C]'}`} />
-                <span className="min-w-0 flex-1">
-                  <span className="block break-words text-[15px] font-bold text-navy-800">{c.nome}</span>
-                  <span className="block break-words text-[13px] text-[#55657C]">{c.endereco}</span>
-                </span>
-                {ativo && <Check aria-hidden="true" className="h-5 w-5 shrink-0 text-[#6B3FB0]" />}
-              </button>
+              <li key={c.id} className={`flex items-center rounded-[10px] border pr-1 ${ativo ? 'border-[#8250C8] bg-[#F6F1FD] ring-1 ring-[#8250C8]' : 'border-[#B9C4D3] bg-white'}`}>
+                <button type="button" aria-pressed={ativo} onClick={() => onSelecionar(c)} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-[10px] py-2.5 pl-3.5 pr-1 text-left">
+                  {ativo ? <Check aria-hidden="true" className="h-5 w-5 shrink-0 text-[#6B3FB0]" /> : <Landmark aria-hidden="true" className="h-5 w-5 shrink-0 text-[#55657C]" />}
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words text-[15px] font-bold text-navy-800">{c.nome}</span>
+                    <span className="block break-words text-[13px] text-[#55657C]">{c.endereco}</span>
+                  </span>
+                </button>
+                <button type="button" onClick={() => { setErro(''); setFormulario(c); }} title="Editar cartório" aria-label={`Editar cartório ${c.nome}`} className={`${ICONE} text-navy-800`}><Pencil className="h-[18px] w-[18px]" /></button>
+                <button type="button" onClick={() => pedirExclusao(c)} title="Excluir cartório" aria-label={`Excluir cartório ${c.nome}`} className={`${ICONE} text-[#55657C] hover:text-red-700`}><Trash2 className="h-[18px] w-[18px]" /></button>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
-      {cartorios && !cadastrando && <button type="button" onClick={() => setCadastrando(true)} className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-terracotta-700"><Plus aria-hidden="true" className="h-5 w-5" />Cadastrar outro cartório</button>}
-      {cadastrando && (
-        <div className="space-y-3 rounded-xl bg-surface p-4">
-          <p className="text-sm text-[#55657C]">Cadastre o cartório uma única vez. Ele ficará disponível nas próximas rotas.</p>
-          <label className={ROTULO}>Nome do cartório
-            <input name="cartorio_nome_ec" autoComplete="off" maxLength={120} value={novo.nome} onChange={e => mudar({ nome: e.target.value })} placeholder="Ex.: Cartório Faria" className={CAMPO} />
-          </label>
-          <div className={ROTULO}>Endereço do cartório
-            <PlacesAutocompleteInput name="cartorio_endereco_ec" value={novo.endereco} empresaId={empresaId} coordenadas={novo.coordenadas}
-              onChange={endereco => mudar({ endereco, coordenadas: null })}
-              onAddressSelect={d => mudar({ endereco: d.enderecoCompleto, coordenadas: d.coordenadas })}
-              placeholder="Digite a rua e o número" />
-          </div>
-          <div className="flex justify-end gap-2.5">
-            {!!cartorios?.length && <button type="button" onClick={() => { setCadastrando(false); setNovo(NOVO); setErro(''); }} className={BOTAO_CLARO}>Voltar</button>}
-            <button type="button" onClick={() => { void salvar(); }} disabled={salvando} className={BOTAO_ESCURO}>{salvando ? 'Salvando…' : 'Salvar cartório'}</button>
-          </div>
-        </div>
-      )}
+      {cartorios && !vazio && !formulario && <button type="button" onClick={() => { setErro(''); setFormulario('novo'); }} className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-terracotta-700"><Plus aria-hidden="true" className="h-5 w-5" />Cadastrar outro cartório</button>}
+      {cartorios && (vazio || formulario === 'novo') && <RegistryForm atual={null} cartorios={cartorios} empresaId={empresaId} onSalvo={novo => salvo(novo, null)} onVoltar={vazio ? undefined : () => setFormulario(null)} />}
       {erro && <p role="alert" className="text-sm font-semibold text-red-700">{erro}{!cartorios && <button type="button" onClick={() => { setErro(''); setTentativa(n => n + 1); }} className="ml-2 min-h-11 underline underline-offset-4">Tentar novamente</button>}</p>}
+      {excluindo && (
+        <Dialog titulo={`Excluir ${excluindo.nome}?`} ocupado={ocupado} onFechar={() => setExcluindo(null)}>
+          <p className="text-[15px] text-[#55657C]">O cartório sairá da lista e não poderá ser recuperado.</p>
+          <div className="mt-5 flex justify-end gap-2.5">
+            <button type="button" disabled={ocupado} onClick={() => setExcluindo(null)} className={BOTAO_CLARO}>Voltar</button>
+            <button type="button" disabled={ocupado} onClick={() => { void excluir(excluindo); }} className="min-h-12 rounded-[10px] bg-red-700 px-5 text-[14.5px] font-bold text-white hover:bg-red-800 disabled:opacity-50">{ocupado ? 'Excluindo…' : 'Excluir cartório'}</button>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }
