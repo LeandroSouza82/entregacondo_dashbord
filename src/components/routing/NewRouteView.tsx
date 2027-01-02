@@ -674,7 +674,11 @@ export const NewRouteView: React.FC = () => {
     catch(error) { setErroValidacao((error as Error).message); return; }
     let normalizedPhone: string;
     try { normalizedPhone = normalizeCustomerWhatsApp(whatsappCliente); }
-    catch (error) { setErroValidacao((error as Error).message); return; }
+    catch (error) {
+      // No cartório o campo não aparece: um número antigo incompleto não pode travar o serviço.
+      if (!noCartorio) { setErroValidacao((error as Error).message); return; }
+      normalizedPhone = '';
+    }
 
     // A typed address is usable only after a successful geocoding response.
     const destino = noCartorio ? cartorio : null;
@@ -979,18 +983,18 @@ export const NewRouteView: React.FC = () => {
                 placeholder="Digite o endereço ou escolha um cliente salvo" />
             </div>}
 
-            <div className="space-y-1.5">
+            {!noCartorio && <div className="space-y-1.5">
               <label className={ROTULO}>
                 <span>Celular do cliente <span className="font-medium text-[#55657C]">(opcional)</span></span>
                 <input type="tel" inputMode="tel" name="whatsapp_cliente_ec" maxLength={25} autoComplete="off" value={whatsappCliente}
                   onChange={e => { setWhatsappCliente(formatarTelefoneDigitado(e.target.value)); setFuncaoContato(''); }}
                   placeholder="(48) 99999-9999" className={CAMPO} />
               </label>
-              <p className="text-[13px] text-[#55657C]">Serve para o cliente receber a posição do motorista.{!noCartorio && ' Fica salvo para as próximas entregas.'}</p>
+              <p className="text-[13px] text-[#55657C]">Serve para o cliente receber a posição do motorista. Fica salvo para as próximas entregas.</p>
               <SavedContactsPicker clienteEnderecoId={clienteSelecionadoId} telefoneAtual={whatsappCliente}
                 onEscolher={c => { setWhatsappCliente(formatarTelefone(c.telefone)); setFuncaoContato(c.funcao || ''); }}
                 funcao={funcaoContato} onFuncao={setFuncaoContato} />
-            </div>
+            </div>}
 
             <ObservationField valor={observacaoTexto} onChange={setObservacaoTexto} />
 

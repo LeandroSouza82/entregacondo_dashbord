@@ -36,9 +36,9 @@ export function StopRow({ parada, numero, coletaOrigem, arrastando, editando, on
         <p className="break-words text-[15px] font-bold text-navy-800">{nome}</p>
         {parada.nomeLocal && parada.nomeLocal !== nome && <p className="break-words text-[13px] text-navy-800">{parada.nomeLocal}</p>}
         <p className="break-words text-[13px] text-[#55657C]">{parada.enderecoFormatado}</p>
-        {parada.whatsappCliente
+        {!parada.cartorio && (parada.whatsappCliente
           ? <p className="text-[13px] text-[#55657C]">Celular: {formatarTelefone(parada.whatsappCliente)}</p>
-          : !editando && <button type="button" onClick={() => onEditar(true)} className="flex min-h-11 items-center gap-2 text-sm font-bold text-terracotta-600"><Phone className="h-[18px] w-[18px]" />Adicionar celular</button>}
+          : !editando && <button type="button" onClick={() => onEditar(true)} className="flex min-h-11 items-center gap-2 text-sm font-bold text-terracotta-600"><Phone className="h-[18px] w-[18px]" />Adicionar celular</button>)}
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-navy-800">
           <span className={`rounded-full px-2.5 py-0.5 font-bold ${tipo.selo}`}>{parada.tipoTarefa === 'outros' ? parada.descricaoOutro || tipo.nome : tipo.nome}</span>
           {parada.observacoesGestor && <span className="min-w-0 break-words">{parada.observacoesGestor}</span>}

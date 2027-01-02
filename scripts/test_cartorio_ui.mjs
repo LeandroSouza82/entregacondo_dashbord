@@ -64,6 +64,9 @@ try {
   await clicar('Outros');await clicar('Leitura de Água');assert.equal(await page.$('[role="group"][aria-label="Cartório"]'),null);
   await clicar('Registro de Ata');await tem('Cadastre o cartório uma única vez');await foto('1-cadastrar');
 
+  // O celular é só de quem espera o motorista.
+  const celularVisivel=()=>page.$('input[name="whatsapp_cliente_ec"]').then(Boolean);assert.equal(await celularVisivel(),false);await clicar('Leitura de Água');assert.equal(await celularVisivel(),true);await clicar('Registro de Ata');assert.equal(await celularVisivel(),false);
+
   // Sem cartório a parada não entra.
   const busca='input[name="cliente_condominio_busca_ec"]';
   await page.type(busca,'Residencial Vogue');await clicar('Adicionar parada');await tem('Escolha o cartório onde o serviço será feito.');
@@ -91,8 +94,9 @@ try {
   assert.equal(await page.evaluate(()=>window.rpcCalls.filter(c=>c.name==='salvar_cliente_endereco').length),1,'nenhum condomínio foi gravado no endereço do cartório');
 
   // Outro cartório na edição.
+  assert.deepEqual(await page.$$eval('[data-parada]',els=>els.filter(e=>e.textContent.includes('Cartório Faria')).map(e=>e.textContent.includes('Adicionar celular'))),[false,false]);
   await page.click('button[aria-label="Editar Dom Bernardo"]');const form='form[aria-label="Editar Dom Bernardo"]';await page.waitForSelector(form+' [aria-label="Cartório"] button[aria-pressed="true"]');
-  await clicar('Cadastrar outro cartório',form);await page.type(form+' input[name="cartorio_nome_ec"]','Cartório Cobrasol');await page.type(form+' input[name="cartorio_endereco_ec"]','Rua Coesa, São José');await clicar('Salvar cartório',form);
+  assert.equal(await page.$(form+' input[type="tel"]'),null);await clicar('Cadastrar outro cartório',form);await page.type(form+' input[name="cartorio_nome_ec"]','Cartório Cobrasol');await page.type(form+' input[name="cartorio_endereco_ec"]','Rua Coesa, São José');await clicar('Salvar cartório',form);
   await page.waitForFunction(f=>document.querySelector(f+' [aria-pressed="true"]')?.textContent.includes('Cobrasol'),{},form);if(process.env.SCREENSHOT_DIR){await page.$eval(form,e=>e.scrollIntoView({block:'start'}));await page.screenshot({path:`${process.env.SCREENSHOT_DIR}/cartorio-${tela.nome}-3-editar.png`});}
   await clicar('Salvar parada',form);await page.waitForFunction(f=>!document.querySelector(f),{},form);
   const dom=(await draft()).find(p=>p.destinatario==='Dom Bernardo');assert.equal(dom.cartorio,'Cartório Cobrasol');assert.equal(dom.enderecoFormatado,'Rua Coesa, São José');

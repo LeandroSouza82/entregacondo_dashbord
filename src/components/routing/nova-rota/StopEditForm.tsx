@@ -63,9 +63,9 @@ export function StopEditForm({ parada, empresaId, focarCelular, cartoriosDaRota,
           onChange={endereco => mudar({ endereco, coordenadas: endereco.trim() === parada.enderecoFormatado.trim() ? parada.coordenadas : null })}
           onAddressSelect={d => mudar({ endereco: d.enderecoCompleto, coordenadas: d.coordenadas })} />
       </div>}
-      <label className={ROTULO}><span>Celular do cliente <span className="font-medium text-[#55657C]">(opcional)</span></span>
+      {!parada.cartorio && <label className={ROTULO}><span>Celular do cliente <span className="font-medium text-[#55657C]">(opcional)</span></span>
         <input type="tel" inputMode="tel" maxLength={25} autoFocus={focarCelular} value={dados.telefone} onChange={e => mudar({ telefone: formatarTelefoneDigitado(e.target.value) })} placeholder="(48) 99999-9999" autoComplete="off" className={CAMPO} />
-      </label>
+      </label>}
       <ObservationField valor={dados.observacao} onChange={observacao => mudar({ observacao })} />
       <button type="button" onClick={onCondicoes} className="min-h-11 text-sm font-bold text-navy-800 underline underline-offset-4">Horário e coleta vinculada</button>
       {erro && <p role="alert" className="text-sm font-semibold text-red-700">{erro}</p>}
