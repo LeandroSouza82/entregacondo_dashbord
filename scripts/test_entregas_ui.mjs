@@ -20,7 +20,7 @@ const fakeSupabase=`
 export const isSupabaseConfigured=true;export const supabaseUrl='https://test.supabase.co';
 const empresa='11111111-1111-1111-1111-111111111111';
 const hoje=new Date();hoje.setHours(9,10,0,0);const ontem=new Date(hoje);ontem.setDate(ontem.getDate()-1);
-const cliente=(nome,whatsapp)=>({nome_identificador:nome,endereco_completo:'Rua '+nome+', 10',latitude:-27.6,longitude:-48.6,whatsapp_cliente:whatsapp,tempo_medio_minutos:20});
+const cliente=(nome,whatsapp)=>({nome_identificador:nome,endereco_completo:'Rua '+nome+', 10',latitude:-27.6,longitude:-48.6,whatsapp_cliente:whatsapp,tempo_medio_minutos:19.6});
 const e=(id,nome,status,extra={})=>({id,codigo_rastreio:'EC-'+id,cliente_endereco_id:'c-'+nome,destinatario_nome:nome,destinatario_telefone:null,unidade_apartamento:null,chegada_em:null,status,tipo_tarefa:'entrega',descricao_outro:null,prioridade:'normal',observacoes_gestor:null,motorista_id:'m2',janela_inicio:null,janela_fim:null,data_hora_entrega:null,created_at:hoje.toISOString(),clientes_enderecos:cliente(nome,null),...extra});
 const banco=window.banco={calls:[],falhar:'',semTabela:false,resolvidas:[],pedidos_fluxo:[],
  motoristas:['Ana Lima','Leandro Souza','Marcos Reis','Paula Dias','Zeca Antigo'].map((nome,i)=>({id:'m'+(i+1),nome,ativo:i<4,empresa_id:empresa})),

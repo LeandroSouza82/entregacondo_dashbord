@@ -18,7 +18,7 @@ createRoot(document.getElementById('root')).render(<App/>);
 const fakeSupabase=`
 export const isSupabaseConfigured=true;
 const empresa='11111111-1111-1111-1111-111111111111';
-const c=(id,nome,extra={})=>({id,nome_identificador:nome,endereco_completo:'Rua '+nome+', 10',whatsapp_cliente:null,observacoes_acesso:null,destinatario_padrao:null,latitude:-27.6,longitude:-48.6,tempo_medio_minutos:22,...extra});
+const c=(id,nome,extra={})=>({id,nome_identificador:nome,endereco_completo:'Rua '+nome+', 10',whatsapp_cliente:null,observacoes_acesso:null,destinatario_padrao:null,latitude:-27.6,longitude:-48.6,tempo_medio_minutos:21.9,...extra});
 const banco=window.banco={calls:[],falhar:'',semLimpeza:true,clientes_enderecos:[c('1','Vogue Residence',{whatsapp_cliente:'5548988887777',observacoes_acesso:'Interfonar antes'}),c('2','Atlântico'),c('3','Sem Endereço',{endereco_completo:null,latitude:null,longitude:null}),...Array.from({length:22},(_,i)=>c('b'+i,'Bloco '+(i+1)))]};
 const q=table=>{const f=[];const o={};for(const m of ['select','order','range','limit','or','ilike','not','neq','is'])o[m]=()=>o;
  for(const [m,t] of [['eq',(a,b)=>a===b],['gte',(a,b)=>a>=b],['lt',(a,b)=>a<b],['in',(a,b)=>b.includes(a)]])o[m]=(c,v)=>{if(c!=='empresa_id')f.push(r=>t(r[c],v));return o;};

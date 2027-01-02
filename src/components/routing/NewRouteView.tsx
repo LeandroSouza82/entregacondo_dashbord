@@ -22,7 +22,7 @@ import { sendRouteToWhatsApp, copyRouteToClipboard } from '../../utils/whatsappR
 import { limparRascunhoRota, obterRascunhoRota, salvarRascunhoRota } from '../../features/routes/services/rascunhoRota';
 import { salvarSede } from '../../features/empresa/sede';
 import { vincularNovasTentativas } from '../../features/deliveries/resolverOcorrencia';
-import { ehServicoDeCartorio, type Cartorio } from '../../features/routes/services/cartorios';
+import { ehRegistroDeAta, ehServicoDeCartorio, type Cartorio } from '../../features/routes/services/cartorios';
 import { salvarChipCustomizado } from '../../features/routes/services/chipsCustomizadosStorage';
 import { formatarTelefoneDigitado } from '../../features/routes/utils/telefone';
 import { BOTAO_ESCURO, CAMPO, CARTAO, ROTULO } from './nova-rota/estilos';
@@ -959,9 +959,9 @@ export const NewRouteView: React.FC = () => {
               <ServiceTypePicker valor={tipoTarefa} onChange={tipo => { setTipoTarefa(tipo); setEspecificacaoOutro(''); setCartorio(null); setErroValidacao(null); }} />
             </div>
 
-            {tipoTarefa === 'outros' && <OtherServiceField valor={especificacaoOutro} onChange={valor => { setEspecificacaoOutro(valor); setErroValidacao(null); }} />}
+            {tipoTarefa === 'outros' && <OtherServiceField valor={especificacaoOutro} onChange={valor => { setEspecificacaoOutro(valor); if (ehRegistroDeAta(valor)) setCartorio(atual => atual?.registraAta ? atual : null); setErroValidacao(null); }} />}
 
-            {noCartorio && <RegistryPicker {...cartoriosDaRota} selecionado={cartorio?.id ?? null} empresaId={empresaId}
+            {noCartorio && <RegistryPicker {...cartoriosDaRota} servico={especificacaoOutro} selecionado={cartorio?.id ?? null} empresaId={empresaId}
               onSelecionar={c => { setCartorio(c); setPontoPreview({ nome: c.nome, coordenadas: c.coordenadas }); setErroValidacao(null); }} />}
 
             <div className="space-y-2">

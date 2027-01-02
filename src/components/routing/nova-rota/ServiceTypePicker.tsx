@@ -13,7 +13,7 @@ export function ServiceTypePicker({ valor, onChange }: { valor: TipoTarefa; onCh
   );
 }
 
-const SUGESTOES = ['Registro de Ata', 'Leitura de Água', 'Leitura de Gás', 'Assinatura Notarial', 'Reconhecimento de Firma', 'Vistoria Predial'];
+const SUGESTOES = ['Registro de Ata', 'Registro de Convenção', 'Leitura de Água', 'Leitura de Gás', 'Assinatura Notarial', 'Reconhecimento de Firma', 'Vistoria Predial'];
 
 export function OtherServiceField({ valor, onChange }: { valor: string; onChange: (valor: string) => void }) {
   return (

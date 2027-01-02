@@ -56,7 +56,7 @@ export function StopEditForm({ parada, empresaId, focarCelular, cartoriosDaRota,
       <label className={ROTULO}>{parada.cartorio ? 'Condomínio' : 'Cliente ou condomínio'}
         <input value={dados.nome} onChange={e => mudar({ nome: e.target.value })} autoComplete="off" className={CAMPO} />
       </label>
-      {parada.cartorio ? <RegistryPicker {...cartoriosDaRota} selecionado={dados.cartorio?.id ?? parada.clienteEnderecoId} empresaId={empresaId} onSelecionar={cartorio => mudar({ cartorio })}
+      {parada.cartorio ? <RegistryPicker {...cartoriosDaRota} servico={parada.descricaoOutro} selecionado={dados.cartorio?.id ?? parada.clienteEnderecoId} empresaId={empresaId} onSelecionar={cartorio => mudar({ cartorio })}
         onExcluido={id => { if (dados.cartorio?.id === id) mudar({ cartorio: undefined }); cartoriosDaRota.onExcluido(id); }} />
       : <div className={ROTULO}>Endereço
         <PlacesAutocompleteInput name="editar_endereco_ec" value={dados.endereco} empresaId={empresaId} coordenadas={dados.coordenadas}

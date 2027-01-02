@@ -34,7 +34,7 @@ export const supabase={auth:{getSession:async()=>({data:{session:{access_token:'
  channel:()=>canal,removeChannel:async()=>{},from:q,
  functions:{invoke:async(name,{body})=>{const n=body?.pontos?.length??0;return {data:body?.tipo==='matriz'?{disponivel:true,duracoes_s:Array.from({length:n},(_,i)=>Array.from({length:n},(__,j)=>i===j?0:60)),distancias_m:Array.from({length:n},(_,i)=>Array.from({length:n},(__,j)=>Math.abs(i-j)*1000))}:{disponivel:true,linha:[[-48.67,-27.62],[-48.68,-27.63]],distancia_m:7600,duracao_s:1200},error:null};}},
  rpc:async(name,params)=>{window.rpcCalls.push({name,params});
-  const data=name==='avisos_dos_motoristas'?[{motorista_id:'c1000000-0000-0000-0000-000000000001',avisos_ligados:!window.semAviso}]:name==='obter_meu_status_acesso'?{empresa_id:empresa,status:'aprovado',papel:'gestor'}:name==='enviar_pedidos_motorista'?{sucesso:true,mensagem:'Pedidos enviados.'}:name==='excluir_cliente_endereco'?(window.emUso===params.p_id?{sucesso:false,codigo:'ENDERECO_EM_USO'}:(window.cartorios=window.cartorios.filter(c=>c.id!==params.p_id),{sucesso:true})):name==='salvar_cliente_endereco'?(()=>{const d=params.p_dados,c={id:d.id||'e'+(window.cartorios.length+1)+'000000-0000-0000-0000-000000000001',nome_identificador:d.nome_identificador,endereco_completo:d.endereco_completo,latitude:d.latitude,longitude:d.longitude,tipo_local:d.tipo_local};if(d.tipo_local==='cartorio')window.cartorios=[...window.cartorios.filter(x=>x.id!==c.id),c];return {cliente:c};})():null;return {data,error:null};}};
+  const data=name==='avisos_dos_motoristas'?[{motorista_id:'c1000000-0000-0000-0000-000000000001',avisos_ligados:!window.semAviso}]:name==='obter_meu_status_acesso'?{empresa_id:empresa,status:'aprovado',papel:'gestor'}:name==='enviar_pedidos_motorista'?{sucesso:true,mensagem:'Pedidos enviados.'}:name==='excluir_cliente_endereco'?(window.emUso===params.p_id?{sucesso:false,codigo:'ENDERECO_EM_USO'}:(window.cartorios=window.cartorios.filter(c=>c.id!==params.p_id),{sucesso:true})):name==='salvar_cliente_endereco'?(()=>{const d=params.p_dados,c={id:d.id||'e'+(window.cartorios.length+1)+'000000-0000-0000-0000-000000000001',nome_identificador:d.nome_identificador,endereco_completo:d.endereco_completo,latitude:d.latitude,longitude:d.longitude,tipo_local:d.tipo_local,observacoes_acesso:d.observacoes_acesso||null};if(d.tipo_local==='cartorio')window.cartorios=[...window.cartorios.filter(x=>x.id!==c.id),c];return {cliente:c};})():null;return {data,error:null};}};
 `;
 const server=await createServer({server:{host:'127.0.0.1',port:0},plugins:[{
  name:'cartorio-harness',enforce:'pre',
@@ -58,7 +58,7 @@ try {
   const tem=texto=>page.waitForFunction(t=>document.body.textContent.includes(t),{timeout:8000},texto);
   await page.goto(`http://127.0.0.1:${port}/__cartorio`);await tem('Marcos Teste');
 
-  assert.deepEqual(await page.evaluate(()=>['Registro de Ata','registro de atas','ATA da assembleia','Assinatura Notarial','Reconhecimento de Firma','Autenticação de cópia','Leitura de Água','Data de entrega','Vistoria Predial','Confirmar visita','Notas fiscais','',undefined].map(window.puras.ehServicoDeCartorio)),[true,true,true,true,true,true,false,false,false,false,false,false,false]);
+  assert.deepEqual(await page.evaluate(()=>['Registro de Ata','registro de atas','ATA da assembleia','Assinatura Notarial','Reconhecimento de Firma','Autenticação de cópia','Registro de Convenção','Leitura de Água','Data de entrega','Vistoria Predial','Confirmar visita','Notas fiscais','',undefined].map(window.puras.ehServicoDeCartorio)),[true,true,true,true,true,true,true,false,false,false,false,false,false,false]);
 
   // Só a ata troca o endereço pelo cartório.
   await clicar('Outros');await clicar('Leitura de Água');assert.equal(await page.$('[role="group"][aria-label="Cartório"]'),null);
@@ -111,6 +111,14 @@ try {
   const correcao=await page.evaluate(()=>window.rpcCalls.filter(c=>c.name==='salvar_cliente_endereco').at(-1).params.p_dados);assert.equal(correcao.id,'e1000000-0000-0000-0000-000000000001');
   assert.equal((await draft()).find(p=>p.destinatario==='Residencial Vogue').enderecoFormatado,'Rua Esplanada, 88, Caminho Novo');
 
+  // Cartório que não registra ata some da ata, com explicação, e continua nos outros serviços.
+  await page.waitForSelector('button[aria-label="Editar cartório Cartório Cobrasol"]');await page.click('button[aria-label="Editar cartório Cartório Cobrasol"]');await page.click('input[name="cartorio_registra_ata_ec"]');await clicar('Salvar alterações');
+  await tem('Cartório Cobrasol: não aparece aqui porque não registra ata.');assert.equal(await page.$('button[aria-label="Editar cartório Cartório Cobrasol"]'),null);
+  if(process.env.SCREENSHOT_DIR){await page.$eval(picker,e=>e.scrollIntoView({block:'center'}));await page.screenshot({path:`${process.env.SCREENSHOT_DIR}/cartorio-${tela.nome}-7-sem-ata.png`});}
+  await clicar('Registro de Convenção');await page.waitForSelector('button[aria-label="Editar cartório Cartório Cobrasol"]');
+  await page.evaluate(()=>[...document.querySelectorAll('[aria-label="Cartório"] button[aria-pressed]')].find(b=>b.textContent.includes('Cobrasol')).click());await page.waitForFunction(()=>document.querySelector('[aria-label="Cartório"] [aria-pressed="true"]')?.textContent.includes('Cobrasol'));
+  await clicar('Registro de Ata');await page.waitForFunction(()=>!document.querySelector('[aria-label="Cartório"] [aria-pressed="true"]')?.textContent.includes('Cobrasol'));await tem('porque não registra ata');
+
   // Excluir: em uso na rota não pode; já usado antes explica; sem uso pede confirmação.
   const excluir=async nome=>{await page.waitForSelector(`button[aria-label="Excluir cartório ${nome}"]`);await page.click(`button[aria-label="Excluir cartório ${nome}"]`);};
   await excluir('Cartório Faria');await tem('Remova-as da rota antes de excluir');assert.equal(await page.$('[role="dialog"]'),null);
@@ -120,7 +128,7 @@ try {
   await clicar('Excluir cartório','[role="dialog"]');await tem('já foi usado em serviços');
   await page.evaluate(()=>{window.emUso=null;});await excluir('Cartório Errado');await page.waitForSelector('[role="dialog"]');await clicar('Excluir cartório','[role="dialog"]');
   await page.waitForFunction(()=>!document.querySelector('button[aria-label="Editar cartório Cartório Errado"]')&&!document.querySelector('[role="dialog"]'));
-  assert.equal(await page.$('[aria-label="Cartório"] button[aria-pressed="true"]'),null,'o excluído não continua escolhido');
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Cartório"] button[aria-pressed="true"]')?.textContent.includes('Cartório Faria'));// restou um só para atas
 
   // O pedido vai com o condomínio no nome e o cartório no endereço.
   await clicar(celular?'Enviar para Marcos':'Enviar rota para Marcos');await page.waitForFunction(()=>window.rpcCalls.some(c=>c.name==='enviar_pedidos_motorista'));

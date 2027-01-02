@@ -62,7 +62,8 @@ export async function salvarCliente(dados: DadosCliente, atual: Cliente | null, 
   const { data, error } = await supabase.rpc('salvar_cliente_endereco', { p_dados: {
     empresa_id: await requireCompanyId(), ...(atual ? { id: atual.id } : {}), nome_identificador: nome, endereco_completo: endereco,
     whatsapp_cliente: celular || null, observacoes_acesso: observacao || null, latitude: coordenadas.lat, longitude: coordenadas.lng,
-    cidade: cidadeDoEndereco(endereco), cep: endereco.match(/\b\d{5}-?\d{3}\b/)?.[0] || '', tempo_medio_minutos: atual?.tempoMedio ?? 15,
+    // O servidor só aceita minutos inteiros, e a média costuma ser quebrada.
+    cidade: cidadeDoEndereco(endereco), cep: endereco.match(/\b\d{5}-?\d{3}\b/)?.[0] || '', tempo_medio_minutos: Math.round(atual?.tempoMedio ?? 15),
   } });
   const resposta = data as { sucesso?: boolean; mensagem?: string } | null;
   if (error || resposta?.sucesso !== true) throw new Error(resposta?.mensagem || 'Não foi possível salvar. Confira a internet e tente novamente.');

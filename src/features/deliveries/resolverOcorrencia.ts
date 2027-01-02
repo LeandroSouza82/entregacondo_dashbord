@@ -89,7 +89,7 @@ export async function salvarCelularDoCliente(entrega: Pick<EntregaDaLista, 'clie
   conferir(await supabase.rpc('salvar_cliente_endereco', { p_dados: {
     empresa_id: await requireCompanyId(), id: entrega.cliente_endereco_id, whatsapp_cliente: celular,
     nome_identificador: cliente.nome_identificador, endereco_completo: cliente.endereco_completo,
-    latitude: cliente.latitude, longitude: cliente.longitude, tempo_medio_minutos: cliente.tempo_medio_minutos ?? 15,
+    latitude: cliente.latitude, longitude: cliente.longitude, tempo_medio_minutos: Math.round(Number(cliente.tempo_medio_minutos ?? 15)),
   } }), falha);
   return celular;
 }

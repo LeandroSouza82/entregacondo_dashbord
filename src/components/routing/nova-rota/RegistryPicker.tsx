@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Landmark, Pencil, Plus, Trash2 } from 'lucide-react';
-import { excluirCartorio, listarCartorios, type Cartorio } from '../../../features/routes/services/cartorios';
+import { ehRegistroDeAta, excluirCartorio, listarCartorios, type Cartorio } from '../../../features/routes/services/cartorios';
 import { Dialog } from '../../common/Dialog';
 import { BOTAO_CLARO } from './estilos';
 import { RegistryForm } from './RegistryForm';
@@ -9,8 +9,10 @@ const ICONE = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px
 const porNome = (a: Cartorio, b: Cartorio) => a.nome.localeCompare(b.nome, 'pt-BR');
 
 /** Escolhe o cartório do serviço. Cadastrar, corrigir e excluir também é feito aqui. */
-export function RegistryPicker({ selecionado, empresaId, naRota, versao, onSelecionar, onSalvo, onExcluido }: {
+export function RegistryPicker({ selecionado, servico, empresaId, naRota, versao, onSelecionar, onSalvo, onExcluido }: {
   selecionado: string | null;
+  /** Na ata, só aparecem os cartórios que a registram. */
+  servico?: string;
   empresaId: string;
   /** Cartórios das paradas que já estão na rota: não podem ser excluídos. */
   naRota: string[];
@@ -28,8 +30,10 @@ export function RegistryPicker({ selecionado, empresaId, naRota, versao, onSelec
   const [tentativa, setTentativa] = useState(0);
 
   // Com um só cartório cadastrado não há o que escolher.
-  const unico = useRef((_: Cartorio) => {});
-  useEffect(() => { unico.current = c => { if (!selecionado) onSelecionar(c); }; });
+  const ata = ehRegistroDeAta(servico);
+  const servem = (lista: Cartorio[]) => ata ? lista.filter(c => c.registraAta) : lista;
+  const unico = useRef((_: Cartorio[]) => {});
+  useEffect(() => { unico.current = lista => { const [c, ...outros] = servem(lista); if (c && !outros.length && !selecionado) onSelecionar(c); }; });
 
   useEffect(() => {
     let ativo = true;
@@ -37,17 +41,18 @@ export function RegistryPicker({ selecionado, empresaId, naRota, versao, onSelec
       .then(lista => {
         if (!ativo) return;
         setErro(''); setCartorios(lista);
-        if (lista.length === 1) unico.current(lista[0]);
+        unico.current(lista);
       })
       .catch((e: Error) => { if (ativo) setErro(e.message); });
     return () => { ativo = false; };
-  }, [tentativa, versao]);
+  }, [tentativa, versao, ata]);
 
   function salvo(cartorio: Cartorio, antes: Cartorio | null) {
     setCartorios(lista => [...(lista ?? []).filter(c => c.id !== cartorio.id), cartorio].sort(porNome));
     setFormulario(null);
     onSalvo(cartorio);
-    if (!antes || antes.id === selecionado) onSelecionar(cartorio);
+    if ((!antes || antes.id === selecionado) && servem([cartorio]).length) onSelecionar(cartorio);
+    else if (cartorio.id === selecionado) onExcluido(cartorio.id);
   }
 
   async function excluir(cartorio: Cartorio) {
@@ -65,6 +70,7 @@ export function RegistryPicker({ selecionado, empresaId, naRota, versao, onSelec
     setErro(''); setExcluindo(cartorio);
   }
 
+  const visiveis = servem(cartorios ?? []), ocultos = (cartorios ?? []).filter(c => !visiveis.includes(c));
   const vazio = cartorios?.length === 0;
   return (
     <div role="group" aria-label="Cartório" className="space-y-2.5">
@@ -72,7 +78,7 @@ export function RegistryPicker({ selecionado, empresaId, naRota, versao, onSelec
       {!cartorios && !erro && <p role="status" className="text-sm text-[#55657C]">Carregando os cartórios…</p>}
       {cartorios && !vazio && (
         <ul className={`grid gap-2 p-px ${formulario ? '' : 'max-h-80 overflow-y-auto'}`}>{/* A rolagem cortaria as sugestões de endereço do formulário. */}
-          {cartorios.map(c => {
+          {visiveis.map(c => {
             const ativo = c.id === selecionado;
             if (typeof formulario === 'object' && formulario?.id === c.id)
               return <li key={c.id}><RegistryForm atual={c} cartorios={cartorios} empresaId={empresaId} onSalvo={novo => salvo(novo, c)} onVoltar={() => setFormulario(null)} /></li>;
@@ -92,6 +98,7 @@ export function RegistryPicker({ selecionado, empresaId, naRota, versao, onSelec
           })}
         </ul>
       )}
+      {ocultos.length > 0 && !formulario && <p className="text-[13px] text-[#55657C]">{ocultos.map(c => c.nome).join('; ')}: {ocultos.length === 1 ? 'não aparece' : 'não aparecem'} aqui porque não {ocultos.length === 1 ? 'registra' : 'registram'} ata.</p>}
       {cartorios && !vazio && !formulario && <button type="button" onClick={() => { setErro(''); setFormulario('novo'); }} className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-terracotta-700"><Plus aria-hidden="true" className="h-5 w-5" />Cadastrar outro cartório</button>}
       {cartorios && (vazio || formulario === 'novo') && <RegistryForm atual={null} cartorios={cartorios} empresaId={empresaId} onSalvo={novo => salvo(novo, null)} onVoltar={vazio ? undefined : () => setFormulario(null)} />}
       {erro && <p role="alert" className="text-sm font-semibold text-red-700">{erro}{!cartorios && <button type="button" onClick={() => { setErro(''); setTentativa(n => n + 1); }} className="ml-2 min-h-11 underline underline-offset-4">Tentar novamente</button>}</p>}
