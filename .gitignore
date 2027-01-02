@@ -35,5 +35,5 @@ supabase/.temp/
 
 # BEGIN ENTREGA_CONDO_ANDROID_RELEASE
 public/downloads/*.apk
-!public/downloads/entregacondo-0.1.53.apk
+!public/downloads/entregacondo-0.1.55.apk
 # END ENTREGA_CONDO_ANDROID_RELEASE
