@@ -101,7 +101,7 @@
       ]
     },
     {
-      "source": "/downloads/entregacondo-0.1.55.apk",
+      "source": "/downloads/entregacondo-0.1.58.apk",
       "headers": [
         {
           "key": "Content-Type",
@@ -109,7 +109,7 @@
         },
         {
           "key": "Content-Disposition",
-          "value": "attachment; filename=\"entregacondo-0.1.55.apk\""
+          "value": "attachment; filename=\"entregacondo-0.1.58.apk\""
         },
         {
           "key": "Cache-Control",
@@ -141,7 +141,12 @@
     },
     {
       "source": "/downloads/android/latest.apk",
-      "destination": "/downloads/entregacondo-0.1.55.apk",
+      "destination": "/downloads/entregacondo-0.1.58.apk",
+      "permanent": false
+    },
+    {
+      "source": "/downloads/entregacondo-0.1.55.apk",
+      "destination": "/downloads/android/latest.apk",
       "permanent": false
     },
     {
