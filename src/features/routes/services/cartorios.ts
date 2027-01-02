@@ -4,13 +4,16 @@ import type { PontoCoordenada } from '../../../types/logistics';
 import { cidadeDoEndereco, coordenadasValidas, erroLocalizacaoEndereco } from './addressCoordinates';
 import { geocodificarEndereco } from './routeOptimization';
 
-/** Destino do registro de ata: cadastrado uma vez e usado por todos os condomínios. */
+/** Destino dos serviços de cartório: cadastrado uma vez e usado por todos os condomínios. */
 export interface Cartorio { id: string; nome: string; endereco: string; coordenadas: PontoCoordenada; tempoMedio: number }
 
 export const TIPO_CARTORIO = 'cartorio';
 
-/** O gestor também escreve o serviço à mão: "ata da assembleia", "Registro de atas". */
-export const ehRegistroDeAta = (servico?: string | null): boolean => /\batas?\b/i.test(servico ?? '');
+const simples = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+/** O gestor também escreve o serviço à mão: "ata da assembleia", "Reconhecer firma". */
+export const ehServicoDeCartorio = (servico?: string | null): boolean =>
+  /\b(atas?|cartorios?|notarial|notariais|autenticac(ao|oes)|autenticar|averbac(ao|oes)|averbar|escrituras?)\b|\breconhec\w* (de )?firmas?\b/.test(simples(servico ?? ''));
 
 export async function listarCartorios(): Promise<Cartorio[]> {
   const { data, error } = await supabase.from('clientes_enderecos')
@@ -22,12 +25,11 @@ export async function listarCartorios(): Promise<Cartorio[]> {
     .filter(c => coordenadasValidas(c.coordenadas));
 }
 
-const simples = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const mesmaRua = (a: string, b: string) => simples(a.split(',')[0]) === simples(b.split(',')[0]);
 
 export interface DadosCartorio { nome: string; endereco: string; coordenadas: PontoCoordenada | null }
 
-/** Cadastra ou corrige. A correção vale também para as atas que já estão com o motorista. */
+/** Cadastra ou corrige. A correção vale também para os serviços que já estão com o motorista. */
 export async function salvarCartorio(dados: DadosCartorio, atual: Cartorio | null, cartorios: Cartorio[]): Promise<Cartorio> {
   const nome = dados.nome.trim(), endereco = dados.endereco.trim();
   if (!nome) throw new Error('Informe o nome do cartório.');
@@ -55,6 +57,6 @@ export async function salvarCartorio(dados: DadosCartorio, atual: Cartorio | nul
 export async function excluirCartorio(id: string): Promise<void> {
   const { data, error } = await supabase.rpc('excluir_cliente_endereco', { p_id: id });
   const resposta = data as { sucesso?: boolean; codigo?: string } | null;
-  if (resposta?.codigo === 'ENDERECO_EM_USO') throw new Error('Este cartório já foi usado em atas e precisa ser mantido no histórico. Se mudou de endereço, toque em Editar.');
+  if (resposta?.codigo === 'ENDERECO_EM_USO') throw new Error('Este cartório já foi usado em serviços e precisa ser mantido no histórico. Se mudou de endereço, toque em Editar.');
   if (error || resposta?.sucesso !== true) throw new Error('Não foi possível excluir o cartório. Confira a internet e tente novamente.');
 }

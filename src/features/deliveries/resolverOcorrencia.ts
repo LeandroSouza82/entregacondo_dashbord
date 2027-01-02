@@ -70,7 +70,7 @@ export async function vincularNovasTentativas(paradas: PontoParada[]): Promise<b
 
 /** O número do cadastro do cliente vale mais que o usado naquela entrega. */
 export function telefoneDaEntrega(e: Pick<EntregaDaLista, 'destinatario_telefone' | 'clientes_enderecos'>): string {
-  // Na ata, o cadastro é o do cartório: vale o celular do condomínio, informado no pedido.
+  // No serviço de cartório, o cadastro é o do cartório: vale o celular do condomínio, informado no pedido.
   const doCadastro = e.clientes_enderecos?.tipo_local === TIPO_CARTORIO ? null : e.clientes_enderecos?.whatsapp_cliente;
   for (const numero of [doCadastro, e.destinatario_telefone]) {
     try { if (numero) return normalizeCustomerWhatsApp(numero); } catch { /* número antigo incompleto: tenta o próximo */ }

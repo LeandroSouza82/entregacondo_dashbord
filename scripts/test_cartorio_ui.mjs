@@ -9,9 +9,9 @@ import '/src/index.css';
 import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
 import {DashboardLayout} from '/src/components/layout/DashboardLayout.tsx';
 import {NewRouteView} from '/src/components/routing/NewRouteView.tsx';
-import {ehRegistroDeAta} from '/src/features/routes/services/cartorios.ts';
+import {ehServicoDeCartorio} from '/src/features/routes/services/cartorios.ts';
 import {formatRouteForWhatsApp} from '/src/utils/whatsappRouteFormatter.ts';
-window.puras={ehRegistroDeAta,formatRouteForWhatsApp};window.rpcCalls=[];window.cartorios=[];
+window.puras={ehServicoDeCartorio,formatRouteForWhatsApp};window.rpcCalls=[];window.cartorios=[];
 const driver='c1000000-0000-0000-0000-000000000001';
 const stop=(n,nome,extra={})=>({id:'a'+n+'000000-0000-0000-0000-000000000001',clienteEnderecoId:'d'+n+'000000-0000-0000-0000-000000000001',sequencia:n,nomeLocal:nome,destinatario:nome,unidade:'',coordenadas:{lat:-27.63-n/100,lng:-48.68},enderecoFormatado:'Rua '+nome+', '+n,tempoMedioAtendimentoMinutos:10,prioridade:'normal',tipoTarefa:'entrega',codigoRastreio:'EC-'+n,...extra});
 localStorage.clear();
@@ -24,9 +24,9 @@ createRoot(document.getElementById('root')).render(<App/>);
 const fakeSupabase=`
 export const isSupabaseConfigured=true;
 const empresa='11111111-1111-1111-1111-111111111111';
-const q=table=>{const o={};let soCartorios=false,busca='';for(const m of ['select','neq','order','in','is','gte','lte','limit','range','ilike','not'])o[m]=()=>o;o.or=t=>{busca=t;return o;};o.eq=(c,v)=>{if(c==='tipo_local'&&v==='cartorio')soCartorios=true;return o;};
+const q=table=>{const o={};let soCartorios=false,semCartorios=false,busca='';for(const m of ['select','neq','order','in','is','gte','lte','limit','range','ilike','not'])o[m]=()=>o;o.or=t=>{busca=t;if(t.includes('neq.cartorio'))semCartorios=true;return o;};o.eq=(c,v)=>{if(c==='tipo_local'&&v==='cartorio')soCartorios=true;return o;};
  const condominio={id:'f1000000-0000-0000-0000-000000000001',nome_identificador:'Dom Bernardo',endereco_completo:'Rua do Condomínio, 10, Palhoça',latitude:-27.60,longitude:-48.60,tipo_local:'condominio_horizontal',observacoes_acesso:'Balancete'};
- const linha=()=>table==='motoristas'?[{id:'c1000000-0000-0000-0000-000000000001',nome:'Marcos Teste',veiculo_modelo:'Fiorino',veiculo_tipo:'utilitario',status:'disponivel',localizacao_atualizada_em:new Date(Date.now()-50*60000-5000).toISOString(),empresa_id:empresa}]:table==='clientes_enderecos'?(soCartorios?window.cartorios:[condominio,...window.cartorios]):[];
+ const linha=()=>table==='motoristas'?[{id:'c1000000-0000-0000-0000-000000000001',nome:'Marcos Teste',veiculo_modelo:'Fiorino',veiculo_tipo:'utilitario',status:'disponivel',localizacao_atualizada_em:new Date(Date.now()-50*60000-5000).toISOString(),empresa_id:empresa}]:table==='clientes_enderecos'?(soCartorios?window.cartorios:semCartorios?[condominio]:[condominio,...window.cartorios]):[];
  o.maybeSingle=o.single=()=>Promise.resolve({data:table==='empresas'?{id:empresa,nome:'Empresa Teste'}:null,error:null});
  o.then=(ok,bad)=>Promise.resolve({data:linha(),error:null}).then(ok,bad);return o;};
 const canal={on(){return canal;},subscribe(){return canal;},unsubscribe(){}};
@@ -58,15 +58,15 @@ try {
   const tem=texto=>page.waitForFunction(t=>document.body.textContent.includes(t),{timeout:8000},texto);
   await page.goto(`http://127.0.0.1:${port}/__cartorio`);await tem('Marcos Teste');
 
-  assert.deepEqual(await page.evaluate(()=>['Registro de Ata','registro de atas','ATA da assembleia','Leitura de Água','Data de entrega','',undefined].map(window.puras.ehRegistroDeAta)),[true,true,true,false,false,false,false]);
+  assert.deepEqual(await page.evaluate(()=>['Registro de Ata','registro de atas','ATA da assembleia','Assinatura Notarial','Reconhecimento de Firma','Autenticação de cópia','Leitura de Água','Data de entrega','Vistoria Predial','Confirmar visita','Notas fiscais','',undefined].map(window.puras.ehServicoDeCartorio)),[true,true,true,true,true,true,false,false,false,false,false,false,false]);
 
   // Só a ata troca o endereço pelo cartório.
   await clicar('Outros');await clicar('Leitura de Água');assert.equal(await page.$('[role="group"][aria-label="Cartório"]'),null);
-  await clicar('Registro de Ata');await tem('Cadastre o cartório uma única vez');await tem('Condomínio da ata');await foto('1-cadastrar');
+  await clicar('Registro de Ata');await tem('Cadastre o cartório uma única vez');await foto('1-cadastrar');
 
   // Sem cartório a parada não entra.
   const busca='input[name="cliente_condominio_busca_ec"]';
-  await page.type(busca,'Residencial Vogue');await clicar('Adicionar parada');await tem('Escolha o cartório onde a ata será registrada.');
+  await page.type(busca,'Residencial Vogue');await clicar('Adicionar parada');await tem('Escolha o cartório onde o serviço será feito.');
   await clicar('Salvar cartório');await tem('Informe o nome do cartório.');
   await page.type('input[name="cartorio_nome_ec"]','Cartório Faria');await page.type('input[name="cartorio_endereco_ec"]','Rua Esplanada, 88, Palhoça');await clicar('Salvar cartório');
   await page.waitForSelector('[aria-label="Cartório"] button[aria-pressed="true"]');
@@ -76,6 +76,11 @@ try {
 
   // A próxima ata só pede o condomínio, e o cadastro dele não recebe o endereço do cartório.
   await page.waitForSelector('[aria-label="Cartório"] button[aria-pressed="true"]');
+  // Um toque: o condomínio mais atendido entra sem digitar, e outro serviço já abre com o único cartório escolhido.
+  await page.waitForSelector('[aria-label="Mais atendidos"] button');await foto('6-um-toque');assert.equal(await page.$eval('[aria-label="Mais atendidos"]',e=>e.textContent.includes('Cartório')),false);
+  await clicar('Dom Bernardo','[aria-label="Mais atendidos"]');await page.waitForFunction(b=>document.querySelector(b).value==='Dom Bernardo',{},busca);assert.equal(await page.$('[aria-label="Mais atendidos"]'),null);
+  await clicar('Leitura de Gás');await clicar('Assinatura Notarial');await page.waitForSelector('[aria-label="Cartório"] button[aria-pressed="true"]');await clicar('Registro de Ata');
+  await page.click(busca,{clickCount:3});await page.keyboard.press('Backspace');
   await page.type(busca,'Dom');await tem('Rua do Condomínio, 10');
   assert.equal(await page.evaluate(()=>[...document.querySelectorAll('button,li,div[role="option"]')].filter(e=>e.textContent.includes('Cartório Faria')&&!e.closest('[aria-label="Cartório"]')&&!e.closest('[data-parada]')).length),0,'cartório não aparece como condomínio');
   await page.evaluate(()=>{const e=[...document.querySelectorAll('*')].filter(e=>e.textContent.trim()==='Dom Bernardo').pop();for(const t of ['mousedown','mouseup','click'])e.dispatchEvent(new MouseEvent(t,{bubbles:true}));});
@@ -108,7 +113,7 @@ try {
   await clicar('Cadastrar outro cartório');await page.type('input[name="cartorio_nome_ec"]','Cartório Errado');await page.type('input[name="cartorio_endereco_ec"]','Rua Errada, 1');await clicar('Salvar cartório');
   await page.waitForSelector('button[aria-label="Editar cartório Cartório Errado"]');await page.evaluate(()=>{window.emUso=window.cartorios.find(c=>c.nome_identificador==='Cartório Errado').id;});
   await excluir('Cartório Errado');await page.waitForSelector('[role="dialog"]');if(process.env.SCREENSHOT_DIR)await page.screenshot({path:`${process.env.SCREENSHOT_DIR}/cartorio-${tela.nome}-5-excluir.png`});
-  await clicar('Excluir cartório','[role="dialog"]');await tem('já foi usado em atas');
+  await clicar('Excluir cartório','[role="dialog"]');await tem('já foi usado em serviços');
   await page.evaluate(()=>{window.emUso=null;});await excluir('Cartório Errado');await page.waitForSelector('[role="dialog"]');await clicar('Excluir cartório','[role="dialog"]');
   await page.waitForFunction(()=>!document.querySelector('button[aria-label="Editar cartório Cartório Errado"]')&&!document.querySelector('[role="dialog"]'));
   assert.equal(await page.$('[aria-label="Cartório"] button[aria-pressed="true"]'),null,'o excluído não continua escolhido');

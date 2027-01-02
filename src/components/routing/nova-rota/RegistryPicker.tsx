@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Landmark, Pencil, Plus, Trash2 } from 'lucide-react';
 import { excluirCartorio, listarCartorios, type Cartorio } from '../../../features/routes/services/cartorios';
 import { Dialog } from '../../common/Dialog';
@@ -8,7 +8,7 @@ import { RegistryForm } from './RegistryForm';
 const ICONE = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] hover:bg-slate-100';
 const porNome = (a: Cartorio, b: Cartorio) => a.nome.localeCompare(b.nome, 'pt-BR');
 
-/** Escolhe o cartório da ata. Cadastrar, corrigir e excluir também é feito aqui. */
+/** Escolhe o cartório do serviço. Cadastrar, corrigir e excluir também é feito aqui. */
 export function RegistryPicker({ selecionado, empresaId, naRota, versao, onSelecionar, onSalvo, onExcluido }: {
   selecionado: string | null;
   empresaId: string;
@@ -27,10 +27,18 @@ export function RegistryPicker({ selecionado, empresaId, naRota, versao, onSelec
   const [erro, setErro] = useState('');
   const [tentativa, setTentativa] = useState(0);
 
+  // Com um só cartório cadastrado não há o que escolher.
+  const unico = useRef((_: Cartorio) => {});
+  useEffect(() => { unico.current = c => { if (!selecionado) onSelecionar(c); }; });
+
   useEffect(() => {
     let ativo = true;
     listarCartorios()
-      .then(lista => { if (ativo) { setErro(''); setCartorios(lista); } })
+      .then(lista => {
+        if (!ativo) return;
+        setErro(''); setCartorios(lista);
+        if (lista.length === 1) unico.current(lista[0]);
+      })
       .catch((e: Error) => { if (ativo) setErro(e.message); });
     return () => { ativo = false; };
   }, [tentativa, versao]);
@@ -53,7 +61,7 @@ export function RegistryPicker({ selecionado, empresaId, naRota, versao, onSelec
   }
 
   function pedirExclusao(cartorio: Cartorio) {
-    if (naRota.includes(cartorio.id)) { setErro(`Há atas desta rota para ${cartorio.nome}. Remova-as da rota antes de excluir o cartório.`); return; }
+    if (naRota.includes(cartorio.id)) { setErro(`Há paradas desta rota para ${cartorio.nome}. Remova-as da rota antes de excluir o cartório.`); return; }
     setErro(''); setExcluindo(cartorio);
   }
 

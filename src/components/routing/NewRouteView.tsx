@@ -22,11 +22,12 @@ import { sendRouteToWhatsApp, copyRouteToClipboard } from '../../utils/whatsappR
 import { limparRascunhoRota, obterRascunhoRota, salvarRascunhoRota } from '../../features/routes/services/rascunhoRota';
 import { salvarSede } from '../../features/empresa/sede';
 import { vincularNovasTentativas } from '../../features/deliveries/resolverOcorrencia';
-import { ehRegistroDeAta, type Cartorio } from '../../features/routes/services/cartorios';
+import { ehServicoDeCartorio, type Cartorio } from '../../features/routes/services/cartorios';
 import { salvarChipCustomizado } from '../../features/routes/services/chipsCustomizadosStorage';
 import { formatarTelefoneDigitado } from '../../features/routes/utils/telefone';
 import { BOTAO_ESCURO, CAMPO, CARTAO, ROTULO } from './nova-rota/estilos';
 import { DriverPicker } from './nova-rota/DriverPicker';
+import { FrequentClients } from './nova-rota/FrequentClients';
 import { ObservationField } from './nova-rota/ObservationField';
 import { PlanningConditions } from './nova-rota/PlanningConditions';
 import { RouteActions } from './nova-rota/RouteActions';
@@ -113,8 +114,8 @@ export const NewRouteView: React.FC = () => {
   const [especificacaoOutro, setEspecificacaoOutro] = useState<string>('');
   const [cartorio, setCartorio] = useState<Cartorio | null>(null);
   const [versaoCartorios, setVersaoCartorios] = useState(0);
-  /** A ata é do condomínio, mas o motorista vai ao cartório. */
-  const registroDeAta = tipoTarefa === 'outros' && ehRegistroDeAta(especificacaoOutro);
+  /** O serviço é do condomínio, mas o motorista vai ao cartório. */
+  const noCartorio = tipoTarefa === 'outros' && ehServicoDeCartorio(especificacaoOutro);
   const [erroValidacao, setErroValidacao] = useState<string | null>(null);
   const [nomeCliente, setNomeCliente] = useState<string>('');
   const [whatsappCliente, setWhatsappCliente] = useState<string>('');
@@ -494,20 +495,20 @@ export const NewRouteView: React.FC = () => {
     setFuncaoContato('');
     setWhatsappCliente(item.whatsapp_cliente ? formatarTelefone(item.whatsapp_cliente) : '');
     setEnderecoTexto(item.endereco_completo);
-    if (!registroDeAta) setObservacaoTexto(legacyAddressNotes(item.observacoes_acesso, item.destinatario_padrao));
+    if (!noCartorio) setObservacaoTexto(legacyAddressNotes(item.observacoes_acesso, item.destinatario_padrao));
     const coords: PontoCoordenada = {
       lat: Number(item.latitude),
       lng: Number(item.longitude),
     };
     setCoordenadasSelecionadas(coords);
-    if (!registroDeAta) setPontoPreview({
+    if (!noCartorio) setPontoPreview({
       nome: item.nome_identificador,
       coordenadas: coords,
     });
     setErroValidacao(null);
     setMensagemSucesso(`"${item.nome_identificador}" carregado dos clientes salvos.`);
     setTimeout(() => setMensagemSucesso(null), 3500);
-  }, [registroDeAta]);
+  }, [noCartorio]);
 
   // Callback inteligente: ao selecionar um local do Google Places pelo campo de condomínio -> Auto-persiste no banco
   const handleSelectGooglePlace = useCallback((dados: {
@@ -521,7 +522,7 @@ export const NewRouteView: React.FC = () => {
     setWhatsappCliente('');
     setEnderecoTexto(dados.endereco);
     setCoordenadasSelecionadas(dados.coordenadas);
-    if (!registroDeAta) setPontoPreview({
+    if (!noCartorio) setPontoPreview({
       nome: dados.nome,
       coordenadas: dados.coordenadas,
     });
@@ -541,7 +542,7 @@ export const NewRouteView: React.FC = () => {
         console.warn('Persistência automática em background:', e);
       });
     }
-  }, [empresaId, registroDeAta]);
+  }, [empresaId, noCartorio]);
 
   // Callback memoizado para seleção de endereço via Google Places ou base salva
   const handleAddressSelect = useCallback((dados: {
@@ -589,7 +590,7 @@ export const NewRouteView: React.FC = () => {
     if (!parada.cartorio && !endereco) return 'Informe o endereço.';
     let telefone: string;
     try { telefone = normalizeCustomerWhatsApp(dados.telefone); } catch (error) { return (error as Error).message; }
-    // Ata: o destino é um cartório já salvo; o cadastro do condomínio não muda.
+    // O destino é um cartório já salvo; o cadastro do condomínio não muda.
     if (parada.cartorio) {
       const destino = dados.cartorio;
       setEntregasDaRota(prev => prev.map(p => p.id === id ? {
@@ -646,18 +647,18 @@ export const NewRouteView: React.FC = () => {
   }, []);
 
   const handleAdicionarEntrega = async () => {
-    const nomeFinal = nomeCliente.trim() || (registroDeAta ? '' : enderecoTexto.trim().split(',')[0].trim());
+    const nomeFinal = nomeCliente.trim() || (noCartorio ? '' : enderecoTexto.trim().split(',')[0].trim());
     if (!nomeFinal) {
       setErroValidacao('Nome do cliente ou condomínio é obrigatório.');
       return;
     }
 
-    if (registroDeAta && !cartorio) {
-      setErroValidacao('Escolha o cartório onde a ata será registrada.');
+    if (noCartorio && !cartorio) {
+      setErroValidacao('Escolha o cartório onde o serviço será feito.');
       return;
     }
 
-    if (!registroDeAta && !enderecoTexto.trim()) {
+    if (!noCartorio && !enderecoTexto.trim()) {
       setErroValidacao('Endereço é obrigatório.');
       return;
     }
@@ -676,7 +677,7 @@ export const NewRouteView: React.FC = () => {
     catch (error) { setErroValidacao((error as Error).message); return; }
 
     // A typed address is usable only after a successful geocoding response.
-    const destino = registroDeAta ? cartorio : null;
+    const destino = noCartorio ? cartorio : null;
     let coords = destino?.coordenadas ?? coordenadasSelecionadas;
     if (!coordenadasValidas(coords)) {
       const geo = await geocodificarEndereco(enderecoTexto.trim());
@@ -730,7 +731,7 @@ export const NewRouteView: React.FC = () => {
     setEntregasDaRota(prev => [...prev, nova]);
     despachoKey.current = crypto.randomUUID();
     limparFormulario();
-    // Várias atas costumam ir ao mesmo cartório: a próxima só precisa do condomínio.
+    // Vários serviços costumam ir ao mesmo cartório: o próximo só precisa do condomínio.
     if (destino) {
       setTipoTarefa('outros');
       setEspecificacaoOutro(nova.descricaoOutro || '');
@@ -956,17 +957,21 @@ export const NewRouteView: React.FC = () => {
 
             {tipoTarefa === 'outros' && <OtherServiceField valor={especificacaoOutro} onChange={valor => { setEspecificacaoOutro(valor); setErroValidacao(null); }} />}
 
+            {noCartorio && <RegistryPicker {...cartoriosDaRota} selecionado={cartorio?.id ?? null} empresaId={empresaId}
+              onSelecionar={c => { setCartorio(c); setPontoPreview({ nome: c.nome, coordenadas: c.coordenadas }); setErroValidacao(null); }} />}
+
+            <div className="space-y-2">
             <div className={ROTULO}>
-              {registroDeAta ? 'Condomínio da ata' : 'Cliente ou condomínio'}
+              {noCartorio ? 'Condomínio' : 'Cliente ou condomínio'}
               <ClienteCondominioSearchInput inputRef={clienteInputRef} value={nomeCliente} empresaId={empresaId}
                 onChange={v => { setNomeCliente(v); setClienteSelecionadoId(null); }}
                 onSelectClienteEndereco={handleSelectClienteCondominio} onSelectGooglePlace={handleSelectGooglePlace}
-                paraAta={registroDeAta} placeholder="Digite o nome para buscar" />
+                paraCartorio={noCartorio} placeholder="Digite o nome para buscar" />
+            </div>
+            {!nomeCliente && <FrequentClients onEscolher={handleSelectClienteCondominio} />}
             </div>
 
-            {registroDeAta ? <RegistryPicker {...cartoriosDaRota} selecionado={cartorio?.id ?? null} empresaId={empresaId}
-              onSelecionar={c => { setCartorio(c); setPontoPreview({ nome: c.nome, coordenadas: c.coordenadas }); setErroValidacao(null); }} />
-            : <div className={ROTULO}>
+            {!noCartorio && <div className={ROTULO}>
               Endereço
               <PlacesAutocompleteInput value={enderecoTexto} empresaId={empresaId} coordenadas={coordenadasSelecionadas}
                 onChange={value => { setEnderecoTexto(value); setCoordenadasSelecionadas(null); setPontoPreview(null); }}
@@ -981,7 +986,7 @@ export const NewRouteView: React.FC = () => {
                   onChange={e => { setWhatsappCliente(formatarTelefoneDigitado(e.target.value)); setFuncaoContato(''); }}
                   placeholder="(48) 99999-9999" className={CAMPO} />
               </label>
-              <p className="text-[13px] text-[#55657C]">Serve para o cliente receber a posição do motorista.{!registroDeAta && ' Fica salvo para as próximas entregas.'}</p>
+              <p className="text-[13px] text-[#55657C]">Serve para o cliente receber a posição do motorista.{!noCartorio && ' Fica salvo para as próximas entregas.'}</p>
               <SavedContactsPicker clienteEnderecoId={clienteSelecionadoId} telefoneAtual={whatsappCliente}
                 onEscolher={c => { setWhatsappCliente(formatarTelefone(c.telefone)); setFuncaoContato(c.funcao || ''); }}
                 funcao={funcaoContato} onFuncao={setFuncaoContato} />

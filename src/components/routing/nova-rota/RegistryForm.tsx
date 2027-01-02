@@ -21,7 +21,7 @@ export function RegistryForm({ atual, cartorios, empresaId, onSalvo, onVoltar }:
 
   return (
     <div role="group" aria-label={atual ? `Editar ${atual.nome}` : 'Novo cartório'} className="space-y-3 rounded-xl bg-surface p-4">
-      <p className="text-sm text-[#55657C]">{atual ? 'A correção vale também para as atas deste cartório que já estão com o motorista.' : 'Cadastre o cartório uma única vez. Ele ficará disponível nas próximas rotas.'}</p>
+      <p className="text-sm text-[#55657C]">{atual ? 'A correção vale também para os serviços deste cartório que já estão com o motorista.' : 'Cadastre o cartório uma única vez. Ele ficará disponível nas próximas rotas.'}</p>
       <label className={ROTULO}>Nome do cartório
         <input name="cartorio_nome_ec" autoComplete="off" maxLength={120} value={dados.nome} onChange={e => mudar({ nome: e.target.value })} placeholder="Ex.: Cartório Faria" className={CAMPO} />
       </label>

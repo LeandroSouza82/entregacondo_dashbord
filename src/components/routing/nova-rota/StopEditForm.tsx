@@ -17,7 +17,7 @@ export interface DadosParada {
   coordenadas: PontoCoordenada | null;
   telefone: string;
   observacao: string;
-  /** Só no registro de ata, quando outro cartório foi escolhido. */
+  /** Só nos serviços de cartório, quando outro foi escolhido. */
   cartorio?: Cartorio;
 }
 
@@ -53,7 +53,7 @@ export function StopEditForm({ parada, empresaId, focarCelular, cartoriosDaRota,
 
   return (
     <form onSubmit={salvar} aria-label={`Editar ${parada.destinatario}`} className="w-full space-y-3.5 rounded-xl bg-surface p-4">
-      <label className={ROTULO}>{parada.cartorio ? 'Condomínio da ata' : 'Cliente ou condomínio'}
+      <label className={ROTULO}>{parada.cartorio ? 'Condomínio' : 'Cliente ou condomínio'}
         <input value={dados.nome} onChange={e => mudar({ nome: e.target.value })} autoComplete="off" className={CAMPO} />
       </label>
       {parada.cartorio ? <RegistryPicker {...cartoriosDaRota} selecionado={dados.cartorio?.id ?? parada.clienteEnderecoId} empresaId={empresaId} onSelecionar={cartorio => mudar({ cartorio })}

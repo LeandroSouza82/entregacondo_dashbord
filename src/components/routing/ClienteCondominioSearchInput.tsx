@@ -37,8 +37,8 @@ interface ClienteCondominioSearchInputProps {
   empresaId?: string;
   disabled?: boolean;
   inputRef?: React.RefObject<HTMLInputElement | null>;
-  /** Registro de ata: aqui entra o condomínio; o cartório tem o próprio campo. */
-  paraAta?: boolean;
+  /** Serviço de cartório: aqui entra o condomínio; o cartório tem o próprio campo. */
+  paraCartorio?: boolean;
 }
 
 export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInputProps> = ({
@@ -50,7 +50,7 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
   empresaId,
   disabled = false,
   inputRef,
-  paraAta = false,
+  paraCartorio = false,
 }) => {
   const selectionRevisionRef = useRef(0);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -148,7 +148,7 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
     try {
       // 1. PRIORIDADE MÁXIMA: Consulta no Banco Local da Empresa
       const encontrados = await buscarClientesEnderecos(termo, empresaId);
-      const resultadosLocais = paraAta ? encontrados.filter(c => c.tipo_local !== TIPO_CARTORIO) : encontrados;
+      const resultadosLocais = paraCartorio ? encontrados.filter(c => c.tipo_local !== TIPO_CARTORIO) : encontrados;
       if (revision !== selectionRevisionRef.current) return;
       setSugestoesLocais(resultadosLocais);
       setIsOpen(true);
@@ -170,7 +170,7 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
     } finally {
       if (revision === selectionRevisionRef.current) setCarregando(false);
     }
-  }, [empresaId, buscarGooglePlaces, paraAta]);
+  }, [empresaId, buscarGooglePlaces, paraCartorio]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     selectionRevisionRef.current++;
@@ -369,7 +369,7 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
           ) : (
             <Search className="w-4 h-4" />
           )}
-          <SavedAddressPicker campo="nome" semCartorios={paraAta} empresaId={empresaId} disabled={disabled}
+          <SavedAddressPicker campo="nome" semCartorios={paraCartorio} empresaId={empresaId} disabled={disabled}
             onOpen={() => {
               selectionRevisionRef.current++;
               if (debounceTimerRef.current) window.clearTimeout(debounceTimerRef.current);
@@ -381,7 +381,7 @@ export const ClienteCondominioSearchInput: React.FC<ClienteCondominioSearchInput
       {erroLocalizacao && <p role="alert" className="mt-2 text-sm text-red-700">{erroLocalizacao}</p>}
       {/* Aviso no fluxo da página: não pode cobrir o campo do endereço, que é o próximo passo. */}
       {semResultado && semResultado === value && !selecionadoManual && (
-        <p role="status" className="mt-1.5 text-[13px] text-[#55657C]">{paraAta ? 'Condomínio ainda não cadastrado. A ata será enviada com este nome.' : 'Cliente novo. Escreva o endereço abaixo e ele fica salvo para as próximas rotas.'}</p>
+        <p role="status" className="mt-1.5 text-[13px] text-[#55657C]">{paraCartorio ? 'Condomínio ainda não cadastrado. O serviço será enviado com este nome.' : 'Cliente novo. Escreva o endereço abaixo e ele fica salvo para as próximas rotas.'}</p>
       )}
       {/* Dropdown de Resultados Inteligentes */}
       {isOpen && totalOpcoes > 0 && (

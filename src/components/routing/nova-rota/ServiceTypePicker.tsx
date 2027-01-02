@@ -13,7 +13,7 @@ export function ServiceTypePicker({ valor, onChange }: { valor: TipoTarefa; onCh
   );
 }
 
-const SUGESTOES = ['Registro de Ata', 'Leitura de Água', 'Leitura de Gás', 'Assinatura Notarial', 'Vistoria Predial'];
+const SUGESTOES = ['Registro de Ata', 'Leitura de Água', 'Leitura de Gás', 'Assinatura Notarial', 'Reconhecimento de Firma', 'Vistoria Predial'];
 
 export function OtherServiceField({ valor, onChange }: { valor: string; onChange: (valor: string) => void }) {
   return (
@@ -24,7 +24,7 @@ export function OtherServiceField({ valor, onChange }: { valor: string; onChange
       </label>
       <div className="flex flex-wrap gap-2">
         {SUGESTOES.map(s => (
-          <button key={s} type="button" onClick={() => onChange(s)} className="min-h-10 rounded-full border border-[#B9C4D3] bg-white px-3.5 text-[13px] font-bold text-navy-800 hover:bg-slate-50">{s}</button>
+          <button key={s} type="button" onClick={() => onChange(s)} aria-pressed={s === valor} className={`min-h-10 rounded-full border px-3.5 text-[13px] font-bold ${s === valor ? 'border-[#8250C8] bg-[#8250C8] text-white' : 'border-[#B9C4D3] bg-white text-navy-800 hover:bg-slate-50'}`}>{s}</button>
         ))}
       </div>
     </div>
