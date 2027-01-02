@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS public.clientes_enderecos (
     tempo_medio_minutos NUMERIC(8, 2) NOT NULL DEFAULT 15.00,
     total_entregas_realizadas INT NOT NULL DEFAULT 0,
     tipo_local VARCHAR(50) NOT NULL DEFAULT 'condominio_horizontal'
-        CHECK (tipo_local IN ('condominio_horizontal', 'edificio_vertical', 'comercial', 'casa_rua')),
+        CHECK (tipo_local IN ('condominio_horizontal', 'edificio_vertical', 'comercial', 'casa_rua', 'cartorio')),
     observacoes_acesso TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())

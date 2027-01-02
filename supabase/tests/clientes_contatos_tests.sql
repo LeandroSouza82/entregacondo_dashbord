@@ -6,6 +6,15 @@ INSERT INTO public.entregas(empresa_id,cliente_endereco_id,codigo_rastreio,desti
 VALUES ('11111111-1111-1111-1111-111111111111','d0000000-0000-0000-0000-0000000000c1','EC-CT0001','Residencial Suíça','5548999990001'),
        ('11111111-1111-1111-1111-111111111111','d0000000-0000-0000-0000-0000000000c1','EC-CT0002','Residencial Suíça','5548999990001'),
        ('11111111-1111-1111-1111-111111111111','d0000000-0000-0000-0000-0000000000c1','EC-CT0003','Residencial Suíça','5548999990002');
+-- Cartório: o celular fica só no pedido, porque o mesmo cadastro atende vários condomínios.
+INSERT INTO public.clientes_enderecos(id,empresa_id,nome_identificador,endereco_completo,numero,bairro,cidade,cep,latitude,longitude,tipo_local)
+VALUES ('d0000000-0000-0000-0000-0000000000c2','11111111-1111-1111-1111-111111111111','Cartório Teste','Rua B, 2','2','Centro','Palhoça','88130000',-27.64,-48.67,'cartorio');
+INSERT INTO public.entregas(empresa_id,cliente_endereco_id,codigo_rastreio,destinatario_nome,destinatario_telefone,tipo_tarefa)
+VALUES ('11111111-1111-1111-1111-111111111111','d0000000-0000-0000-0000-0000000000c2','EC-CT0004','Residencial Suíça','5548999990001','outros');
+DO $$ BEGIN
+ IF (SELECT whatsapp_cliente FROM public.clientes_enderecos WHERE id='d0000000-0000-0000-0000-0000000000c2') IS NOT NULL
+  OR EXISTS(SELECT 1 FROM public.clientes_contatos WHERE cliente_endereco_id='d0000000-0000-0000-0000-0000000000c2') THEN RAISE EXCEPTION 'celular gravado no cartório'; END IF;
+END $$;
 DO $$ BEGIN
  IF (SELECT vezes_usado FROM public.clientes_contatos WHERE telefone='5548999990001')<>2 THEN RAISE EXCEPTION 'contagem do contato errada'; END IF;
  IF (SELECT count(*) FROM public.clientes_contatos WHERE cliente_endereco_id='d0000000-0000-0000-0000-0000000000c1')<>2 THEN RAISE EXCEPTION 'contatos não salvos'; END IF;
