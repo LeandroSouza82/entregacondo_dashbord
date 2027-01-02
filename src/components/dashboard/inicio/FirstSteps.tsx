@@ -2,11 +2,11 @@ import { Building2, CheckCircle2, MapPin, Route, Truck } from 'lucide-react';
 import type { ActiveTab } from '../../layout/navigation';
 import { CARTAO } from '../../routing/nova-rota/estilos';
 
-export function FirstSteps({ temMotorista, semSede, onAbrir, onCadastrarSede }: { temMotorista: boolean; semSede: boolean; onAbrir: (tela: ActiveTab) => void; onCadastrarSede: () => void }) {
+export function FirstSteps({ temMotorista, semSede, onAbrir, onCadastrarSede }: { temMotorista: boolean; semSede: boolean | null; onAbrir: (tela: ActiveTab) => void; onCadastrarSede: () => void }) {
   const passos: { icone: typeof Truck; titulo: string; texto: string; tela: ActiveTab; feito: boolean; abrir?: () => void }[] = [
-    { icone: Building2, titulo: 'Cadastre o endereço da empresa', texto: 'É onde o motorista retira os pacotes e de onde as rotas são calculadas.', tela: 'settings', feito: !semSede, abrir: onCadastrarSede },
+    { icone: Building2, titulo: 'Cadastre o endereço da empresa', texto: 'É onde o motorista retira os pacotes e de onde as rotas são calculadas.', tela: 'settings', feito: semSede === false, abrir: onCadastrarSede },
     { icone: Truck, titulo: 'Convide um motorista', texto: 'Envie o código da empresa para ele instalar o app e pedir acesso.', tela: 'drivers', feito: temMotorista },
-    { icone: MapPin, titulo: 'Cadastre os endereços', texto: 'Salve os condomínios e clientes que você mais atende.', tela: 'condos', feito: false },
+    { icone: MapPin, titulo: 'Cadastre os clientes', texto: 'Salve os condomínios e endereços que você mais atende.', tela: 'condos', feito: false },
     { icone: Route, titulo: 'Crie a primeira rota', texto: 'Adicione as paradas e a rota inteligente organiza a ordem.', tela: 'new_route', feito: false },
   ];
   return (

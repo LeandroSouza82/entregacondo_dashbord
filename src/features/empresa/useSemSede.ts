@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { carregarSede } from './sede';
 
-/** true só quando o servidor confirma que a empresa não tem endereço. Falha de internet não gera lembrete. */
-export function useSemSede(empresaId: string): boolean {
-  const [semSede, setSemSede] = useState('');
+/** null enquanto não há resposta do servidor: falha de internet não gera lembrete nem marca o passo como feito. */
+export function useSemSede(empresaId: string): boolean | null {
+  const [resposta, setResposta] = useState<{ empresaId: string; semSede: boolean } | null>(null);
   useEffect(() => {
     if (!empresaId) return;
     let ativo = true;
-    carregarSede(empresaId).then(sede => { if (ativo) setSemSede(sede ? '' : empresaId); }).catch(() => { /* tenta na próxima visita */ });
+    carregarSede(empresaId).then(sede => { if (ativo) setResposta({ empresaId, semSede: !sede }); }).catch(() => { /* tenta na próxima visita */ });
     return () => { ativo = false; };
   }, [empresaId]);
-  return Boolean(empresaId) && semSede === empresaId;
+  return resposta?.empresaId === empresaId ? resposta.semSede : null;
 }
