@@ -4,6 +4,7 @@ import type { PontoParada } from '../../types/logistics';
 import { normalizeCustomerWhatsApp } from '../routes/services/customerContact';
 import { coordenadasValidas } from '../routes/services/addressCoordinates';
 import { adicionarTentativaAoRascunho, removerTentativaDoRascunho } from '../routes/services/rascunhoRota';
+import { TIPO_CARTORIO } from '../routes/services/cartorios';
 import type { EntregaDaLista } from './carregarEntregas';
 
 type Resposta = { data: unknown; error: { code?: string; message: string } | null };
@@ -50,7 +51,8 @@ export function guardarParaOutraRota(entrega: EntregaDaLista): void {
     whatsappCliente: telefoneDaEntrega(entrega) || undefined, enderecoFormatado: cliente.endereco_completo, coordenadas,
     tempoMedioAtendimentoMinutos: cliente.tempo_medio_minutos || 15, prioridade: entrega.prioridade,
     codigoRastreio: '', tipoTarefa: entrega.tipo_tarefa as PontoParada['tipoTarefa'],
-    descricaoOutro: entrega.descricao_outro || undefined, observacoesGestor: entrega.observacoes_gestor || undefined,
+    descricaoOutro: entrega.descricao_outro || undefined, cartorio: cliente.tipo_local === TIPO_CARTORIO ? cliente.nome_identificador : undefined,
+    observacoesGestor: entrega.observacoes_gestor || undefined,
   };
   adicionarTentativaAoRascunho(parada);
 }
@@ -68,7 +70,9 @@ export async function vincularNovasTentativas(paradas: PontoParada[]): Promise<b
 
 /** O número do cadastro do cliente vale mais que o usado naquela entrega. */
 export function telefoneDaEntrega(e: Pick<EntregaDaLista, 'destinatario_telefone' | 'clientes_enderecos'>): string {
-  for (const numero of [e.clientes_enderecos?.whatsapp_cliente, e.destinatario_telefone]) {
+  // Na ata, o cadastro é o do cartório: vale o celular do condomínio, informado no pedido.
+  const doCadastro = e.clientes_enderecos?.tipo_local === TIPO_CARTORIO ? null : e.clientes_enderecos?.whatsapp_cliente;
+  for (const numero of [doCadastro, e.destinatario_telefone]) {
     try { if (numero) return normalizeCustomerWhatsApp(numero); } catch { /* número antigo incompleto: tenta o próximo */ }
   }
   return '';
@@ -80,6 +84,7 @@ export async function salvarCelularDoCliente(entrega: Pick<EntregaDaLista, 'clie
   if (!celular) throw new Error('Digite o celular com DDD.');
   const cliente = entrega.clientes_enderecos;
   if (!cliente) throw new Error('Cliente não encontrado.');
+  if (cliente.tipo_local === TIPO_CARTORIO) throw new Error('Este pedido usa o endereço do cartório. Informe o celular no cadastro do condomínio, na tela Clientes.');
   const falha = 'Não foi possível salvar o celular. Tente outra vez.';
   conferir(await supabase.rpc('salvar_cliente_endereco', { p_dados: {
     empresa_id: await requireCompanyId(), id: entrega.cliente_endereco_id, whatsapp_cliente: celular,

@@ -19,7 +19,7 @@ export type Comprovante = Database['public']['Tables']['entrega_comprovantes']['
 };
 
 const COLUNAS = '*,entregas!inner(destinatario_nome,destinatario_telefone,unidade_apartamento,codigo_rastreio,tipo_tarefa,motorista_id,cliente_endereco_id,'
-  + 'motoristas(nome),clientes_enderecos!inner(nome_identificador,endereco_completo,latitude,longitude,whatsapp_cliente,tempo_medio_minutos))';
+  + 'motoristas(nome),clientes_enderecos!inner(nome_identificador,endereco_completo,latitude,longitude,whatsapp_cliente,tempo_medio_minutos,tipo_local))';
 
 const palavras = (busca: string) => semAcento(busca).split(/\s+/).filter(Boolean);
 

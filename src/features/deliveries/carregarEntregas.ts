@@ -6,6 +6,7 @@ export const LIMITE_ENTREGAS = 2000;
 
 export interface ClienteDaEntrega {
   nome_identificador: string;
+  tipo_local?: string | null;
   endereco_completo: string;
   latitude: number;
   longitude: number;
@@ -50,7 +51,7 @@ export async function carregarEntregas(periodo: PeriodKey, dia = '', empresaId?:
   const empresa = empresaId ?? await requireCompanyId();
   const [entregas, motoristas] = await Promise.all([
     supabase.from('entregas')
-      .select('id,codigo_rastreio,cliente_endereco_id,rota_id,chegada_em,ordem_na_rota,coleta_origem_id,destinatario_nome,destinatario_telefone,unidade_apartamento,status,tipo_tarefa,descricao_outro,prioridade,observacoes_gestor,motorista_id,janela_inicio,janela_fim,data_hora_entrega,created_at,clientes_enderecos(nome_identificador,endereco_completo,latitude,longitude,whatsapp_cliente,tempo_medio_minutos)')
+      .select('id,codigo_rastreio,cliente_endereco_id,rota_id,chegada_em,ordem_na_rota,coleta_origem_id,destinatario_nome,destinatario_telefone,unidade_apartamento,status,tipo_tarefa,descricao_outro,prioridade,observacoes_gestor,motorista_id,janela_inicio,janela_fim,data_hora_entrega,created_at,clientes_enderecos(nome_identificador,endereco_completo,latitude,longitude,whatsapp_cliente,tempo_medio_minutos,tipo_local)')
       .eq('empresa_id', empresa).or(filtroDoPeriodo(periodRange(periodo, dia)))
       .order('created_at', { ascending: false }).limit(LIMITE_ENTREGAS + 1),
     supabase.from('motoristas').select('id,nome,ativo').eq('empresa_id', empresa).order('nome'),

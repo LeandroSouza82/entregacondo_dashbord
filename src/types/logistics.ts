@@ -54,6 +54,7 @@ export interface PontoParada {
   codigoRastreio: string;
   tipoTarefa?: 'entrega' | 'coleta' | 'outros';
   descricaoOutro?: string;
+  cartorio?: string; // nome do cartório, quando a parada é o registro de uma ata
   observacoesGestor?: string;
   janelaData?: string;
   janelaInicio?: string;

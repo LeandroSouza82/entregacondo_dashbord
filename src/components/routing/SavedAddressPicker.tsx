@@ -6,12 +6,13 @@ import type { ClienteEnderecoItem } from '../../features/routes/types/clienteEnd
 interface Props {
   campo: 'nome' | 'endereco';
   empresaId?: string;
+  semCartorios?: boolean;
   disabled?: boolean;
   onOpen: () => void;
   onSelect: (item: ClienteEnderecoItem) => void;
 }
 
-export function SavedAddressPicker({ campo, empresaId, disabled, onOpen, onSelect }: Props) {
+export function SavedAddressPicker({ campo, empresaId, semCartorios, disabled, onOpen, onSelect }: Props) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -35,7 +36,7 @@ export function SavedAddressPicker({ campo, empresaId, disabled, onOpen, onSelec
     setTemMais(false);
     setErro('');
     const timer = window.setTimeout(() => {
-      void listarEnderecosSalvos({ empresaId, termo, campo }).then(result => {
+      void listarEnderecosSalvos({ empresaId, termo, campo, semCartorios }).then(result => {
         if (request !== revision.current) return;
         setItens(result.itens); setTemMais(result.temMais);
       }).catch(error => {
@@ -43,7 +44,7 @@ export function SavedAddressPicker({ campo, empresaId, disabled, onOpen, onSelec
       }).finally(() => { if (request === revision.current) setLoading(false); });
     }, termo ? 250 : 0);
     return () => { window.clearTimeout(timer); revision.current++; };
-  }, [open, termo, campo, empresaId, retry]);
+  }, [open, termo, campo, empresaId, semCartorios, retry]);
 
   useEffect(() => {
     if (!open) return;
@@ -60,7 +61,7 @@ export function SavedAddressPicker({ campo, empresaId, disabled, onOpen, onSelec
     const request = ++revision.current;
     setLoading(true); setErro('');
     try {
-      const result = await listarEnderecosSalvos({ empresaId, termo, campo, inicio: itens.length });
+      const result = await listarEnderecosSalvos({ empresaId, termo, campo, semCartorios, inicio: itens.length });
       if (request !== revision.current) return;
       setItens(prev => [...prev, ...result.itens]); setTemMais(result.temMais);
     } catch (error) {

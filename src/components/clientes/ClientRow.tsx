@@ -7,7 +7,7 @@ export function ClientRow({ cliente: c, copiado, onCopiar, onEditar }: { cliente
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
       <span className="flex min-w-0 flex-[2_1_240px] flex-col gap-0.5">
-        <strong className="text-[15.5px]">{c.nome}</strong>
+        <strong className="text-[15.5px]">{c.nome}{c.cartorio && <span className="ml-2 rounded-full bg-[#EFE7FB] px-2.5 py-0.5 text-[13px] text-[#6B3FB0]">Cartório</span>}</strong>
         <span className="text-sm text-[#55657C]">{c.endereco || 'Sem endereço. Toque em Editar para completar.'}</span>
         {c.observacao && <span className="whitespace-pre-line text-sm">{c.observacao}</span>}
       </span>

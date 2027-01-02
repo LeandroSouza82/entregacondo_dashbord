@@ -1,20 +1,21 @@
 import { supabase } from '../../lib/supabase';
 import { requireCompanyId } from '../../lib/company';
 import type { PontoCoordenada } from '../../types/logistics';
+import { TIPO_CARTORIO } from '../routes/services/cartorios';
 import { cidadeDoEndereco, coordenadasValidas, erroLocalizacaoEndereco } from '../routes/services/addressCoordinates';
 import { legacyAddressNotes, normalizeCustomerWhatsApp } from '../routes/services/customerContact';
 import { geocodificarEndereco } from '../routes/services/routeOptimization';
 
 export interface Cliente {
   id: string; nome: string; endereco: string; celular: string; observacao: string;
-  coordenadas: PontoCoordenada | null; tempoMedio: number;
+  coordenadas: PontoCoordenada | null; tempoMedio: number; cartorio?: boolean;
 }
 export interface DadosCliente { nome: string; endereco: string; celular: string; observacao: string; coordenadas: PontoCoordenada | null }
 
 const PAGINA = 1000;
 interface Linha {
   id: string; nome_identificador: string | null; endereco_completo: string | null; whatsapp_cliente: string | null; observacoes_acesso: string | null;
-  destinatario_padrao: string | null; latitude: number | null; longitude: number | null; tempo_medio_minutos: number | null;
+  destinatario_padrao: string | null; latitude: number | null; longitude: number | null; tempo_medio_minutos: number | null; tipo_local?: string | null;
 }
 
 export async function carregarClientes(): Promise<Cliente[]> {
@@ -22,7 +23,7 @@ export async function carregarClientes(): Promise<Cliente[]> {
   const linhas: Linha[] = [];
   for (let inicio = 0; ; inicio += PAGINA) {
     const { data, error } = await supabase.from('clientes_enderecos')
-      .select('id,nome_identificador,endereco_completo,whatsapp_cliente,observacoes_acesso,destinatario_padrao,latitude,longitude,tempo_medio_minutos')
+      .select('id,nome_identificador,endereco_completo,whatsapp_cliente,observacoes_acesso,destinatario_padrao,latitude,longitude,tempo_medio_minutos,tipo_local')
       .eq('empresa_id', empresa).order('id').range(inicio, inicio + PAGINA - 1);
     if (error) throw error;
     linhas.push(...((data || []) as Linha[]));
@@ -33,7 +34,7 @@ export async function carregarClientes(): Promise<Cliente[]> {
     return {
       id: l.id, nome: l.nome_identificador || 'Sem nome', endereco: l.endereco_completo?.trim() || '', celular: l.whatsapp_cliente || '',
       observacao: legacyAddressNotes(l.observacoes_acesso, l.destinatario_padrao),
-      coordenadas: coordenadasValidas(coordenadas) ? coordenadas : null, tempoMedio: l.tempo_medio_minutos || 15,
+      coordenadas: coordenadasValidas(coordenadas) ? coordenadas : null, tempoMedio: l.tempo_medio_minutos || 15, cartorio: l.tipo_local === TIPO_CARTORIO,
     };
   }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }));
 }

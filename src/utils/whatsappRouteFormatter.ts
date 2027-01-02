@@ -42,9 +42,9 @@ export function formatRouteForWhatsApp(paradas: PontoParada[]): string {
   return paradas
     .map((parada, index) => {
       const numero = index + 1;
-      const nomeCliente = (parada.nomeLocal && parada.destinatario && parada.nomeLocal.trim() !== parada.destinatario.trim())
+      const nomeCliente = (!parada.cartorio && parada.nomeLocal && parada.destinatario && parada.nomeLocal.trim() !== parada.destinatario.trim())
         ? `${parada.nomeLocal.trim()} - ${parada.destinatario.trim()}`
-        : (parada.nomeLocal?.trim() || parada.destinatario?.trim() || 'Cliente');
+        : ((parada.cartorio ? parada.destinatario : parada.nomeLocal)?.trim() || parada.destinatario?.trim() || 'Cliente');
 
       const tipoFormatado = formatServiceType(parada.tipoTarefa, parada.descricaoOutro);
       const endereco = parada.enderecoFormatado || (parada as { endereco?: string }).endereco || '';
@@ -53,7 +53,7 @@ export function formatRouteForWhatsApp(paradas: PontoParada[]): string {
       const blocos = [
         `*${numero} - ${nomeCliente}*`,
         tipoFormatado,
-        `📍 ${endereco}`,
+        `📍 ${parada.cartorio ? `${parada.cartorio}: ` : ''}${endereco}`,
       ];
 
       if (observacao) {

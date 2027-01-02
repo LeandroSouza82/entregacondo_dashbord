@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import type { PontoCoordenada, PontoParada } from '../../../types/logistics';
 import { formatarTelefoneDigitado } from '../../../features/routes/utils/telefone';
+import type { Cartorio } from '../../../features/routes/services/cartorios';
 import { PlacesAutocompleteInput } from '../PlacesAutocompleteInput';
 import { formatarTelefone } from '../SavedContactsPicker';
 import { BOTAO_CLARO, BOTAO_ESCURO, CAMPO, ROTULO } from './estilos';
 import { ObservationField } from './ObservationField';
+import { RegistryPicker } from './RegistryPicker';
 
 export interface DadosParada {
   nome: string;
@@ -13,6 +15,8 @@ export interface DadosParada {
   coordenadas: PontoCoordenada | null;
   telefone: string;
   observacao: string;
+  /** Só no registro de ata, quando outro cartório foi escolhido. */
+  cartorio?: Cartorio;
 }
 
 export function StopEditForm({ parada, empresaId, focarCelular, onSalvar, onFechar, onCondicoes }: {
@@ -46,14 +50,15 @@ export function StopEditForm({ parada, empresaId, focarCelular, onSalvar, onFech
 
   return (
     <form onSubmit={salvar} aria-label={`Editar ${parada.destinatario}`} className="w-full space-y-3.5 rounded-xl bg-surface p-4">
-      <label className={ROTULO}>Cliente ou condomínio
+      <label className={ROTULO}>{parada.cartorio ? 'Condomínio da ata' : 'Cliente ou condomínio'}
         <input value={dados.nome} onChange={e => mudar({ nome: e.target.value })} autoComplete="off" className={CAMPO} />
       </label>
-      <div className={ROTULO}>Endereço
+      {parada.cartorio ? <RegistryPicker selecionado={dados.cartorio?.id ?? parada.clienteEnderecoId} empresaId={empresaId} onSelecionar={cartorio => mudar({ cartorio })} />
+      : <div className={ROTULO}>Endereço
         <PlacesAutocompleteInput name="editar_endereco_ec" value={dados.endereco} empresaId={empresaId} coordenadas={dados.coordenadas}
           onChange={endereco => mudar({ endereco, coordenadas: endereco.trim() === parada.enderecoFormatado.trim() ? parada.coordenadas : null })}
           onAddressSelect={d => mudar({ endereco: d.enderecoCompleto, coordenadas: d.coordenadas })} />
-      </div>
+      </div>}
       <label className={ROTULO}><span>Celular do cliente <span className="font-medium text-[#55657C]">(opcional)</span></span>
         <input type="tel" inputMode="tel" maxLength={25} autoFocus={focarCelular} value={dados.telefone} onChange={e => mudar({ telefone: formatarTelefoneDigitado(e.target.value) })} placeholder="(48) 99999-9999" autoComplete="off" className={CAMPO} />
       </label>

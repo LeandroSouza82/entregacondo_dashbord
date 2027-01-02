@@ -16,7 +16,7 @@ export interface ClienteEnderecoItem {
   place_id?: string | null;
   tempo_medio_minutos?: number;
   total_entregas_realizadas: number;
-  tipo_local?: 'condominio_horizontal' | 'edificio_vertical' | 'comercial' | 'casa_rua';
+  tipo_local?: 'condominio_horizontal' | 'edificio_vertical' | 'comercial' | 'casa_rua' | 'cartorio';
   observacoes_acesso?: string | null;
   created_at?: string;
 }
@@ -44,6 +44,6 @@ export interface NovoClienteEnderecoPayload {
   lat?: number;
   lng?: number;
   observacoes_acesso?: string | null;
-  tipo_local?: 'condominio_horizontal' | 'edificio_vertical' | 'comercial' | 'casa_rua';
+  tipo_local?: 'condominio_horizontal' | 'edificio_vertical' | 'comercial' | 'casa_rua' | 'cartorio';
   place_id?: string | null;
 }
