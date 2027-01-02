@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useDestino } from '../features/configuracoes/destino';
 import { avisoPix } from '../features/assinatura/assinatura';
 import { situacaoPlano } from '../features/assinatura/situacao';
 import { useAssinatura } from '../features/assinatura/useAssinatura';
@@ -14,6 +15,8 @@ export function CompanySubscriptionNotice({ emCartao = false }: { emCartao?: boo
   const [janela, setJanela] = useState<'pix' | 'trocar' | 'cancelar' | null>(null);
   const [voltou] = useState(() => /^#\/?assinatura\/?$/.test(window.location.hash));
   const conferiuVolta = useRef(false);
+
+  useDestino('plano', emCartao && Boolean(assinatura) && !assinatura?.legado, () => document.getElementById('assinatura'));
 
   // Quem volta do Mercado Pago não precisa apertar nada: conferimos na hora.
   useEffect(() => {

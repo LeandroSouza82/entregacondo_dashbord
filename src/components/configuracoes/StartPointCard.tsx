@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { focarSedeSePedido } from '../../features/empresa/focoSede';
+import { useDestino } from '../../features/configuracoes/destino';
 import { carregarSede, salvarSede } from '../../features/empresa/sede';
 import { coordenadasValidas, erroLocalizacaoEndereco } from '../../features/routes/services/addressCoordinates';
 import { geocodificarEndereco, salvarPontoPartidaPadrao } from '../../features/routes/services/routeOptimization';
@@ -13,7 +13,7 @@ export function StartPointCard({ empresaId }: { empresaId: string }) {
   const [ponto, setPonto] = useState<PontoCoordenada | null>(null);
   const [estado, setEstado] = useState<'carregando' | 'pronto' | 'falhou'>('carregando');
   const campo = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (estado === 'pronto') focarSedeSePedido(campo.current?.querySelector('input')); }, [estado]);
+  useDestino('endereco', estado === 'pronto', () => campo.current?.querySelector('input'));
   useEffect(() => {
     let ativo = true;
     if (!empresaId) return;

@@ -124,6 +124,13 @@ try{
  // Existing managers never see the new registration or receive a fresh trial.
  await page.goto(base+'?phase=existing');await page.waitForSelector('[aria-label="Assinatura da empresa"]');
  assert.equal(await page.$('#trial-document'),null);assert.equal(await page.evaluate(()=>window.calls.some(c=>c.name==='registrar_teste_empresa')),false);
+ // "Ver plano e assinar" abre o cartão do plano em Configurações, de qualquer tela e também já estando nela.
+ await page.setViewport({width:1280,height:620});await page.goto(base+'?phase=existing');
+ const verPlano=()=>page.evaluate(()=>[...document.querySelectorAll('aside button')].find(b=>b.textContent.includes('Ver plano e assinar')).click());
+ const noPlano=()=>page.waitForFunction(()=>{const p=document.getElementById('assinatura'),r=p?.getBoundingClientRect();return document.activeElement===p&&p.innerText.includes('Assinar no cartão')&&r.top<innerHeight&&r.bottom>0;},{timeout:6000});
+ await page.waitForFunction(()=>[...document.querySelectorAll('aside button')].some(b=>b.textContent.includes('Ver plano e assinar')));
+ await verPlano();await noPlano();assert.equal(await page.$eval('main h1',h=>h.textContent),'Configurações');if(process.env.SCREENSHOT_DIR)await page.screenshot({path:process.env.SCREENSHOT_DIR+'/ver-plano.png'});
+ await page.evaluate(()=>{scrollTo(0,0);document.activeElement.blur();});await verPlano();await noPlano();
  // Mobile business registration, validation and duplicate-document recovery guidance.
  await page.setViewport({width:390,height:844});await page.goto(base+'?phase=duplicate');await page.waitForSelector('#trial-document');
  await page.click('input[value="pj"]');await page.waitForSelector('#trial-legal-name');

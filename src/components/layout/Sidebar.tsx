@@ -5,6 +5,7 @@ import { planAlert, trialProgress, useSubscriptionSummary } from '../../lib/subs
 import { sairDaConta, useUserProfile } from '../../lib/userProfile';
 import { COMPANY_NAV, MAIN_NAV, type ActiveTab, type NavItem } from './navigation';
 import { seloSuporte, useAvisosSuporte } from '../../features/suporte/useAvisosSuporte';
+import { pedirDestino } from '../../features/configuracoes/destino';
 import { useDriverBadge } from './useDriverBadge';
 
 interface SidebarProps {
@@ -72,7 +73,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
             </div>
             <button
               type="button"
-              onClick={() => document.getElementById('assinatura')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              onClick={() => { pedirDestino('plano'); onTabChange('settings'); }}
               className="w-full rounded-lg bg-white py-2 text-[13px] font-bold text-navy-800 hover:bg-slate-100"
             >
               Ver plano e assinar

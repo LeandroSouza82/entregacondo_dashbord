@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { greeting, movimentadaDesde, periodRange } from '../../features/deliveries/deliveryList';
 import { andamentoDaEquipe, paradasEmOperacao, resumoDeHoje } from '../../features/inicio/resumoInicio';
-import { pedirFocoNaSede } from '../../features/empresa/focoSede';
+import { pedirDestino } from '../../features/configuracoes/destino';
 import { useSemSede } from '../../features/empresa/useSemSede';
 import { useMensagemProblema } from '../../features/empresa/mensagemProblema';
 import { useInicio } from '../../features/inicio/useInicio';
@@ -23,7 +23,7 @@ export function OverviewView({ onAbrir, onVerProblemas }: { onAbrir: (tela: Acti
   const { id: empresaId, name: empresa } = useCompanyIdentity();
   const mensagemProblema = useMensagemProblema(empresaId);
   const semSede = useSemSede(empresaId);
-  const cadastrarSede = () => { pedirFocoNaSede(); onAbrir('settings'); };
+  const cadastrarSede = () => { pedirDestino('endereco'); onAbrir('settings'); };
   const { entregas: dados, frota, equipe: pendencias, erro, atualizar } = useInicio();
   const [motoristaId, setMotoristaId] = useState('');
   const inicioDeHoje = periodRange('hoje').start;

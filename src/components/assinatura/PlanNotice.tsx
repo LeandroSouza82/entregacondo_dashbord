@@ -27,7 +27,7 @@ export function PlanNotice({ situacao, emCartao, ocupado, recado, onPix, onCarta
   const [escolhendo, setEscolhendo] = useState(false);
   const aberto = emCartao || detalhes;
   const discreto = situacao.discreto && !emCartao && !escolhendo && !recado;
-  const caixa = `text-slate-700 ${emCartao ? 'rounded-2xl border p-5 sm:px-[22px]' : `border-b px-4 sm:px-8 ${discreto ? 'py-1' : 'py-4'}`} ${TOM[situacao.tom]}`;
+  const caixa = `text-slate-700 outline-none ${emCartao ? 'rounded-2xl border p-5 sm:px-[22px]' : `border-b px-4 sm:px-8 ${discreto ? 'py-1' : 'py-4'}`} ${TOM[situacao.tom]}`;
 
   if (discreto) return (
     <section id="assinatura" aria-label="Assinatura da empresa" className={caixa}>
@@ -39,7 +39,7 @@ export function PlanNotice({ situacao, emCartao, ocupado, recado, onPix, onCarta
   );
 
   return (
-    <section id="assinatura" aria-label="Assinatura da empresa" className={caixa}>
+    <section id="assinatura" tabIndex={-1} aria-label="Assinatura da empresa" className={caixa}>
       {emCartao && <h2 className="mb-3 text-[17px] font-extrabold text-navy-800">Plano</h2>}
       <div className={`mx-auto flex max-w-[1400px] flex-col gap-3 ${emCartao ? '' : 'lg:flex-row lg:items-center lg:justify-between lg:gap-8'}`}>
         <div className="min-w-0">
