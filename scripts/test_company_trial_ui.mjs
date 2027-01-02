@@ -124,6 +124,14 @@ try{
  // Existing managers never see the new registration or receive a fresh trial.
  await page.goto(base+'?phase=existing');await page.waitForSelector('[aria-label="Assinatura da empresa"]');
  assert.equal(await page.$('#trial-document'),null);assert.equal(await page.evaluate(()=>window.calls.some(c=>c.name==='registrar_teste_empresa')),false);
+ // Com dias de sobra as opções abrem e fecham; nos últimos dias e vencido não há como fechar.
+ const textoFaixa=()=>page.$eval('[aria-label="Assinatura da empresa"]',s=>s.innerText),naFaixa=t=>page.evaluate(t=>{const b=[...document.querySelectorAll('[aria-label="Assinatura da empresa"] button')].find(b=>b.textContent.trim()===t);b?.click();return !!b;},t);
+ for(const largura of [390,1280]){await page.setViewport({width:largura,height:800});await page.goto(base+'?phase=existing');await page.waitForSelector('[aria-label="Assinatura da empresa"]');
+  assert.equal(await naFaixa('Fechar'),false);assert.equal(await naFaixa('Escolher plano'),true);await page.waitForFunction(()=>document.body.innerText.includes('Assinar no cartão'));if(process.env.SCREENSHOT_DIR)await page.screenshot({path:`${process.env.SCREENSHOT_DIR}/plano-aberto-${largura}.png`});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.equal(await naFaixa('Fechar'),true);await page.waitForFunction(()=>!document.body.innerText.includes('Assinar no cartão'));assert.match(await textoFaixa(),/30 dias restantes[\s\S]*Escolher plano/);}
+ for(const url of ['?phase=expired']){await page.goto(base+url);await page.waitForFunction(()=>document.body.innerText.includes('Assinar no cartão'));assert.equal(await naFaixa('Fechar'),false);}
+ await page.evaluateOnNewDocument(()=>{window.assinatura={dias_restantes:5};});await page.goto(base+'?phase=existing');await page.waitForFunction(()=>document.body.innerText.includes('5 dias restantes')&&document.body.innerText.includes('Assinar no cartão'));assert.equal(await naFaixa('Fechar'),false);
+ await page.evaluateOnNewDocument(()=>{delete window.assinatura;});
  // "Ver plano e assinar" abre o cartão do plano em Configurações, de qualquer tela e também já estando nela.
  await page.setViewport({width:1280,height:620});await page.goto(base+'?phase=existing');
  const verPlano=()=>page.evaluate(()=>[...document.querySelectorAll('aside button')].find(b=>b.textContent.includes('Ver plano e assinar')).click());
