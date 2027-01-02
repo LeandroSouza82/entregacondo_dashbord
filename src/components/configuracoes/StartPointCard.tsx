@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { focarSedeSePedido } from '../../features/empresa/focoSede';
 import { carregarSede, salvarSede } from '../../features/empresa/sede';
 import { coordenadasValidas, erroLocalizacaoEndereco } from '../../features/routes/services/addressCoordinates';
 import { geocodificarEndereco, salvarPontoPartidaPadrao } from '../../features/routes/services/routeOptimization';
@@ -11,6 +12,8 @@ export function StartPointCard({ empresaId }: { empresaId: string }) {
   const [endereco, setEndereco] = useState('');
   const [ponto, setPonto] = useState<PontoCoordenada | null>(null);
   const [estado, setEstado] = useState<'carregando' | 'pronto' | 'falhou'>('carregando');
+  const campo = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (estado === 'pronto') focarSedeSePedido(campo.current?.querySelector('input')); }, [estado]);
   useEffect(() => {
     let ativo = true;
     if (!empresaId) return;
@@ -32,8 +35,8 @@ export function StartPointCard({ empresaId }: { empresaId: string }) {
   }
 
   return (
-    <SettingsCard titulo="Local de saída" texto="Todas as rotas começam a ser calculadas daqui." alterado={endereco} pronto={estado === 'pronto'} onSalvar={salvar}>
-      <div className={ROTULO}>Endereço da sede
+    <SettingsCard titulo="Local de saída" texto="É onde o motorista retira os pacotes e de onde as rotas são calculadas." alterado={endereco} pronto={estado === 'pronto'} onSalvar={salvar}>
+      <div ref={campo} className={ROTULO}>Endereço da sede
         <PlacesAutocompleteInput name="sede_empresa_ec" placeholder="Rua, número, bairro e cidade" value={endereco} empresaId={empresaId} coordenadas={ponto}
           onChange={texto => { setEndereco(texto); setPonto(null); }} onAddressSelect={d => { setEndereco(d.enderecoCompleto); setPonto(d.coordenadas); }} />
       </div>

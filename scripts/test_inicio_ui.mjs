@@ -10,8 +10,9 @@ import React,{useState} from 'react';import {createRoot} from 'react-dom/client'
 import {DashboardLayout} from '/src/components/layout/DashboardLayout.tsx';
 import {DeliveriesView} from '/src/components/deliveries/DeliveriesView.tsx';
 import {OverviewView} from '/src/components/dashboard/OverviewView.tsx';
+import {SettingsView} from '/src/components/configuracoes/SettingsView.tsx';
 localStorage.clear();
-function App(){const [tab,setTab]=useState('overview');const [p,setP]=useState(false);return <DashboardLayout activeTab={tab} onTabChange={setTab}>{tab==='overview'?<OverviewView onAbrir={setTab} onVerProblemas={()=>{setP(true);setTab('deliveries');}}/>:tab==='deliveries'?<DeliveriesView soProblemas={p} onAbrirNovaRota={()=>setTab('new_route')}/>:<h1 id="tela">{tab}</h1>}</DashboardLayout>;}
+function App(){const [tab,setTab]=useState('overview');const [p,setP]=useState(false);return <DashboardLayout activeTab={tab} onTabChange={setTab}>{tab==='overview'?<OverviewView onAbrir={setTab} onVerProblemas={()=>{setP(true);setTab('deliveries');}}/>:tab==='deliveries'?<DeliveriesView soProblemas={p} onAbrirNovaRota={()=>setTab('new_route')}/>:tab==='settings'?<SettingsView/>:<h1 id="tela">{tab}</h1>}</DashboardLayout>;}
 createRoot(document.getElementById('root')).render(<App/>);
 `;
 // Banco de mentira com as mesmas regras do verdadeiro: um problema só se resolve uma vez.
@@ -24,7 +25,7 @@ const e=(id,nome,status,extra={})=>({id,codigo_rastreio:'EC-'+id,rota_id:null,or
 const rota=(id,m,status,dia=hoje)=>({id,motorista_id:m,status,configuracao_navegacao:{},created_at:dia.toISOString()});
 const mot=(id,nome,gps)=>({id,nome,ativo:true,empresa_id:empresa,veiculo_tipo:'moto',veiculo_modelo:'Yamaha Crosser',veiculo_placa:'ABC1D23',status:'em_rota',latitude_atual:gps?-27.6:null,longitude_atual:gps?-48.6:null,localizacao_atualizada_em:gps?new Date(Date.now()-gps).toISOString():null});
 const pedidos=n=>Array.from({length:n},(_,i)=>e('v'+i,'Velho '+i,'tentativa_falha',{created_at:ontem.toISOString()}));
-const banco=window.banco={calls:[],falhar:'',semTabela:false,resolvidas:[],pedidos,pedidos_fluxo:[],
+const banco=window.banco={sede:{ponto_partida_endereco:'Rua Oriente, 14',ponto_partida_lat:-27.6,ponto_partida_lng:-48.6},calls:[],falhar:'',semTabela:false,resolvidas:[],pedidos,pedidos_fluxo:[],
  motoristas:[mot('m1','Ana Lima',1000),mot('m2','Leandro Souza',12*60000+5000),mot('m3','Marcos Reis',3*3600000),mot('m4','Paula Dias')],
  rotas_planejadas:[rota('r1','m1','em_execucao'),rota('r2','m2','em_execucao',ontem),rota('r3','m3','planejada'),rota('r0','m2','concluida')],
  solicitacoes_acesso:[{user_id:'u7',status:'pendente'}],veiculos_motoristas:[{user_id:'u7',marca:'Honda',modelo:'Biz',status_analise:'pendente'}],perfis_usuarios:[{id:'u7',nome:'Rafael Costa'}],
@@ -36,7 +37,7 @@ const banco=window.banco={calls:[],falhar:'',semTabela:false,resolvidas:[],pedid
 const q=table=>{const f=[];const o={};for(const m of ['select','order','limit','or','ilike','not','neq','is'])o[m]=()=>o;
  for(const [m,t] of [['eq',(a,b)=>a===b],['gte',(a,b)=>a>=b],['lt',(a,b)=>a<b],['in',(a,b)=>b.includes(a)]])o[m]=(c,v)=>{if(c!=='empresa_id')f.push(r=>t(r[c],v));return o;};
  o.or=q=>{const g=[...q.matchAll(/and\\((\\w+)\\.gte\\."([^"]+)",\\w+\\.lt\\."([^"]+)"\\)/g)];if(!g.length)throw Error('filtro or: '+q);f.push(r=>g.some(([,c,a,b])=>r[c]&&r[c]>=a&&r[c]<b));return o;};
- o.maybeSingle=o.single=()=>Promise.resolve({data:table==='empresas'?{id:empresa,nome:'Essenza Teste'}:null,error:null});
+ o.maybeSingle=o.single=()=>Promise.resolve({data:table==='empresas'?{id:empresa,nome:'Essenza Teste',...banco.sede}:null,error:null});
  o.then=(ok,bad)=>{const linhas=table==='ocorrencias_resolvidas'?banco.resolvidas:banco[table]||[];
   const r=table===banco.falhar?{data:null,error:{code:'XX',message:'falha'}}:table==='ocorrencias_resolvidas'&&banco.semTabela?{data:null,error:{code:'PGRST205',message:'ausente'}}:{data:structuredClone(linhas.filter(l=>f.every(t=>t(l)))),error:null};return Promise.resolve(r).then(ok,bad);};return o;};
 window.ouvintes=[];window.mudou=t=>window.ouvintes.filter(o=>o.f.table===t&&o.f.filter==='empresa_id=eq.'+empresa).forEach(o=>o.cb());
@@ -139,9 +140,17 @@ try {
 
   await clicar('Ver todos os problemas');await page.waitForFunction(()=>document.querySelectorAll('[data-entrega]').length===7);
   assert.equal(await page.$eval('[aria-label="Período"] [aria-pressed="true"]',b=>b.textContent),'7 dias');
+  // Sem endereço de retirada: lembrete leva ao campo; some depois de cadastrado.
+  const inicio=()=>clicar('Início',tela.nome==='celular'?'nav[aria-label="Menu do celular"]':'aside');
+  await inicio();await espera('Veja como está a operação');assert.equal(await page.$('[aria-label="Endereço de retirada"]'),null);
+  const irParaMais=async()=>{await clicar('Ver todos os problemas');await page.waitForFunction(()=>document.querySelector('[aria-label="Período"]'));};
+  await irParaMais();await page.evaluate(()=>{window.sedeAnterior=window.banco.sede;window.banco.sede={};});await inicio();await page.waitForSelector('[aria-label="Endereço de retirada"]');await caber();await foto('sem-endereco');
+  await clicar('Cadastrar endereço');await page.waitForFunction(()=>document.activeElement?.closest('form')?.getAttribute('aria-label')==='Local de saída'&&document.activeElement.tagName==='INPUT');
+  await page.evaluate(()=>{window.banco.sede=window.sedeAnterior;});await inicio();await espera('Veja como está a operação');await new Promise(r=>setTimeout(r,400));assert.equal(await page.$('[aria-label="Endereço de retirada"]'),null);
+  await irParaMais();await page.evaluate(()=>{window.banco.sede={};});
   // Empresa nova: primeiros passos no lugar da operação.
   await page.evaluate(()=>{window.banco.entregas=[];window.banco.rotas_planejadas=[];window.banco.motoristas=[];});await clicar('Início',tela.nome==='celular'?'nav[aria-label="Menu do celular"]':'aside');
-  await espera('Primeiros passos');await espera('Você ainda não tem motoristas.');await caber();await clicar('1. Convide um motorista');await page.waitForFunction(()=>document.querySelector('#tela')?.textContent==='drivers');
+  await espera('Primeiros passos');await espera('Você ainda não tem motoristas.');await caber();await foto('empresa-nova');assert.equal(await page.$('[aria-label="Endereço de retirada"]'),null,'um aviso só');await clicar('1. Cadastre o endereço da empresa');await page.waitForFunction(()=>document.activeElement?.closest('form')?.getAttribute('aria-label')==='Local de saída');await inicio();await espera('Primeiros passos');await clicar('2. Convide um motorista');await page.waitForFunction(()=>document.querySelector('#tela')?.textContent==='drivers');
   assert.deepEqual(errors,[]);await page.close();
   console.log(`PASS (${tela.nome}): resumo, atenção, WhatsApp, motoristas, mapa, atualização sozinha e empresa nova`);
  }

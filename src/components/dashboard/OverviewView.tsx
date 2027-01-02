@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { greeting, movimentadaDesde, periodRange } from '../../features/deliveries/deliveryList';
 import { andamentoDaEquipe, paradasEmOperacao, resumoDeHoje } from '../../features/inicio/resumoInicio';
+import { pedirFocoNaSede } from '../../features/empresa/focoSede';
+import { useSemSede } from '../../features/empresa/useSemSede';
 import { useMensagemProblema } from '../../features/empresa/mensagemProblema';
 import { useInicio } from '../../features/inicio/useInicio';
 import { useCompanyIdentity } from '../../lib/companyIdentity';
@@ -11,6 +13,7 @@ import { AttentionList } from './inicio/AttentionList';
 import { DriversOnRoad } from './inicio/DriversOnRoad';
 import { FirstSteps } from './inicio/FirstSteps';
 import { LiveMap } from './inicio/LiveMap';
+import { PickupAddressReminder } from './inicio/PickupAddressReminder';
 import { TodaySummary } from './inicio/TodaySummary';
 
 const SEM_MOTIVOS: Record<string, string> = {};
@@ -19,6 +22,8 @@ export function OverviewView({ onAbrir, onVerProblemas }: { onAbrir: (tela: Acti
   const perfil = useUserProfile();
   const { id: empresaId, name: empresa } = useCompanyIdentity();
   const mensagemProblema = useMensagemProblema(empresaId);
+  const semSede = useSemSede(empresaId);
+  const cadastrarSede = () => { pedirFocoNaSede(); onAbrir('settings'); };
   const { entregas: dados, frota, equipe: pendencias, erro, atualizar } = useInicio();
   const [motoristaId, setMotoristaId] = useState('');
   const inicioDeHoje = periodRange('hoje').start;
@@ -43,7 +48,8 @@ export function OverviewView({ onAbrir, onVerProblemas }: { onAbrir: (tela: Acti
           <button type="button" onClick={() => void atualizar()} className="min-h-11 font-bold underline underline-offset-4">Tentar agora</button>
         </p>
       )}
-      {dados && frota && !lista.length && !erro && <FirstSteps temMotorista={frota.motoristas.length > 0} onAbrir={onAbrir} />}
+      {dados && frota && !lista.length && !erro && <FirstSteps temMotorista={frota.motoristas.length > 0} semSede={semSede} onAbrir={onAbrir} onCadastrarSede={cadastrarSede} />}
+      {semSede && lista.length > 0 && <PickupAddressReminder onCadastrar={cadastrarSede} />}
       <TodaySummary resumo={dados ? resumoDeHoje(deHoje) : null} />
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_1.4fr]">
         <div className="flex min-w-0 flex-col gap-5">
