@@ -60,7 +60,7 @@ GRANT EXECUTE ON FUNCTION public.iniciar_atendimento_entrega(uuid,timestamptz) T
 CREATE OR REPLACE FUNCTION public.concluir_atendimento_entrega(
  p_entrega_id uuid,p_sucesso boolean,p_chegada_em timestamptz,p_conclusao_em timestamptz,p_comprovante jsonb DEFAULT '{}'::jsonb,p_motivo text DEFAULT NULL
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
-DECLARE e public.entregas%ROWTYPE; result jsonb; arrival timestamptz; finish timestamptz; proof_path text; seconds integer; encerrada boolean;
+DECLARE e public.entregas%ROWTYPE; result jsonb; arrival timestamptz; finish timestamptz; proof_path text; seconds integer; encerrada boolean; juntos integer:=1;
 BEGIN
  SELECT * INTO e FROM public.entregas WHERE id=p_entrega_id FOR UPDATE;
  IF auth.uid() IS NULL OR NOT FOUND OR public.fn_usuario_pode_operar_motorista(e.empresa_id,e.motorista_id) IS NOT TRUE THEN
@@ -92,7 +92,11 @@ BEGIN
  OR NOT EXISTS(SELECT 1 FROM storage.objects o WHERE o.bucket_id='entregas-comprovantes' AND o.name=proof_path)) THEN
  RETURN jsonb_build_object('sucesso',false,'mensagem','Comprovante não enviado ou sem autorização.'); END IF;
  END LOOP;
- seconds:=GREATEST(0,floor(extract(epoch FROM (finish-arrival)))::integer);
+ -- Atas do mesmo cartório atendidas juntas: cada uma fica com a sua parte do tempo,
+ -- e a soma do dia continua igual ao tempo real. Chegada e conclusão não mudam.
+ IF jsonb_typeof(p_comprovante->'atendimentos_juntos')='number' AND (p_comprovante->>'atendimentos_juntos')::numeric BETWEEN 2 AND 50
+  AND e.tipo_tarefa='outros' THEN juntos:=floor((p_comprovante->>'atendimentos_juntos')::numeric)::integer; END IF;
+ seconds:=GREATEST(0,floor(extract(epoch FROM (finish-arrival))/juntos)::integer);
  IF NOT encerrada THEN
  result:=public.registrar_conclusao_entrega(e.id,p_sucesso,p_motivo,GREATEST(0.01,seconds/60.0),0,arrival,finish);
  IF result->>'sucesso' IS DISTINCT FROM 'true' THEN RETURN result; END IF;

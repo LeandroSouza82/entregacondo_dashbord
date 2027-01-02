@@ -318,6 +318,20 @@ BEGIN
         UPDATE public.entregas SET tipo_tarefa='outros',descricao_outro='Registro de Ata' WHERE id=ata_id;
         result:=public.concluir_atendimento_entrega(ata_id,true,t,now(),jsonb_build_object('recebedor_tipo','ata_registrada'));
         PERFORM pg_temp.check_result(result->>'sucesso'='true' AND (SELECT recebedor_tipo='ata_registrada' AND recebedor_nome IS NULL FROM public.entrega_comprovantes WHERE entrega_id=ata_id),'minutes result committed without receiver');
+        -- Três atas juntas em 30 minutos: 10 minutos para cada uma, sem alterar chegada e conclusão.
+        DECLARE fim timestamptz:=now(); ini timestamptz:=now()-interval '30 minutes'; junta uuid; BEGIN
+          FOR i IN 1..3 LOOP
+            INSERT INTO public.entregas(empresa_id,codigo_rastreio,cliente_endereco_id,destinatario_nome,motorista_id,rota_id,status,tipo_tarefa,descricao_outro)
+            VALUES(company_a,'ATA-JUNTA-'||i,addr_id,'Ata '||i,'c1000000-0000-0000-0000-000000000001',route_id,'em_transito','outros','Registro de Ata') RETURNING id INTO junta;
+            result:=public.concluir_atendimento_entrega(junta,i<3,ini,fim,'{"recebedor_tipo":"ata_registrada","atendimentos_juntos":3}',CASE WHEN i=3 THEN 'Exigência do cartório' END);
+            PERFORM pg_temp.check_result(result->>'sucesso'='true' AND (SELECT duracao_segundos=600 AND chegada_em=ini AND concluida_em=fim FROM public.entrega_comprovantes WHERE entrega_id=junta)
+              AND (SELECT tempo_total_minutos=10 FROM public.historico_atendimentos WHERE entrega_id=junta),'joint minutes share the time');
+          END LOOP;
+          INSERT INTO public.entregas(empresa_id,codigo_rastreio,cliente_endereco_id,destinatario_nome,motorista_id,rota_id,status,tipo_tarefa)
+          VALUES(company_a,'ATA-JUNTA-X',addr_id,'Ata X','c1000000-0000-0000-0000-000000000001',route_id,'em_transito','outros') RETURNING id INTO junta;
+          result:=public.concluir_atendimento_entrega(junta,true,ini,fim,'{"recebedor_tipo":"ata_registrada","atendimentos_juntos":"abc"}');
+          PERFORM pg_temp.check_result((SELECT duracao_segundos=1800 FROM public.entrega_comprovantes WHERE entrega_id=junta),'invalid joint count is ignored');
+        END;
       END;
       result:=public.concluir_atendimento_entrega(proof_id,true,t,now(),jsonb_build_object('recebedor_tipo','vizinho'));
       PERFORM pg_temp.check_result(result->>'codigo'='ENTREGA_JA_REGISTRADA' AND (SELECT count(*)=1 FROM public.historico_atendimentos WHERE entrega_id=proof_id) AND (SELECT recebedor_tipo='zelador' FROM public.entrega_comprovantes WHERE entrega_id=proof_id),'receipt retry is immutable and idempotent');
